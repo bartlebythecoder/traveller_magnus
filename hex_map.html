@@ -995,7 +995,7 @@
             <h1>Bartleby the Coder's:<br><span class="highlight">As Above<br> So Below</span></h1>
             <div class="splash-banner">New: Traveller Wiki System Imports</div>
             <p class="splash-subtitle">High-Fidelity Star System Generator</p>
-            <div class="splash-version">v0.19.0.1</div>
+            <div class="splash-version">v0.19.0.2</div>
 
             <div id="splash-shortcuts">
                 <h3>Controls & Shortcuts</h3>
@@ -1118,12 +1118,30 @@
                     </button>
                 </div>
                 <div style="font-size:0.7rem;color:#45a29e;letter-spacing:0.06em;text-transform:uppercase;padding-top:4px;border-top:1px solid #1f2833;">World Image Generation</div>
-                <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:3px;display:flex;">
-                    <div style="display:flex;width:100%;justify-content:space-between;align-items:center;">
-                        <label for="input-classic-world-images" style="font-size:0.8rem;color:#c5c6c7;">Use Classic World Images</label>
-                        <input type="checkbox" id="input-classic-world-images" style="cursor:pointer;accent-color:#66fcf1;">
+                <div class="settings-row" role="radiogroup" aria-labelledby="terrain-model-heading" style="flex-direction:column;align-items:flex-start;gap:5px;display:flex;">
+                    <div id="terrain-model-heading" style="font-size:0.8rem;color:#c5c6c7;">Terrain Model</div>
+                    <div style="display:flex;gap:8px;align-items:flex-start;width:100%;">
+                        <input type="radio" name="terrain-model" id="input-tectonic-world-images" value="tectonic" style="cursor:pointer;accent-color:#66fcf1;margin:2px 0 0 0;">
+                        <label for="input-tectonic-world-images" style="cursor:pointer;flex:1;">
+                            <span style="font-size:0.8rem;color:#c5c6c7;">Tectonic</span>
+                            <span style="display:block;font-size:0.68rem;color:#8ab8b5;line-height:1.35;">Plate boundaries give linear ranges, trenches and rifts. Rivers and lakes need this model.</span>
+                        </label>
                     </div>
-                    <div id="terrain-model-note" style="font-size:0.68rem;color:#8ab8b5;line-height:1.35;"></div>
+                    <div id="corrected-regional-row" style="flex-direction:column;align-items:flex-start;gap:3px;display:flex;width:calc(100% - 22px);margin-left:22px;padding-left:8px;border-left:1px solid #1f2833;box-sizing:border-box;">
+                        <div style="display:flex;width:100%;justify-content:space-between;align-items:center;">
+                            <label for="input-corrected-regional" style="font-size:0.8rem;color:#c5c6c7;">Corrected regional terrain</label>
+                            <input type="checkbox" id="input-corrected-regional" style="cursor:pointer;accent-color:#66fcf1;">
+                        </div>
+                        <div id="corrected-regional-note" style="font-size:0.68rem;color:#8ab8b5;line-height:1.35;"></div>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:flex-start;width:100%;">
+                        <input type="radio" name="terrain-model" id="input-classic-world-images" value="classic" style="cursor:pointer;accent-color:#66fcf1;margin:2px 0 0 0;">
+                        <label for="input-classic-world-images" style="cursor:pointer;flex:1;">
+                            <span style="font-size:0.8rem;color:#c5c6c7;">Classic</span>
+                            <span style="display:block;font-size:0.68rem;color:#8ab8b5;line-height:1.35;">The original terrain, exactly as worlds have always looked. A world's trade codes (Ag, De, Ic, Wa…) and climate codes (Fr, Tu, Tr, Tz…) never change its image. Rivers and lakes are unavailable.</span>
+                        </label>
+                    </div>
+                    <div id="terrain-model-note" style="font-size:0.68rem;color:#8ab8b5;line-height:1.35;">Applies to every world image on this map, in every sector.</div>
                 </div>
                 <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:3px;display:flex;">
                     <div style="display:flex;width:100%;justify-content:space-between;align-items:center;">
@@ -1758,7 +1776,7 @@
         </div>
         <div
             style="text-align: center; border-bottom: 1px solid rgba(69, 162, 158, 0.3); padding-bottom: 10px; margin-bottom: 20px;">
-            <p style="margin: 5px 0; color: #c5c6c7; font-size: 14px;">Version: <span id="app-version">v0.19.0.1</span>
+            <p style="margin: 5px 0; color: #c5c6c7; font-size: 14px;">Version: <span id="app-version">v0.19.0.2</span>
             </p>
         </div>
 

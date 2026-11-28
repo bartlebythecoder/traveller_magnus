@@ -44,11 +44,14 @@ function mulberry32(a){return function(){let t=a+=0x6D2B79F5;
 const W=600,H=400,PLANET_RELIEF=12000,RELIEF=5000,WIDTH_KM=125,WINDOWS=5;
 const CELL_KM2=Math.pow((WIDTH_KM*1000/W)/1000,2);
 const TARGET_PCT=2.0, TOLERANCE=0.6;          // Earth, +/- a generous band
+// Terrain field version to measure: 2 by default; ?fv=3 measures version 3,
+// whose lakes are re-levelled after incision (v0.19.0.2).
+const FV=+(new URLSearchParams(location.search).get('fv'))||2;
 
 function measure(hydro){
   const seaPct=hydro/10, seaM=PLANET_RELIEF*seaPct;
-  window.terrainFieldVersion=2;
-  const ctx=TerrainField.buildContext('TravellerMagnus','1105-Demo',0.55,0.45,2);
+  window.terrainFieldVersion=FV;
+  const ctx=TerrainField.buildContext('TravellerMagnus','1105-Demo',0.55,0.45,FV);
   const sites=TerrainField.findSites(ctx,seaPct,WINDOWS,6000);
   let landKm2=0,lakeKm2=0,big=0,mid=0,small=0,n=0;
   for(const st of sites){

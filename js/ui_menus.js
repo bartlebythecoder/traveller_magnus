@@ -4714,50 +4714,118 @@ function setupSettingsPanel() {
     // one value for the whole gridWidth x gridHeight grid of sectors, carried
     // in the save file -- so a stale browser value must never override what a
     // loaded file says. A fresh session therefore starts on Tectonic and stays
-    // there until a file or the user says otherwise; ticking the box puts the
+    // there until a file or the user says otherwise; choosing Classic puts the
     // whole map back on the Classic terrain.
     //
     // TWO DEFAULTS LIVE IN THIS FEATURE AND THEY ARE NOT THE SAME NUMBER.
-    // This one is the model a NEW map starts on, and it is 2. The other is in
+    // This one is the model a NEW map starts on, and it is 3 (v0.19.0.2:
+    // Tectonic with corrected regional terrain; it was 2). The other is in
     // io_manager's load path, where a file carrying no terrainFieldVersion key
     // must still come back as 1 -- those files were written before the flag
     // existed and their worlds were drawn on the Classic field. Never make that
     // fallback follow this default: world images are recomputed from the seed
     // rather than stored, so doing so would silently redraw every world in
     // every map saved before v0.18.
-    const TERRAIN_MODEL_DEFAULT = 2;
+    const TERRAIN_MODEL_DEFAULT = 3;
     window.terrainFieldVersion = window.terrainFieldVersion ?? TERRAIN_MODEL_DEFAULT;
 
+    // The Tectonic version (2 or 3) the map was last on, so ticking Classic and
+    // unticking it again puts the map back where it was rather than silently
+    // upgrading a version-2 map to 3. A map first seen on Classic gets the
+    // default when Tectonic is chosen.
+    let lastTectonicVersion = window.terrainFieldVersion >= 2
+        ? window.terrainFieldVersion : TERRAIN_MODEL_DEFAULT;
+
     const classicImagesInput = document.getElementById('input-classic-world-images');
-    const terrainModelNote   = document.getElementById('terrain-model-note');
+    // CORRECTED REGIONAL TERRAIN (v0.19.0.2, Sean's ruling 2). Field version 3
+    // draws regional sheets from the globe's own height field (the step-3 seed
+    // fix), keeps lakes in their basins, and keeps suggested sites off snow and
+    // polar ice. The box IS the version: ticked = 3, unticked = 2. It is the
+    // visible upgrade for a version-2 map and the rollback for a new one; there
+    // is no hidden setting and no new saved field (terrainFieldVersion is
+    // already saved). Shown only while Tectonic is chosen, since Classic is 1.
+    const correctedInput = document.getElementById('input-corrected-regional');
+    const correctedRow   = document.getElementById('corrected-regional-row');
+    const correctedNote  = document.getElementById('corrected-regional-note');
+    const syncCorrected = () => {
+        const v = window.terrainFieldVersion || 1;
+        if (v >= 2) lastTectonicVersion = v;
+        if (correctedRow) correctedRow.style.display = v < 2 ? 'none' : 'flex';
+        if (correctedInput) correctedInput.checked = v >= 3;
+        if (correctedNote) {
+            correctedNote.textContent = 'Draws regional sheets from the same terrain as the world '
+                + 'image, so coastlines and seas line up. Changes regional sheets and suggested '
+                + 'sites on this map; world images are not affected.';
+        }
+    };
+    if (correctedInput) {
+        correctedInput.addEventListener('change', () => {
+            window.terrainFieldVersion = correctedInput.checked ? 3 : 2;
+            syncCorrected();
+            if (typeof showToast === 'function') {
+                showToast('Corrected regional terrain ' + (correctedInput.checked ? 'on' : 'off')
+                          + ' — reopen a regional map to see it.', 4000);
+            }
+        });
+    }
+    // The terrain model is a RADIO PAIR (Tectonic / Classic), not a checkbox.
+    // The old "Use Classic World Images" box carried one note that described the
+    // CURRENT model, so an unticked box sat above "Tectonic: ..." and read as
+    // "tick this to get Tectonic". Each radio now has its own fixed description
+    // in hex_map.html, and Corrected regional terrain sits indented under
+    // Tectonic, the only model it applies to. The Classic radio keeps the old
+    // id, so `.checked` still means "Classic" to io_manager and the harnesses.
+    // "On this map", not "in this sector" (the group note): there is one
+    // terrainFieldVersion for the entire grid of sectors. The rivers/lakes
+    // clause is not decor -- the flag also gates hydrology in the regional
+    // terrain panel (terrain_panel.js) and in the HTML export's terrain sheets
+    // (export_core.js), which users otherwise meet only as a disabled box.
+    const tectonicImagesInput = document.getElementById('input-tectonic-world-images');
     if (classicImagesInput) {
-        // "On this map", not "in this sector": there is one terrainFieldVersion
-        // for the entire grid of sectors. The rivers/lakes clause is not decor
-        // -- the flag also gates hydrology in the regional terrain panel
-        // (terrain_panel.js) and in the HTML export's terrain sheets
-        // (export_core.js), which users otherwise meet only as a disabled box.
-        const describe = v => (v >= 2
-            ? 'Tectonic: plate boundaries give linear ranges, trenches and rifts. Rivers and lakes need this model.'
-            : 'Classic: the original terrain, exactly as worlds have always looked. A world\'s trade codes (Ag, De, Ic, Wa…) and climate codes (Fr, Tu, Tr, Tz…) never change its image. Rivers and lakes are unavailable.')
-            + ' Applies to every world image on this map, in every sector.';
+        // DISPLAY ONLY: shows window.terrainFieldVersion and never writes it.
+        // io_manager calls this straight after reading a file, so if it wrote
+        // the version from the box (as it did until v0.19.0.2) a loaded value
+        // would be replaced by TERRAIN_MODEL_DEFAULT -- harmless while that was
+        // 2, but once new maps start on 3 it would silently upgrade every
+        // version-2 map on load. Only the user's own change below sets it.
         const sync = () => {
-            const v = classicImagesInput.checked ? 1 : TERRAIN_MODEL_DEFAULT;
-            window.terrainFieldVersion = v;
-            if (terrainModelNote) terrainModelNote.textContent = describe(v);
+            const v = window.terrainFieldVersion || 1;
+            classicImagesInput.checked = v < 2;
+            if (tectonicImagesInput) tectonicImagesInput.checked = v >= 2;
+            syncCorrected();
             if (typeof window.syncClimateCodeControl === 'function') window.syncClimateCodeControl();
         };
-        classicImagesInput.checked = (window.terrainFieldVersion || TERRAIN_MODEL_DEFAULT) < 2;
         sync();
         // Loading a file must show the file's model in this box WITHOUT the
         // "changed" toast, which would be a lie mid-load. io_manager calls this
         // rather than firing a change event at the control.
-        window.syncTerrainModelControl = sync;
-        classicImagesInput.addEventListener('change', () => {
-            sync();
-            if (typeof showToast === 'function') {
-                showToast('Terrain model changed \u2014 reopen a world image to see it.', 4000);
+        // `{ loaded: true }` (io_manager, after reading a file) forgets the
+        // previous map's Tectonic version, so a Classic file unticked later
+        // gets the default, not whatever map was open before it.
+        window.syncTerrainModelControl = opts => {
+            if (opts && opts.loaded) {
+                const v = window.terrainFieldVersion || 1;
+                lastTectonicVersion = v >= 2 ? v : TERRAIN_MODEL_DEFAULT;
             }
-        });
+            sync();
+        };
+        // A radio fires `change` only on the one being selected, so both
+        // listen. The version comes from the Classic radio alone: Classic is
+        // 1, anything else is the map's remembered Tectonic version (2 or 3).
+        // A change that lands on the model already in force (possible only from
+        // a script) does nothing, so it raises no misleading toast.
+        const onModelChange = () => {
+            const next = classicImagesInput.checked ? 1 : lastTectonicVersion;
+            const prev = window.terrainFieldVersion || 1;
+            window.terrainFieldVersion = next;
+            sync();
+            if ((prev < 2) !== (next < 2) && typeof showToast === 'function') {
+                showToast('Terrain model changed to ' + (next < 2 ? 'Classic' : 'Tectonic')
+                          + ' \u2014 reopen a world image to see it.', 4000);
+            }
+        };
+        classicImagesInput.addEventListener('change', onModelChange);
+        if (tectonicImagesInput) tectonicImagesInput.addEventListener('change', onModelChange);
     }
 
     // Climate codes in world images (v0.18.2). A property of the MAP, saved in
@@ -4771,7 +4839,7 @@ function setupSettingsPanel() {
     // T5 Fr/Tu/Co/Tr/Ho world in every existing Tectonic map (Sean, 2026-11-09).
     //
     // Only effective on Tectonic (v2): the renderers ignore it under v1, and the
-    // box is disabled while Classic is ticked so it cannot claim otherwise.
+    // box is disabled while Classic is chosen so it cannot claim otherwise.
     const CLIMATE_CODES_DEFAULT = true;
     window.terrainClimateCodes = window.terrainClimateCodes ?? CLIMATE_CODES_DEFAULT;
 

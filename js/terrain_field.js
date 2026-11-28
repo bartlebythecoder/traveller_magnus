@@ -109,11 +109,33 @@ const TerrainField = (() => {
         return seeds;
     }
 
-    function continentHeight(grid, seeds, wx, wy, wz, maskWeight, warpStrength, fieldVersion, plates) {
-        const v2 = (fieldVersion >= 2 && plates && typeof TerrainTectonics !== 'undefined');
+    // The smooth-term seed for field versions 2 and 3. VERSION 2 KEEPS THE OLD
+    // SEED, `plates.warpSeed ^ 0x9e37`: it is not the globe's, so v2 sheets
+    // describe a slightly different planet from the world image, but every
+    // existing v2 map's sheets, sites and pins depend on it and it must never
+    // change (manifest §0.0.A). Version 3 uses the globe's (`continentSeed | 0`,
+    // planet_renderer's _v2Seed), which is the v0.19.0.2 fix.
+    function smoothSeedFor(fieldVersion, plates, contSeed) {
+        if (fieldVersion >= 3) {
+            if (typeof contSeed !== 'number') {
+                throw new Error('TerrainField: field version 3 needs the continent seed');
+            }
+            return contSeed | 0;
+        }
+        return (plates.warpSeed || 0) ^ 0x9e37;
+    }
+
+    // `contSeed` is the '-cn' hash (ctx.seeds.cont); only version 3 reads it.
+    // Callers with a context should use baseHeight(ctx, ...) below instead.
+    function continentHeight(grid, seeds, wx, wy, wz, maskWeight, warpStrength, fieldVersion, plates, contSeed) {
+        if (fieldVersion >= 2 && plates && typeof TerrainTectonics !== 'undefined') {
+            // Versions 2 and 3: the ONE definition the world image also calls.
+            return TerrainTectonics.continentHeight(plates, fbm3D, grid, wx, wy, wz,
+                maskWeight, warpStrength, smoothSeedFor(fieldVersion, plates, contSeed));
+        }
+        // Version 1 — FROZEN. Seed-blob mask plus warped fBm.
         let mask = 0;
-        if (!v2)
-        for (let i = 0; i < seeds.length; i++) {  // v1 only — seed-blob mask
+        for (let i = 0; i < seeds.length; i++) {
             const s   = seeds[i];
             const dot = wx * s.sx + wy * s.sy + wz * s.sz;
             if (dot > s.cosR) {
@@ -132,26 +154,19 @@ const TerrainField = (() => {
             wy + dy * warpStrength,
             wz + dz * warpStrength,
             BASE_OCTAVES, BASE_PERSIST);
-        if (fieldVersion >= 2 && plates && typeof TerrainTectonics !== 'undefined') {
-            // Version 2: plate structure replaces the seed-blob mask. Same
-            // shape as _continentHeightV2 in planet_renderer.js — both call the
-            // shared module rather than each keeping a copy, so the world image
-            // and the regional map cannot drift apart. The smooth term is
-            // table-free for the same reason it is there: a 32-cell lookup grid
-            // shows its own cells once the window is only a few across.
-            const d2 = TerrainTectonics.detailFbm(
-                wx + dx * warpStrength, wy + dy * warpStrength, wz + dz * warpStrength,
-                (plates.warpSeed || 0) ^ 0x9e37, 5, 0.45, CONTINENT_FREQ);
-            return TerrainTectonics.sample(plates, wx, wy, wz) * maskWeight
-                 + d2 * (1 - maskWeight);
-        }
         return mask * maskWeight + detail * (1 - maskWeight);
+    }
+
+    // The raw (pre-CDF) planetary height at a unit-sphere point, from a context.
+    function baseHeight(ctx, wx, wy, wz) {
+        return continentHeight(ctx.grid, ctx.continentSeeds, wx, wy, wz,
+            ctx.maskWeight, ctx.warpStrength, ctx.fieldVersion, ctx.plates, ctx.seeds.cont);
     }
 
     // Empirical CDF over the WHOLE SPHERE. A regional render must always use
     // this global CDF — rebuilding it from local samples would re-normalise sea
     // level per region, so a mountain window would invent its own sea.
-    function buildCDF(grid, seeds, nSamples, maskWeight, warpStrength, fieldVersion, plates) {
+    function buildCDF(grid, seeds, nSamples, maskWeight, warpStrength, fieldVersion, plates, contSeed) {
         const samples     = new Float32Array(nSamples);
         const goldenAngle = Math.PI * (Math.sqrt(5) - 1);
         for (let i = 0; i < nSamples; i++) {
@@ -160,7 +175,7 @@ const TerrainField = (() => {
             const phi = goldenAngle * i;
             samples[i] = continentHeight(grid, seeds,
                 sinTheta * Math.cos(phi), cosTheta, sinTheta * Math.sin(phi),
-                maskWeight, warpStrength, fieldVersion, plates);
+                maskWeight, warpStrength, fieldVersion, plates, contSeed);
         }
         samples.sort();
         return samples;
@@ -478,7 +493,7 @@ const TerrainField = (() => {
         const cseed = buildContinentSeeds(mulberry32(sd.cont));
         const plates = (fv >= 2 && typeof TerrainTectonics !== 'undefined')
             ? TerrainTectonics.buildPlates(mulberry32(sd.cont)) : null;
-        const cdf   = buildCDF(grid, cseed, 2048, maskWeight, warpStrength, fv, plates);
+        const cdf   = buildCDF(grid, cseed, 2048, maskWeight, warpStrength, fv, plates, sd.cont);
         return {
             seeds: sd, grid, continentSeeds: cseed, cdf, plates,
             maskWeight, warpStrength, fieldVersion: fv,
@@ -892,7 +907,42 @@ const TerrainField = (() => {
                 }
             }
         }
+        // HOLD THE SHORES (field version 3 only; Sean, 2026-11-26). Lake levels
+        // were set above from real closed basins, before any incision. On
+        // version 2 the incision then cut every lake's rim as freely as open
+        // ground, and an outlet, carrying the most flow, was cut deepest, so
+        // the rim fell below the water and the lake stood above its own shore
+        // (SS6 Navigator's issue #6; 2,286 lakes on 42 of 46 baseline sheets,
+        // up to 509 m). Here a cell bordering a lake may be cut no lower than
+        // that lake's surface: the river still carves its valley downstream,
+        // and leaves the lake over a sill, as a real outlet does. Lowering the
+        // lakes to the cut rim instead was measured and rejected: it drained
+        // about two thirds of all lake area (hydrographics 7: 1.70% -> 0.20% of
+        // land, against the 2% the lake constants were calibrated to).
+        let shoreFloor = null;
+        if (opts && opts.relevelLakes) {
+            shoreFloor = new Float32Array(N);   // 0 = not a shore cell
+            for (let i = 0; i < N; i++) {
+                if (!(lakeLevel[i] > 0)) continue;
+                const y = (i / W) | 0, x = i - y * W;
+                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                    const nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const j = ny * W + nx;
+                    if (lakeLevel[j] > 0) continue;
+                    if (lakeLevel[i] > shoreFloor[j]) shoreFloor[j] = lakeLevel[i];
+                }
+            }
+        }
         for (let i = 0; i < N; i++) {
+            if (shoreFloor && shoreFloor[i] > 0 && !(lakeLevel[i] > 0)) {
+                // A shore cell: the usual sea-level floor, raised to the lake's
+                // surface. min() so a cell is never lifted above its own height.
+                const seaFloor = elev[i] >= seaLevelM ? seaLevelM : elev[i];
+                const floor = Math.max(seaFloor, Math.min(elev[i], shoreFloor[i]));
+                elev[i] = Math.max(floor, elev[i] - inc[i]);
+                continue;
+            }
             // A lake bed is never cut. The channel that feeds the lake stops at
             // its shore, and carving the floor underneath would put a trench
             // across the water exactly as the missing sub-sea guard used to.
@@ -913,14 +963,68 @@ const TerrainField = (() => {
             const floor = elev[i] >= seaLevelM ? seaLevelM : elev[i];
             elev[i] = Math.max(floor, elev[i] - inc[i]);
         }
+
+        // LAKE RE-LEVELLING (field version 3 only) - the SAFETY NET behind
+        // holding the shores above, which already keeps every land rim at or
+        // above its lake. What it still catches is a rim the shore floor cannot
+        // hold: a SEA cell beside a lake (it counts at sea level, the water's
+        // surface, not its bed). Each lake is lowered to the lowest cell of its
+        // rim, which is where it would spill; any cell no longer below that
+        // level is dry, and a lake left smaller than the puddle threshold is
+        // dropped, as it would have been in the first place. One pass
+        // suffices: every cell that dries stands at or above the new level, so
+        // it cannot become a lower rim.
+        if (opts && opts.relevelLakes) {
+            const cellKm2 = (opts && opts.cellKm2) || 1;
+            const minLakeKm2 = 0.25;                 // the same puddle threshold as above
+            const lakeId = new Int32Array(N).fill(-1);
+            const stack = [];
+            for (let seed = 0; seed < N; seed++) {
+                if (lakeLevel[seed] <= 0 || lakeId[seed] >= 0) continue;
+                const cells = [];
+                let rimMin = Infinity;
+                lakeId[seed] = seed; stack.length = 0; stack.push(seed);
+                while (stack.length) {
+                    const i = stack.pop();
+                    cells.push(i);
+                    const y = (i / W) | 0, x = i - y * W;
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const ny = y + dy;
+                        if (ny < 0 || ny >= H) continue;
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (!dx && !dy) continue;
+                            const nx = x + dx;
+                            if (nx < 0 || nx >= W) continue;
+                            const j = ny * W + nx;
+                            if (lakeLevel[j] > 0) {
+                                if (lakeId[j] < 0) { lakeId[j] = seed; stack.push(j); }
+                                continue;
+                            }
+                            const rim = elev[j] < seaLevelM ? seaLevelM : elev[j];
+                            if (rim < rimMin) rimMin = rim;
+                        }
+                    }
+                }
+                let wet = 0;
+                for (const i of cells) {
+                    const level = Math.min(lakeLevel[i], rimMin);
+                    if (elev[i] < level) { lakeLevel[i] = level; wet++; }
+                    else lakeLevel[i] = 0;
+                }
+                if (wet * cellKm2 < minLakeKm2) {
+                    for (const i of cells) lakeLevel[i] = 0;
+                }
+            }
+        }
         return { flow, down, maxFlow, lakeLevel };
     }
 
     // ── Regional field ───────────────────────────────────────────────────────
     //
-    // Local equirectangular window. At 150 km on an 8000 km world the angular
-    // extent is ~2°, so distortion is negligible and a cos(lat0) correction on
-    // longitude is enough to keep the graticule honest.
+    // A window centred on the site, in an azimuthal equidistant
+    // projection on the tangent frame there (see "Local projection" below).
+    // It works at any latitude, poles included, and distance from the centre
+    // is true in every direction.
     //
     // ELEVATION IS IN METRES. An earlier revision kept the field in the base
     // field's normalised percentile units, which made both the vertical scale
@@ -1031,8 +1135,7 @@ const TerrainField = (() => {
                 }
                 latGrid[py * W + px] = Math.asin(wy < -1 ? -1 : (wy > 1 ? 1 : wy));
 
-                const raw = continentHeight(ctx.grid, ctx.continentSeeds, wx, wy, wz,
-                                            ctx.maskWeight, ctx.warpStrength, ctx.fieldVersion, ctx.plates);
+                const raw = baseHeight(ctx, wx, wy, wz);
 
                 // Ridged and plain fBm are MIXED inside detailAt(), never used
                 // neat. Pure ridged multifractal gives excellent sharp
@@ -1148,6 +1251,8 @@ const TerrainField = (() => {
                 // clamped at 0.05 for hydro 0 — a case hydrology never runs in,
                 // because the panel and the exporters both gate it on hydro >= 1.
                 hydrographics: seaPct * 10,
+                // Field version 3 only: version 2's lakes must never change.
+                relevelLakes: !!(opts.ctx && opts.ctx.fieldVersion >= 3),
             });
         }
 
@@ -1189,15 +1294,42 @@ const TerrainField = (() => {
     //
     // Score favours local base-field relief (interesting ground) and penalises
     // sites close to one already chosen, so the set spreads over the world.
-    function findSites(ctx, seaLevel, count, sampleN) {
+    //
+    // FIELD VERSION 3 — SITE FILTERS (Sean, 2026-11-26, rulings 3 and 3a). The
+    // score never looked at latitude or temperature, and top-percentile relief
+    // stands above the snow line on most temperate worlds, so their first sites
+    // opened on solid snow or polar ice. On v3, with `world` given, a candidate
+    // is rejected when it lies poleward of where the polar cap starts
+    // (polarOverlay angleDeg - fadeDeg; no overlay = no cap) or when its ground
+    // could reach the local snow line: base height above sea plus a margin of
+    // the FULL local relief. Inland the detail layer is purely additive
+    // (buildRegional: elev = base + relief x (d + 0.5), d about +/-0.5), so the
+    // window's peaks stand up to localReliefM above the base. Measured on the
+    // baseline (field_sites_check.js): margin 1.0 left 0 of 68 passing sites
+    // over 5% snow; 0.5 left 14 of 80, the worst 47%. The score is unchanged.
+    //
+    // THE SHORTFALL (ruling 3a). If fewer than `count` pass, the rest come from:
+    //   * the candidates least far above the snow line first (polar ones last),
+    //     where the world has bare ground at all (snow line above sea level);
+    //   * today's unfiltered ranking where the snow line is at sea level
+    //     (255 K or colder), so frozen worlds keep today's picks.
+    // Ice and cold-desert worlds carry neither cap nor snow, so nothing on them
+    // is ever rejected.
+    //
+    // `world` = { worldData, planetReliefM, localReliefM }. The world type at
+    // each point comes from TerrainRender.worldTypeAtPoint, as the sheet's does.
+    // It may also be passed as the 4th argument in place of sampleN.
+    const SITE_SNOW_MARGIN = 1.0;
+    function findSites(ctx, seaLevel, count, sampleN, world) {
+        if (sampleN && typeof sampleN === 'object') { world = sampleN; sampleN = undefined; }
         const N = sampleN || 3000;
+        const filter = siteFilterFor(ctx, seaLevel, world);
         const golden = Math.PI * (Math.sqrt(5) - 1);
         const cands = [];
+        const excess = new Map();   // v3 only; kept off the returned objects
         const probe = 0.035;   // ~2° offset for the local relief estimate
 
-        const sample = (wx, wy, wz) => remapHeight(
-            continentHeight(ctx.grid, ctx.continentSeeds, wx, wy, wz,
-                            ctx.maskWeight, ctx.warpStrength, ctx.fieldVersion, ctx.plates), ctx.cdf);
+        const sample = (wx, wy, wz) => remapHeight(baseHeight(ctx, wx, wy, wz), ctx.cdf);
 
         for (let i = 0; i < N; i++) {
             const cosT = 1 - (2 * (i + 0.5)) / N;
@@ -1223,14 +1355,36 @@ const TerrainField = (() => {
 
             const lat = Math.asin(Math.max(-1, Math.min(1, wy))) * 180 / Math.PI;
             const lon = Math.atan2(wz, wx) * 180 / Math.PI;
-            cands.push({ lat, lon, h,
-                         relief: vmax - vmin,
-                         score: (vmax - vmin) * 3 + (h - seaLevel) });
+            const c = { lat, lon, h,
+                        relief: vmax - vmin,
+                        score: (vmax - vmin) * 3 + (h - seaLevel) };
+            if (filter) excess.set(c, siteExcess(filter, wx, wz, lat, h));
+            cands.push(c);
         }
 
         cands.sort((a, b) => b.score - a.score);
 
-        // Greedy spread — reject anything within 25° of an accepted site.
+        const picked = spreadSites(cands, count);
+        if (!filter) return picked;
+
+        // v3: the same spread over the candidates that pass, then the shortfall.
+        const kept = spreadSites(cands.filter(c => excess.get(c) <= 0), count);
+        if (kept.length < count) {
+            // Array.prototype.sort is stable, so equal excesses keep score order.
+            const fill = filter.snowEqM > 0
+                ? spreadSites(cands.filter(c => excess.get(c) > 0)
+                                   .sort((a, b) => excess.get(a) - excess.get(b)), count)
+                : picked;
+            for (let i = 0; kept.length < count && i < fill.length; i++) {
+                if (!kept.includes(fill[i])) kept.push(fill[i]);
+            }
+        }
+        return kept.slice(0, count);
+    }
+
+    // Greedy spread — reject anything within 25° of an accepted site, then
+    // relax separation if the world is too small/dry to spread that far.
+    function spreadSites(cands, count) {
         const picked = [];
         const minSep = 25;
         for (const c of cands) {
@@ -1244,11 +1398,57 @@ const TerrainField = (() => {
             }
             if (ok) picked.push(c);
         }
-        // Relax separation if the world is too small/dry to spread that far.
         for (let i = 0; picked.length < count && i < cands.length; i++) {
             if (!picked.includes(cands[i])) picked.push(cands[i]);
         }
         return picked.slice(0, count);
+    }
+
+    // The v3 site filter's per-world constants, or null when no filter applies
+    // (v1/v2, no world given, or the render module absent).
+    function siteFilterFor(ctx, seaLevel, world) {
+        if (!world || !ctx || !(ctx.fieldVersion >= 3)) return null;
+        if (typeof TerrainRender === 'undefined' || !TerrainRender.snowLineAt) return null;
+        const wd = world.worldData || {};
+        // SITE_SNOW_MARGIN is the share of localReliefM allowed for local
+        // detail. `world.snowMarginFrac` overrides it for measurement only
+        // (utilities/field_sites_check.js --margin); nothing in the app passes it.
+        const frac = typeof world.snowMarginFrac === 'number' ? world.snowMarginFrac : SITE_SNOW_MARGIN;
+        return {
+            wd, seaLevel,
+            planetReliefM: world.planetReliefM || 12000,
+            marginM: frac * (world.localReliefM !== undefined ? world.localReliefM : 4500),
+            snowEqM: TerrainRender.snowLineEqM(wd),
+        };
+    }
+
+    // How far one candidate fails the v3 filters, in metres; it passes at <= 0.
+    // Mirrors what shade() paints: the polar cap from polarOverlay for the type
+    // at that point (inside it = Infinity, so polar ground fills last), and
+    // snow, which only the 'standard' surface carries, above snowLineAt (ground
+    // plus margin, minus the snow line). Any other surface passes (-Infinity).
+    function siteExcess(F, wx, wz, latDeg, h) {
+        const type = TerrainRender.worldTypeAtPoint(F.wd, wx, wz);
+        const polar = TerrainRender.polarOverlay(type, F.wd);
+        if (polar && Math.abs(latDeg) > polar.angleDeg - polar.fadeDeg) return Infinity;
+        if (type !== 'standard') return -Infinity;
+        return F.planetReliefM * (h - F.seaLevel) + F.marginM
+             - TerrainRender.snowLineAt(F.snowEqM, latDeg * Math.PI / 180);
+    }
+
+    // The v3 site filter as a predicate (latDeg, lonDeg, h) => pass, or null
+    // when no filter applies, plus `snowEqM` so a check can tell which
+    // shortfall rule the world uses. For checks; findSites does not call it.
+    function siteFilter(ctx, seaLevel, world) {
+        const F = siteFilterFor(ctx, seaLevel, world);
+        if (!F) return null;
+        const pass = (latDeg, lonDeg, h) => {
+            const la = latDeg * Math.PI / 180, lo = lonDeg * Math.PI / 180;
+            return siteExcess(F, Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo),
+                              latDeg, h) <= 0;
+        };
+        pass.snowEqM = F.snowEqM;
+        return pass;
     }
 
     // ── Projector ────────────────────────────────────────────────────────────
@@ -1320,9 +1520,7 @@ const TerrainField = (() => {
             const cosLat = Math.cos(lat), sinLat = Math.sin(lat);
             for (let px = 0; px < W; px++) {
                 const lon = ((px + 0.5) / W) * 2 * Math.PI - Math.PI;
-                const raw = continentHeight(ctx.grid, ctx.continentSeeds,
-                    cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon),
-                    ctx.maskWeight, ctx.warpStrength, ctx.fieldVersion, ctx.plates);
+                const raw = baseHeight(ctx, cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon));
                 out[py * W + px] = remapHeight(raw, ctx.cdf);
             }
         }
@@ -1330,9 +1528,9 @@ const TerrainField = (() => {
     }
 
     return {
-        buildContext, buildRegional, buildGlobalPreview, findSites, projector,
+        buildContext, buildRegional, buildGlobalPreview, findSites, siteFilter, projector,
         seedsFor, erode, vnoise3, ridgedDetail, smoothDetail,
-        continentHeight, remapHeight,
+        continentHeight, baseHeight, remapHeight,
     };
 })();
 

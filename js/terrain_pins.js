@@ -201,6 +201,12 @@ const TerrainPins = (() => {
             // traveller_gen_seed), so a file can genuinely arrive under another
             // one. Recorded so mergeSites() can flag that, never to hide it.
             seed: pin.seed || ((typeof masterSeed !== 'undefined' && masterSeed) || ''),
+            // The terrain field version the pin was made under (v0.19.0.2).
+            // Same reasoning as the seed: v2 and v3 build different regional
+            // ground at the same lat/lon, and ticking or unticking Corrected
+            // regional terrain changes it under an existing pin. Optional:
+            // a pin saved before this field has none and is never flagged.
+            fieldVersion: pin.fieldVersion || window.terrainFieldVersion || 1,
         };
         if (!_backend.write(key, map)) {
             return { ok: false,
@@ -231,7 +237,11 @@ const TerrainPins = (() => {
     // worse failure, and is the same shape as the filter that outlived its own
     // form in R9. A pin with no recorded seed predates this field and is never
     // flagged, because its provenance is simply unknown.
-    function mergeSites(derived, pinMap, count, currentSeed) {
+    //
+    // `currentFieldVersion` is optional too, and works the same way: a pin
+    // recorded under a different terrain field version comes back with
+    // `staleField: true`. A pin with no recorded version is never flagged.
+    function mergeSites(derived, pinMap, count, currentSeed, currentFieldVersion) {
         const out = [];
         for (let i = 0; i < count; i++) {
             const p = pinMap ? pinMap[String(i)] : null;
@@ -244,6 +254,9 @@ const TerrainPins = (() => {
                     pinnedAt: p.pinnedAt,
                     seed: p.seed,
                     staleSeed: !!(currentSeed && p.seed && p.seed !== currentSeed),
+                    fieldVersion: p.fieldVersion,
+                    staleField: !!(currentFieldVersion && p.fieldVersion != null
+                                   && p.fieldVersion !== currentFieldVersion),
                 });
             } else {
                 const d = derived[i];

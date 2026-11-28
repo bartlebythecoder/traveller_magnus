@@ -1,4 +1,10 @@
-### [v0.19.0.1] - In Progress
+### [v0.19.0.2] - 2026-11-28
+1. **Fixed — Regional terrain now matches the world image:** on Tectonic maps, a regional sheet's coastlines, seas and land now line up with the world image you opened it from, where the two used to disagree; existing maps keep their current sheets unless you tick **Corrected regional terrain**.
+2. **Improved — Survey site buttons:** the five suggested sites on a world's regional sheet now land on ground that matches the world image and avoid snowfields and polar ice, where they used to open many temperate worlds on solid snow.
+3. **Fixed — Lakes held by their shores:** lakes on regional sheets now sit in their basins, where most used to stand higher than the river outlet cut through their shore.
+4. **Improved — Terrain Model choice:** the **Use Classic World Images** tick-box in Settings is now a **Terrain Model** choice between **Tectonic** and **Classic**, each with its own description, with **Corrected regional terrain** under Tectonic, where the old box's note described the model in use and read as if ticking it would give you that model.
+
+### [v0.19.0.1] - 2026-11-24
 1. **Fixed — Star Derived Properties in the System Editor:** a star's **Derived Properties** group now stays open while you change its mass, luminosity, diameter, temperature or MAO, and clicking or tabbing to the next box leaves you in it ready to type, where the group used to close after every value.
 2. **Fixed — Discard Changes asked twice:** choosing **Discard** after editing a system in the System Editor now closes the editor and puts the system back as it was in one step, where a second "Discard Changes?" box used to appear and stay on screen.
 3. **New — Trade codes when expanding:** Expand System in CT, MgT2E and T5 (and MgT2E Expand Socioeconomics on a hex with no system yet) now asks how to treat the mainworld's trade codes — keep them and add only the codes its placement gives (the default), keep them exactly, or recalculate them all — so codes you typed are no longer lost and the system is built to fit them, with Sa making the mainworld a moon and a T5 climate code moving it to a matching orbit.

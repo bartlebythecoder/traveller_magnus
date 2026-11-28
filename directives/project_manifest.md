@@ -30,11 +30,12 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.19.0 open** (2026-11-16; `APP_VERSION` set, changelog/README entry "In
-Progress" with no items yet). Its subject is **published system data from the Traveller wiki**
-— §0.0.D. Last release: **v0.18.3, 2026-11-14** (Map Legends; items 1–7: ringed gas giant
-icon, Map Legend, styling rule names, symbols on unnamed worlds, movable border and region
-names, stale names fixed, L shortcut). Earlier: v0.18.2 (2026-11-10) climate-coded world images, T5 Tz
+**Version:** **v0.19.0.2 open** (2026-11-26; `APP_VERSION` set, changelog/README entry "In
+Progress" with its three items; all 10 steps done, not yet released). Its subject is **terrain field version 3: corrected regional
+terrain** — §0.0.D. Last releases: **v0.19.0.1** (2026-11-24: Expand
+trade-code options, Expand replaces the whole system, System Editor fixes) and **v0.19.0**
+(2026-11-19: wiki-published systems, MgT2E System Editor fixes and rings). Earlier: v0.18.3
+(2026-11-14) map legends; v0.18.2 (2026-11-10) climate-coded world images, T5 Tz
 hemispheres, very large maps, Custom OTU Import; v0.18.1.4.1 / v0.18.1.4 (2026-11-08) export hex
 grids, white-background images, subsector names, T5 satellites and climate; v0.18.1.3
 (2026-10-19) one System Sheet per star, orrery GIFs, neighbourhood import; v0.18.1.2
@@ -45,12 +46,13 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-11-16)
+## 0.0 COLD START — read this first (updated 2026-11-26)
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
-1. **§0.0.D below** — the handoff: **v0.19.0's wiki-snapshot rulings and next steps**, the
-   open items, and the rulings that still bind (v0.18.3, v0.18.2 and Sean's T5 rulings).
+1. **§0.0.D below** — the handoff: **v0.19.0.2's field-version-3 rulings and next steps**, the
+   open items, and the rulings that still bind (v0.19.0/v0.19.0.1, v0.18.3, v0.18.2 and Sean's
+   T5 rulings). Then **§0.0.A's "The terrain field version"** — v0.19.0.2 changes the field.
 2. **§0.0.C / `directives/system_sheet_spec.md`** — before touching the System Sheet or the
    exporters' system images.
 3. **§0.0.B** — the design rulings and traps behind the sheet that still bind.
@@ -80,904 +82,519 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.19.0 in progress (updated 2026-11-19). START HERE.
+### 0.0.D HANDOFF — v0.19.0.2 in progress (updated 2026-11-26). START HERE.
 
-**v0.19.0 is built but not released** (changelog "In Progress", not dated). Built: the
-wiki-published systems work (fetcher, parser, build step, loader, import checkboxes, menu
-button, right-click item and picker, 2026-11-16/17) and four MgT2E System Editor fixes
-(2026-11-18), each section below marked BUILT. Still open before release: the wiki's content
-licence (question 3 below). Sean commits by hand — ask him what is committed. The rulings
-below are **decided; do not re-derive or re-litigate them.**
+**v0.19.0.2 is open** (2026-11-26: `APP_VERSION` set, changelog/README entry "In Progress" with
+no items; the splash banner is unchanged, Sean's choice). **Its subject is terrain field
+version 3: corrected regional terrain.** Everything below under "Rulings" is **decided; do
+not re-derive or re-litigate it.** Sean commits by hand — ask him what is committed.
 
-#### v0.19.0 — PUBLISHED SYSTEM DATA FROM THE TRAVELLER WIKI (rulings, Sean, 2026-11-16)
+**WHERE IT STANDS (2026-11-26, session 3):** steps **1–9 of 10 are DONE and verified**
+(the baseline, the `sync()` load fix, the shared continent height and v3 seed, lakes holding
+their shores, the site filters with ruling 3a's fill, the checkbox and pins' field version,
+their #3 and #4, the full checks with an export through the real dialog, the changelog and
+§0.0.A; step 10, telling Sean about SS6 Navigator's `PATCHES`, is done too). **All 10 steps
+are done. Left: the release itself**, when Sean calls it: date the entry with the
+`new_version` skill or `directives/update_version.md`.
+Each finished step below records what was built, where, and how it was proved. What exists now:
+* **v3 is live:** `TERRAIN_MODEL_DEFAULT` is **3**, so new maps start on v3. v2 maps load as 2,
+  with **Corrected regional terrain** unticked. The harnesses still force a version by setting
+  `window.terrainFieldVersion`.
+* **Run these after every change** (from the repo root, all Playwright, `--disable-gpu`):
+  * `node utilities/regional_baseline.js --map sectors/regional_v2_baseline.json --compare
+    utilities/regional_v2_baseline_hashes.json` (v2 must stay IDENTICAL, ~4 min)
+  * `node utilities/field_v3_check.js` (9 checks)
+  * `node utilities/field_lakes_check.js` (4 checks)
+  * `node utilities/field_version_load.js` (22 checks)
+  * `node utilities/field_sites_check.js` (10 checks, ~5 min)
+  * `node utilities/field_export_check.js` (16 checks, ~8 min; step 8)
+  * `utilities/lake_calibration.html` with no parameter and with `?fv=3`
+  * `utilities/verify_field_v1.html`
+* **Waiting on Sean:**
+  * **(b)** Is there a genuine pre-v0.18 save? Step 8 went ahead without one (Sean said to
+    proceed): it uses full-size `solo_6.json` with its `terrainFieldVersion` key removed, plus
+    the cut-down no-key fixture. `solo_6.json` itself is a v0.18.3 save (step 2), and CLAUDE.md
+    rule 6 still calls it v0.13.3. If a real older save turns up, load it once.
+* **Noticed, not a v3 item:** worlds with hydrographics under 0.5 still get 5% ocean, because
+  `sheetSetup` floors sea level at 0.05. It is the same on v2 and v3. Raise it only if Sean asks.
+* **For step 5:** a world with hydrographics A (Socorro, Alibunar A-II in the baseline) has **no
+  derived sites at all**, so "frozen worlds still get five" applies only to worlds with dry land.
 
-**The goal.** Give users a way to load the published, hand-written system details (stars,
-planets, moons, orbits) that `wiki.travellerrpg.com` holds for canonical OTU systems, on top of
-an OTU import. Sean started this earlier and it stalled; what exists is listed under "What is
-already there" below.
+#### v0.19.0.2 — TERRAIN FIELD VERSION 3 (rulings, Sean, 2026-11-26) — ALL 10 STEPS DONE
 
-**Ruling 1 — a snapshot shipped with the app, never a live import.** The wiki is scraped and
-cleaned **offline, by the developer**, into a dated snapshot that ships with the app; the
-snapshot is refreshed **every 6–12 months**. Wiki edits made in between are the user's to apply
-by hand. **The app itself never contacts the wiki.** Why (do not reopen): the wiki's tables are
-unformatted and inconsistent, so a cleaner can't be trusted to run unattended — its mistakes
-need a person to catch them, and that should be the developer twice a year, not every user;
-the wiki should not be hit by every user's import; a fixed snapshot keeps imports reproducible
-(same input, same map), like the seeded generator; and a static page may not even be allowed
-to read the wiki from the browser.
+**Where it came from.** Sean's Unity port, SS6 Navigator (`../ss6_navigator`), found generator
+issues while porting the terrain. Its list is
+`../ss6_navigator/Assets/_Project/Docs/GENERATOR_ISSUES.md` (checked against v0.19.0.1). On
+2026-11-26 each issue was checked here against the code by reading it; what follows is confirmed.
+Read §0.0.A's "The terrain field version" before starting.
 
-**Ruling 2 — Python, using the MediaWiki API, with fetching separate from parsing.**
-* **Python**, in `utilities/` (it has `sqlite3`/`json` built in and parses text well; the
-  existing scraper is Python). Not Node/Playwright — the pages don't need a real browser.
-* **The MediaWiki API (`api.php`), not scraping the rendered pages**: `list=categorymembers`
-  for the category listing, a revision ID and timestamp per page (what lets a refresh find only
-  the pages that changed), up to 50 pages per request, and `maxlag` so the wiki can tell the
-  script to back off. Keep the polite delay between requests. *Not yet verified that this wiki
-  exposes `api.php`* — the first thing to check.
-* **Two separate stages.** *Fetch* only downloads raw page content into `raw/`. *Parse/clean*
-  runs offline from `raw/` as often as needed and never contacts the wiki. So a parser fix never
-  means re-scraping. (The old scraper did both at once.)
+**The three bugs version 3 fixes:**
+1. **Regional sheets are seeded differently from the globe (their #1).** On field version 2,
+   `continentHeight()` in `js/terrain_field.js` (~142) seeds the smooth term with
+   `(plates.warpSeed || 0) ^ 0x9e37`; the globe, `_continentHeightV2()` in
+   `js/planet_renderer.js` (~237), uses `_v2Seed = continentSeed | 0`. **Everything else
+   matches** (the `-ph` grid, the warp frequency/octaves/persistence, the plates from the `-cn`
+   seed, `CONTINENT_FREQ`). That term carries `1 − maskWeight` of the height (65% in Solo 6), so
+   on v2 the regional sheet, its CDF and sea level, `findSites`, names, rivers, lakes and the
+   panel's locator map all describe a different planet from the world image. Example: Tutin
+   (18-J-1624) at 0°N 4°E is sea on the globe (0.21; sea level 0.40) and land on the sheet
+   (0.67). **The panel can't reveal it** — the locator uses the same wrong context — only a
+   comparison with the world image does. The comment above that line saying the two "cannot
+   drift apart" is false.
+2. **Lakes sit above the land round them (their #6).** `_hydrology()` (`terrain_field.js`) sets
+   `lakeLevel` (~864), *then* the INCISION pass (~870–915) lowers every non-lake cell by up to
+   `max(30 m, 0.16 × localReliefM)` and skips lake cells. The outlet carries the most flow, so
+   it is cut deepest and the rim ends up below the lake (50–140 m in SS6's 3D relief). Barely
+   visible in this app's 2D sheets.
+3. **Temperate worlds' sites come out as snowfields (their #5).** `findSites` (~1192) scores
+   `relief × 3 + (h − seaLevel)` and never tests latitude. With `planetReliefM` 12,000 m,
+   top-percentile ground stands above the snow line `(tempK − 255) × 180` m
+   (`terrain_render.js` ~855). Castel 287 K: first site Snowfield 100%; Kuala Belait: Polar Ice
+   Cap 100%.
+Also in scope, no output change: **their #3** — `continentHeight` computes the 6-octave `detail`
+and throws it away on v2 (move it into the v1 path); **their #4** — the comment above
+`buildRegional` (~921) still describes the old equirectangular window. **Their #2** (v1 globe
+uses an integer CDF rank, the regional field interpolates) **stays as it is**: v1 is frozen.
 
-**Ruling 3 — stage in plain JSON files, one per system; not SQLite.** Chosen because it is
-the easiest form for the AI agent to work with: the files can be read and searched directly
-(a `.db` is binary and needs a query script for every look), every refresh shows up line by
-line in Sean's diffs, the data is small (a few hundred systems at most), and nested JSON
-matches the app's own system shape. Layout:
-```
-otu_systems/
-  raw/          one file per wiki page exactly as fetched, plus an index: title → revision ID, date
-  corrections/  hand fixes, one file per system, keyed by page title + body name
-  clean/        one JSON file per system: parser output with the corrections applied
-```
-A build step then writes `clean/` into the app's data file (today `js/otu_system_data.js`).
-* **Corrections are never written by a script** — that is what lets hand fixes survive every
-  refresh. The parser applies them; it never edits them.
-* **Key everything by wiki page title + body name, never by row IDs.** The old tables linked
-  rows by autoincrement IDs that are renumbered on every run (the same unstable-identity trap
-  as `orbitId`).
-* **Nested:** a system holds its stars, a star its planets, a planet its moons.
-* **Scripts must write CRLF** (Python writes LF by default; the repo is CRLF).
-* **`otu_systems/traveller_systems.db` is kept as a reference only — not migrated.** The new
-  fetch stage replaces it.
+**What changes and what doesn't (confirmed 2026-11-26):**
+* **Unchanged:** globes, the flat map, the System Sheet and the orrery — identical on v2 and v3
+  (`planet_renderer.js` is already right and is not touched). Version-1 (Classic) maps. Every
+  version-2 map, unless the user ticks the new box.
+* **Changed on v3:** the regional sheet at any given lat/lon (coastlines, sea/land, heights;
+  plate ranges mostly the same), sea-level calibration, the five site buttons, rivers, lakes,
+  names, the locator. Exports render sheets **only for pinned sites**
+  (`export_core.js renderRegionalSheet` takes a pin), so a pinned sheet's export changes; the
+  derived buttons are never exported. Export files already made are static.
 
-**Ruling 4 — what the user gets (Sean, 2026-11-16).**
-* **The result is an ordinary T5 system.** Any OTU system on the user's map that is in the
-  snapshot can be loaded with its full published details **in T5 system format**
-  (`stateObj.t5System`, `t5Data`); once loaded it is like any other T5 system — editable in the
-  System Editor and exported as normal. T5 only; no other edition is filled.
-* **Two ways in:**
-  1. **A checkbox in the OTU import dialogs**, applied to the systems being imported — **in
-     four of them** (Sean, 2026-11-16): **Import the Imperium** (`#otu-opt-system-data`, today
-     `display:none`), **Import the Universe** (`#universe-opt-system-data`, today hidden),
-     **Import a Neighbourhood** and **Custom OTU Import** (both force `importSystemData = false`
-     in `js/otu_importer.js` today and have no checkbox yet). **Not Import Sector (.tsv)** — it
-     has no options dialog; a file-imported map uses the Import System options instead.
-  2. **A separate "Import System" option, in two forms:** a **right-click item for the selected
-     hex(es)** and a **menu button for the whole map**.
-* **Matching:**
-  * **Bulk** (the import checkbox, the whole-map button, a multi-hex selection): load only when
-    the **sector name, the hex number and the mainworld's name all match** the snapshot. A hex
-    that doesn't match — renamed, or a different world at that location — is skipped and listed
-    for the user. **The name compared is TravellerMap's** — the snapshot stores it per system
-    (`travellermap.Name`) — **not the wiki body's spelling** (Sean, 2026-11-16), so "Azirr" on
-    the wiki still matches an imported "Alzirr". A system marked `single_hex_only` never matches
-    in bulk.
-  * **The mainworld's UWP on load is TravellerMap's** (the one already on the user's map);
-    every other body comes from the wiki (Sean, 2026-11-16). 21 mainworlds differ (e.g. Arkadia:
-    wiki E446845-6, TravellerMap E546845-6); the wiki's value stays in the snapshot and the
-    differences are listed in the report. Settles the old question 7.
-  * **A single hex:** no matching. The user **chooses any snapshot system** to put in that hex.
-* **A hex that already has system details** (generated, or edited in the System Editor):
-  **ask first.** Hexes with no system details are filled silently; for those that already have
-  one, warn the user and let them replace or skip.
-* **Loader rulings (Sean, 2026-11-16) — how snapshot bodies become a T5 system:**
-  * **Companion star roles by orbit band**, using the wiki's orbit, or the orbit nearest its AU:
-    **0–5 Close, 6–11 Near, 12+ Far** (the T5 generator's ranges), at the wiki's distance. Where
-    it comes from: an orbit-row star has its orbit + AU; a companion with its own system box
-    takes its distance from the star template's notes ("Approximately 120 AU…", Darida "5,000
-    AU", Dywosik "In Orbit 11"), matched to the template by position and type (2nd box ↔
-    template Secondary) — all 12 have one.
-  * **A second star in the primary's own field** (Regina's Speck, Kusyu's Saietaie, Collace's
-    Sonor, Corella B, Rovick's Solox, Risek's M3 V) is a **Companion of the primary inside
-    orbit 0**, the generator's placement (`T5_COMPANION_AU`, 0.05 AU).
-  * **Every size-0 planet** (and companion-star planet) **loads as a Planetoid Belt**; size-0
-    moons stay moons.
-  * **Rings are kept as ring moons**: size R with their UWP, in the planet's moon list (59: 56
-    size-R UWPs + 3 written "Ring"). The views must cope with size R — check each.
-  * **Sol's Kuiper Belt objects load as the belt's moons**, keeping their AU distances.
-  * **The single-hex option brings the wiki's mainworld** (name and UWP replace whatever the
-    hex had). **Bulk loading keeps the map's mainworld** (above).
-  * **Star luminosity: loaded stars get the same estimate generated T5 stars get** (Sean,
-    2026-11-17). T5 has no official luminosity rule; the figure is a display-only approximation
-    from the type letter alone, `T5_Stellar_Engine.estimateT5Luminosity(type)`, which both
-    `generateStar()` and the loader's `_newStar()` call. Nothing in T5 generation reads it (HZ
-    comes from `HZ_DATA`). Systems loaded before this have no `luminosity` and still show `?`.
-* **How the app gets the snapshot: a plain script loaded with every page** (Sean,
-  2026-11-16). A build step (not built yet) writes `js/otu_system_data.js` from `clean/` —
-  the merged `systems[]` plus sector, hex, subsector, name, `travellermap.Name`,
-  `single_hex_only`, snapshot date — with the tracing stripped (`raw`, `name_raw`, `flags`,
-  `sources`, `infoboxes`, `star_templates`): **~166 KB minified** (measured 2026-11-16), down
-  from today's 547 KB. It keeps its `<script>` tag in `hex_map.html` (~114). No `fetch` —
-  that breaks under `file://`; `names.js` (774 KB) already loads the same way.
-* **Fields the wiki doesn't give:** **derived fields are filled; everything else is left
-  blank.** "Derived" means worked out from the published values by a fixed rule (for example
-  trade codes from the UWP); anything T5 would *roll* stays blank. **No bodies are added**
-  beyond those the snapshot lists.
-* **The field-by-field list for loaded non-mainworld bodies** (Sean, 2026-11-16; the mainworld
-  keeps the user's map values). Read from the T5 engines (`t5_world_engine.js`,
-  `t5_topdown_generator.js`):
-  | Field | On load | How |
-  |---|---|---|
-  | name, orbit, distance, kind, UWP digits, moons, stars | **from the snapshot** | — |
-  | diameter, gravity, mass, density | **blank** (Sean: even though a fixed table could give them) | — |
-  | trade codes | **derived** | `calculateT5TradeCodes` from the UWP (+ Re where the snapshot has it) |
-  | climate code + climate text | **derived** | Chart D (`applyT5ClimateCode` / `calculateT5Climate`) from orbit − HZ orbit (HZ from the star type, `getStarHZ`); Tz in orbit 0/1 |
-  | Rotation | **derived** | "Tidally Locked to Star (no day/night cycle)" for a planet in orbit 0/1, else "Undefined (Referee Discretion)" |
-  | world type (Inferno, IceWorld…) | **blank** — rolled (1D) | — |
-  | a moon's Close/Far and orbit letter | **blank** — rolled (2D / Flux) | so **no Lk** and no "Tidally Locked to Parent" |
-  | gas giant size letter (M–X) | **blank** — rolled (2D) | the wiki's Small/Large and `size_value` are kept as written |
-  | bases on non-mainworld bodies | **blank** — rolled | — |
-
-**What the wiki survey found (2026-11-16, ~45 read-only API requests).**
-* **`api.php` works** (MediaWiki 1.35.4). The licence page is titled "Traveller Copyright".
-* **The detailed data is the pages that use `Template:InfoboxSystem`: 100 in the main
-  namespace.** The template itself adds `Category:Systems` (106 members), so the category and
-  the template users are the same set — the old scrape missed almost nothing. **The fetcher
-  should list pages by `list=embeddedin&eititle=Template:InfoboxSystem`, not by category.**
-* **Store wikitext, not HTML** (settles the old question 1). `InfoboxSystem` has named fields:
-  `name`, `sector`, `subsector`, `hex`, `star`, `type`, then orbits `P0…P20` / `Dist#` / `UWP#`
-  and up to 12 moons per orbit `P#M1…P#M12` / `Dist#M#` / `UWP#M#`. Fields are found by
-  brace-matched template parsing (templates and `[[links]]` nest inside values).
-* **All 101 pages are saved** in `otu_systems/raw/` (`<title>.wiki`, CRLF; `:` `/` etc. → `_`)
-  with `raw/index.json` (title → file, pageid, revid, timestamp; fetched 2026-11-16).
-* **The template holds ONE star.** Companions appear three ways: (a) a **second `InfoboxSystem`
-  call** on the same page for a companion's own subsystem (13 pages; named "Far Companion:
-  Darida", "X Secondary", "Companion: …"); (b) a **star written into an orbit row** — the UWP
-  field holds a spectral type (19 rows, e.g. Caladbolg `P10 = Companion 1`, `UWP10 = M0 V`);
-  (c) a **close pair in the primary's own fields** (`star = Lusor/Speck`, `type = F7 V / BD`).
-  Separately, 30 pages carry a `BinaryStarSystem` / `TrinaryStarSystem` template (61
-  `MonostellarSystem`, 10 none) that gives every star's name, type and free-text notes.
-* **The UWP field is often not a UWP** — 271 values: gas giants written ~15 ways (`Large GG`,
-  `LGG`, `Small GG`, `SGG (Size 52)`, `LGG (Size=140)`, `GS4`, `GLG`, `Gas Giant`, `Ice Giant`,
-  `Hot GG`, `GG`…), `(Empty Orbit)` (44), `Ring`, `?`, `(Variable)`, descriptions (Antares'
-  "Chromosphere Radius"), and malformed UWPs (`G2200269-9`, `E000000B` with no dash,
-  `H500000-C RE`). Valid UWPs are often wrapped in `<small>`, `''`, `'''`.
-* **Distances use mixed units:** plain numbers (AU for orbits, 921), `N Diam` (249, moons),
-  `R= N` and `N Radii` (moons), `N<small>AU</small>`, `?` (73), `~N`, `<N`, `N-N`.
-* **Some systems are split across pages; some pages duplicate others.** Sol (Solomani Rim 1827)
-  is spread over `Jupiter (world)`, `Neptune (world)`, `Kuiper Belt (world)` and
-  `Terra (system)` — each holding only its own orbits — so **pages must merge by sector + hex.**
-  Duplicates of one system: Deneb/Gashimuu, Dril/Home, Kuzu/Kusyu, Pax Rulin/WIllbo, and five
-  pages for Massilia 0402 (one "ca 1200"). Mire and Rydem both claim Spinward Marches 0527.
-  Not real systems: `Sandbox`, `Lair (system)/secret` ("Pocket Universe"),
-  `Antares (system)/meta`, `Whanga (world)/landgrab` (no infobox).
-* **Coverage:** 7 pages fill only one orbit (mostly split or partial systems); most fill 5–12.
-  23 pages list no moons.
-* **Also on the wiki, not yet used:** the six star templates are on ~14,000+ world pages
-  (`MonostellarSystem` and `BinaryStarSystem` each over 6,500, `TrinaryStarSystem` 1,009) —
-  stars only, no planets.
-
-**As built — the offline parser (2026-11-16): `utilities/wiki_parse.py`.** Run
-`python utilities/wiki_parse.py` (set `PYTHONIOENCODING=utf-8` in Git Bash). Reads `raw/` +
-`corrections/`, rebuilds `otu_systems/clean/` from scratch (85 systems from 101 pages) and
-writes `otu_systems/parse_report.md`. Never contacts the wiki; all output CRLF.
-* **It invents no game facts.** Every body keeps its `raw` wiki value beside the reading
-  (`kind`: world / gas_giant / ring / empty / star / unknown; `uwp`; gas giant `size_class` from
-  the words Small/Large and `size_value` from "Size N"). Anything that is a guess about
-  notation is **flagged** and listed in the report (e.g. `gg-code-notation`: `GS4` read as
-  Small). Units: `InfoboxSystem` prints " AU" after every orbit distance, so a bare orbit
-  number is AU; **a bare moon number is planetary diameters** (Sean, 2026-11-16 — the same as
-  the moons written "N Diam"), stored as `unit: "Diam"` with `unit_assumed: true`; **"R= N"
-  and "N Radii" are planetary radii** (Sean, 2026-11-16), stored as `unit: "Radii"`.
-* **Several pages for one system: keep all of them and merge (Sean, 2026-11-16).** One file
-  per sector + hex. Infoboxes naming the same primary star are merged into one entry in
-  `systems[]`: one body per orbit number, moons matched by name within an orbit (the nth
-  "Moon" or "Ring" matches the nth on the other page); each merged body lists its `sources`.
-  **Where pages disagree, the higher-priority page's value is kept provisionally** — a
-  `page_priority` correction, else "(system)" pages first, then alphabetical — and **every
-  disagreement is listed** in the report ("Where merged pages disagree", 48 on 2026-11-16).
-  **Two infoboxes on the same page are never merged** (Kwan names both stars "Primary", Grille
-  names neither); a companion's own subsystem is its own entry. `infoboxes[]` keeps each page's
-  box as read, for tracing. The name comes from a correction, else the first infobox on a
-  "(system)" page, else the first infobox.
-* **Sector spelling:** "Trojan Reaches" → **"Trojan Reach"** (Sean, 2026-11-16; the app's
-  sector lists use "Trojan Reach"). Done as `corrections/Trojan Reaches 2204.json` (Pax Rulin).
-* **A star written into a planet row is a companion star occupying that orbit, at that
-  distance, and the bodies listed under it are its planets** (Sean, 2026-11-16). 19 such rows in
-  16 systems. The parser stores them as `kind: "star"` with `planets[]` (not `moons[]`). The
-  wiki nests one level deeper inside those rows, so **a following body in diameters/radii, or
-  marked "»»", is a moon of the planet above it** (Porozlo: Glint → Czaczezhnia at 0.2 AU →
-  rings and moons at R= 1–55); each is flagged `companion-moon-nested` (6). "»"/"»»" indent
-  markers are stripped from names.
-* **Gas giant codes** (Corella's `GS3` / `GS4` / `GLG`): **GS = Small, GL = Large, a trailing
-  digit kept as `size_value`** as written (Sean, 2026-11-16). Gas giants written without
-  Small/Large ("Gas Giant", "GG", "Hot GG", "Ice Giant" — 14) have no `size_class`.
-* **Malformed UWPs are fixed one by one by Sean** (2026-11-16), as `bodies` corrections with
-  `uwp_source`: Regina / Diuur lmar `G2200269-9` → **G200269-9** (from travellermap.com);
-  Masiruu's two "UN"s → **X100000-0** (orbit 2) / **X200000-0** (orbit 3); Zivije Myshka →
-  **E200101-B**, Dun → **E300209-C**; Jae Tellona's four Uunkida Gar moons → **Y???000-0**.
-  None are left. **Sean's pointer: travellermap.com is where to look for a final answer on an
-  ambiguous UWP** — but its data API (`/data/<sector>/<hex>`) holds only the **mainworld**
-  (UWP, `Stellar`, PBG, bases…), checked 2026-11-16 on Regina, so it can settle mainworld
-  UWPs and star lists, not other bodies.
-* **Sol's Kuiper Belt is a planetoid belt in orbit 10, no UWP, 30–100 AU, with its 13 objects
-  inside it** (Sean, 2026-11-16): `kind: "belt"`, `distance {min: 30, max: 100, unit: "AU"}`,
-  objects in `objects[]` (a belt's listed bodies are moved from `moons[]` to `objects[]`). The
-  Kuiper page's "Ultima Thule (Arrokoth)" is dropped as the same object as Terra's "Ultima
-  Thule" (44.58 AU; the names differ, so the merge couldn't pair them).
-* **Emerald's Ashakha "2,8" is 2.8 AU** (a comma for a decimal point; Sean, 2026-11-16).
-* **Antares rows 6 and 8 are dropped** — they give Antares A's chromosphere and pulsation
-  radii, not bodies (Sean, 2026-11-16).
-* **Which page wins where merged pages disagree** (Sean, 2026-11-16, as `page_priority`
-  corrections; a stated priority marks those disagreements settled, so the report lists 0 open):
-  Sol → **Terra (system)** (Neptune 30.1 AU and its moon distances; the Jupiter/Neptune pages'
-  "Rings" dropped as Terra's "Ring System"); Dril → **Dril (system)**; Massilia 0402 →
-  **Kaggushus (world)** (name forced to "Kaggushus", not its "(ca 1200)" label); Kusyu →
-  **Kuzu (system)** (Kusyu (world)'s "Tehkuhiye Ring" dropped as the same ring as Kuzu's "Ring").
-* **"Re" after a UWP is the trade code Re** (Sean, 2026-11-16; Massilia 0402's Gamma and
-  Ishdaga) — a parser rule, stored as `trade_codes: ["Re"]`. Other text after a UWP ("Worldlet",
-  "Size=0.5AU") stays a `remark` the loader ignores.
-* **Star types: where the wiki's system box and its star template disagree, TravellerMap's
-  `Stellar` is the final answer** (Sean, 2026-11-16). Checked 8 hexes on travellermap.com:
-  Dywosik → G5 V, Ziruushda → M1 V, Gateway's Gagamshuu → M9 V, Kusyu → G4 V + D, Kaggushus →
-  M1 V, Risek gains its M3 V "Secondary", Jae Tellona → F9 V; Algol's data already had
-  TravellerMap's K2 IV. Done with the `infobox_stars` correction (`"<page>"` or `"<page>#<n>"` →
-  the star list, applied before merging) and `stars_settled: true`, which drops the system from
-  the report's star-mismatch section. Space-joined pairs ("Gorie Sonor" / "F1 V M3 V") are now
-  split by the parser, taking names from the star template; "A & B" names split on " & ".
-* **Parser matching rules added 2026-11-16:** a trailing "(SR 1827)"-style link tag is dropped
-  from body names; moons match across pages ignoring a trailing bracketed alternate name
-  ("Kaleal (Kihyo)" = "Kaleal").
-* **The mainworld is marked `mainworld: true`** on one body per system. The parser finds it by
-  TravellerMap's name for the hex, read from **`otu_systems/travellermap_mainworlds.json`**
-  (TravellerMap's mainworld Name/UWP/Stellar/PBG/Bases/Remarks for every snapshot hex, fetched
-  2026-11-16 with 21 sector requests to `/api/sec?type=TabDelimited`; refresh it with the
-  snapshot), so the parser stays offline. A `mainworld: "<name>@<orbit>"` correction overrides
-  the match: 9 systems spell their mainworld differently on the wiki (Algol's is literally
-  "Mainworld"; Azirr, Nova P., Antares Belt, Kasigi, Fomalhaut Prime, Daryen, Pallique,
-  Roikhoi), each picked as the one body with TravellerMap's UWP (Sean, 2026-11-16). 85 of 85
-  are marked; the report's "No mainworld found" is 0.
-* **Hiemalis is at Aldebaran 0425**, not the wiki's Massilia 0425 (TravellerMap has it there,
-  same UWP; Massilia 0425 is Zaibeth) — a `sector` correction (Sean, 2026-11-16).
-* **Dynam (wiki: Lishun 1219) is kept for single-hex loading only** — TravellerMap has Depot
-  at that hex and no world named Dynam (Sean, 2026-11-16): correction `single_hex_only: true`,
-  written to the clean file.
-* **Correction keys can carry `@<orbit>`** — `"<page>|<name>@<orbit>"` — for a page with two
-  bodies of the same name (Masiruu has four "UN"s); for a moon or a companion's planet it is
-  the orbit of the row above. A plain key matching several bodies is reported as AMBIGUOUS
-  (proved: a plain `Masiruu (world)|UN` hit 4). The report leaves out flags on corrected bodies
-  and excluded pages.
-* **Pages that aren't systems are excluded** (Sean, 2026-11-16): `Sandbox` (Sol test copy),
-  `Lair (system)/secret` (a "Pocket Universe"), `Antares (system)/meta` — `exclude_pages`
-  corrections in `Solomani Rim 1827.json`, `Provence 2402.json`, `Antares 2421.json`.
-* **Corrections** (`otu_systems/corrections/<Sector as the wiki writes it> <hex>.json`):
-  `exclude_pages` [titles], `page_priority` [titles, winner first], `name`, `sector` (renames;
-  the clean file then takes the new sector name), and `bodies` keyed `"<page title>|<body name>"` → field overrides or
-  `{"drop": true}`. A key that matches nothing is reported. Tested 2026-11-16 with temporary
-  files (excluding Sandbox cut Sol's orbit collisions 13 → 3; a drop, an override, a sector
-  rename and an unmatched key all behaved), then removed.
-* **Known as of the first run:** 22 sector names, including both "Trojan Reach" and "Trojan
-  Reaches"; 3 unreadable distances (`30-100` twice, `2,8`); 22 stars written into orbit rows;
-  254 moon distances with no unit, 64 in `R=`/Radii; Sol spread over 5 pages (one of them
-  `Sandbox`). The report holds the full lists. **Every one of these is Sean's to rule on, one
-  question at a time** — they become corrections or parser rules.
-* **As built — the build step (2026-11-16): `utilities/wiki_build.py`.** Run it after
-  `wiki_parse.py`. It writes **`js/otu_system_data.js`** (GENERATED — never hand-edit):
-  `window.OTU_SNAPSHOT = { snapshot, parserVersion, buildVersion, systems: [...] }`, one system
-  per line (a refresh diffs as the changed systems' lines), CRLF, 167,492 bytes for 85 systems.
-  Each system: `sector`, `hex`, `subsector`, `name`, `single_hex_only` (when set),
-  `travellermap_name` (what bulk loading matches on), `travellermap_uwp`, and the merged
-  `systems[]` (star groups → `orbits[]` → `moons[]` / `planets[]` / `objects[]`; one body per
-  system has `mainworld: true`). Stripped: `raw`, `name_raw`, `flags`, `sources`, the per-page
-  `infoboxes` and `star_templates`, and the corrections' `*_source` notes. It refuses to build
-  from clean files of mixed snapshot dates or parser versions. A rebuild is byte-identical.
-  **Verified in the running app 2026-11-16:** the page loads it with no console errors
-  (85 systems, 85 mainworlds; Regina A788899-C marked; Dynam `single_hex_only`).
-  **The old constants `OTU_LOCATIONS` / `OTU_STARS` / `OTU_WORLDS` are gone**, so the old
-  loader `applyOtuSystemData()` now logs "Constants not loaded — skipping enrichment." and does
-  nothing (checked: no throw). It is unreachable from the UI anyway, and the new loader
-  replaces it. (The built-in browser pane served the old file after the first reload; a
-  `{cache:'reload'}` fetch plus a second reload fixed it — the known pane trap.)
-* **More rulings from building the loader (Sean, 2026-11-16):**
-  * **A row named "… Belt" with no UWP gets Y000000-0** (so it loads as a belt) — a parser rule,
-    flagged `belt-uwp-assumed` (5). **A row with no name, or only dashes, and no UWP is an empty
-    orbit** (layout filler), flagged `placeholder-row-empty` (17).
-  * **A gas giant the wiki gives no Small/Large defaults to Small** (14) — the loader sets
-    `wikiClassDefaulted`, and the System Editor now saves an unclassed one (`ggType` 'GM') as
-    Small, matching its Size dropdown (it used to save it as Large).
-  * **On a System Editor Save, a gas giant with no size letter rolls one within its own class**
-    (Small M–N, Large P–X): `createBodyPlaceholder` (`t5_topdown_generator.js`) rerolls the
-    same 2D table until the class matches. It used to roll from the whole table (Regina's Small
-    Burgund got "U").
-  * **The System Editor keeps a star's name and a T5 companion's own distance** —
-    `_buildSeedSys` (`system_editor.js`) keeps a real name (`_keepStarName`: not empty, not just a
-    spectral type, not a bare role word; such names are still rebuilt from the type), and sets
-    `keepDistAU` while a star's orbit is unchanged, which `_initStars` honours. **This applies to
-    every edition's star names** (they are only kept, never invented); checked unchanged on a
-    generated T5 and an MgT2E system. It used to rename Lusor "F7 V" and move Darida from its
-    published 5,000 AU to orbit 16's table 4,900 AU.
-  * **A body whose UWP has a '?' digit, or no UWP, gets no trade or climate codes** — the
-    engine reads a missing digit as 0, so they would be invented (Porozlo's `???????-?` got
-    "As Va Ba"). Rotation still applies (it depends only on position).
-* **As built — the loader (2026-11-16): `js/add_otu_system_info.js`**, rewritten (it is the
-  existing module for this; the old code is gone). API on `window.PublishedSystems`:
-  `list()`, `find("<Sector> <hex>")`, `match(hexId, state)`, `build(snap, {mapMainworld})`,
-  `hasSystemDetails(state)`, `applyToHexes(hexIds|null, {confirm, quiet})` (bulk; null = whole
-  map), `loadIntoHex(hexId, key, {confirm})` (single hex). `window.applyOtuSystemData()` is still
-  the importers' hook and now runs `applyToHexes(null)`.
-  * **Bulk:** a `SYSTEM_PRESENT` hex matches when its sector name (`window.sectorNames[slot]`),
-    hex number and name equal a snapshot system's sector, hex and `travellermap_name`
-    (punctuation/case ignored); `single_hex_only` never matches. Hexes already holding this
-    snapshot's system are skipped silently; hexes with other system details trigger ONE
-    `confirm()` for the batch (OK replaces them, Cancel keeps them while the rest load). One
-    `saveHistoryState('Load Published Systems')` per run (Ctrl+Z works); then
-    `dbManager.scheduleSyncAll()`, `reapplyAllRules()`, redraw, and a toast (unmatched hexes are
-    counted there and listed in the trace log). The map's `t5Data` and `t5Socio` are kept; other
-    editions' system fields are cleared.
-  * **Single hex:** the wiki's mainworld becomes `t5Data` (PBG from the placed bodies,
-    `homestar` from the stars), `t5Socio` cleared, `name` = the mainworld's.
-  * **What it writes:** `t5System = { mainworld, stars, sggCount: 0, hzOrbit, wikiSnapshot }`.
-    `wikiSnapshot {snapshot, sector, hex, name}` is a new **optional** field (absent on every
-    other system; the System Editor drops it on Save). Bodies carry optional `wikiPublished`,
-    `wikiDistance {value|min,max, unit}`, `wikiSize`, `wikiRemark`, `wikiTradeCodes`,
-    `wikiClassDefaulted`. Orbit slots take the wiki's AU as `distAU`. Companion-star planets go
-    to the orbit nearest their AU. Rings are `type: 'Ring'`, size 'R'; size-S worlds keep 'S'.
-  * **Verified in the running app 2026-11-16** (Spinward Marches imported from TravellerMap,
-    all 29 snapshot systems there): every one renders in the orrery, hex accordion and System
-    Sheet with no console errors; Regina, Porozlo (companion planet + ring moons) and Sol
-    (single hex, 13 Kuiper objects) read correctly field by field; "ask first" both ways; undo;
-    single hex onto an occupied hex asks; System Editor Save twice keeps all 25 Regina bodies,
-    star names, Darida's 5,000 AU and in-class GG letters; a saved map with loaded systems
-    reloads byte-identical through `applyLoadedMapData`; `sectors/solo_6.json` still loads
-    (3,557 systems) and renders; Obsidian (144 files) and HTML (69) exports of subsector C
-    contain the loaded system. **Test trap:** a TSV loaded with `importT5Tab` names the sector
-    by its short code ("Spin"), so bulk matching finds nothing until `sectorNames` holds the
-    full name — the Imperium/Universe importers set the full name; check that the Import
-    Sector (.tsv) path does before relying on it.
-* **As built — the UI (2026-11-16):**
-  * **Import checkboxes** "Published System Data (planets & moons)", unticked by default, in
-    Import the Imperium (`#otu-opt-system-data`), Import the Universe
-    (`#universe-opt-system-data`) — both were `display:none` — and Import a Neighbourhood /
-    Custom OTU Import (`#neighbourhood-opt-system-data`, `#custom-otu-opt-system-data`, new; the
-    two `importSystemData = false` lines in `otu_importer.js` now read them). **The hook loads
-    only into the sectors just imported**: `applyOtuSystemData(slotNums)` (both call sites pass
-    the imported slots; no argument = whole map).
-  * **Import menu → "Import Published Systems"** (`#btn-import-published-systems`, after Custom
-    OTU Import): bulk over the whole map.
-  * **Right-click → "LOAD PUBLISHED SYSTEM…"** (`#ctx-load-published`, after WORLD DETAILS;
-    visibility set in `canvas_input.js` beside WORLD DETAILS): shown when any hex is selected.
-    One hex → the picker; several → "LOAD PUBLISHED SYSTEMS", bulk over the selection.
-  * **The picker** (`#published-system-modal` in `hex_map.html`; logic in
-    `add_otu_system_info.js`): all 85 systems by name ("Name — Sector hex"; Dynam marked "not
-    on TravellerMap"), a filter box, Enter / double-click to load, Esc to cancel; it preselects
-    the hex's own published system when there is one.
-  * **Sector short codes:** `travellermap_mainworlds.json` now holds `sector_abbreviations`
-    (TravellerMap's codes for the 21 sectors, from one `/api/universe?requireData=1` request);
-    the parser writes `sector_abbreviation` per system and the build carries it, so **bulk
-    matching accepts "Spin" as well as "Spinward Marches"** — a sector imported from a .tsv file
-    is named by its code (this closes the test trap noted above).
-  * The toast says what happened: loaded N; "nothing new to load" when all already have it;
-    kept as they were; not matched (see the log).
-  * **Verified in the running app 2026-11-16:** all four checkboxes show, unticked; a real Import
-    the Imperium of Spinward Marches with the box ticked loaded 29 systems, only into slot 1; a
-    real Neighbourhood import centred on Spinward Marches (sector data only) loaded 34 (Spinward
-    Marches 29, Deneb 2, Trojan Reach 2, The Beyond 1) inside the 3×3 block and left the existing
-    slot 1 alone; the whole-map button matched Regina under the code "Spin"; the right-click
-    item is hidden with nothing selected, singular for one hex (picker opens, filter, load
-    Caladbolg into an empty hex, preselects Regina on Regina's hex, Cancel closes), plural for
-    several. No console errors.
-* **As built — the fetcher (2026-11-17): `utilities/wiki_fetch.py`.** Lists every
-  main-namespace page using `Template:InfoboxSystem` (`generator=embeddedin`, 500 per request),
-  compares each page's latest revision with `raw/index.json`, and downloads only new or changed
-  pages (50 per request). Polite: generic User-Agent naming no person or project, 2 s between
-  requests, `maxlag=5` with the server's Retry-After honoured, retries with a growing wait.
-  `--dry-run` reports NEW / CHANGED / GONE and writes nothing; `--prune` drops pages the wiki no
-  longer has (default: reported and kept); `--travellermap` rewrites
-  `travellermap_mainworlds.json` (one TSV request per snapshot sector + one `/api/universe` for
-  the short codes; the TSV's star column is called `Stars`, stored as `Stellar` — it was empty
-  in the first hand-made file, filled for all 85 since).
-  * **`index.json` dates:** `fetched` is the snapshot date and **moves only when a downloaded
-    page's text actually differs** (a new revision can leave the text the same), or when pages
-    are pruned; `checked` records every run. So a refresh that finds nothing keeps the snapshot
-    date, and loaded systems' `wikiSnapshot.snapshot` stays current.
-  * **Verified 2026-11-17:** dry run — 100 pages on the wiki, none new or changed;
-    `Whanga (world)/landgrab` reported GONE (it is in Category:Systems but never used the
-    template; kept unless `--prune`). A faked older revision for one page → exactly that page
-    re-downloaded, identical text, snapshot date unchanged; the same with the saved text altered
-    → 1 page "with different text", snapshot date moved; then everything restored (`fetched`
-    2026-11-16, `checked` 2026-11-17). The full sequence below rebuilt `js/otu_system_data.js`
-    byte-identical.
-* **The refresh procedure (every 6–12 months, developer only):**
-  1. `python utilities/wiki_fetch.py --dry-run` — see what changed.
-  2. `python utilities/wiki_fetch.py` (add `--prune` to drop pages the wiki removed).
-  3. `python utilities/wiki_parse.py` — read `otu_systems/parse_report.md`; every new item is a
-     question for Sean, one at a time; rulings go into `otu_systems/corrections/`.
-  4. `python utilities/wiki_fetch.py --travellermap`
-  5. `python utilities/wiki_parse.py` again (mainworld marking uses the fresh TravellerMap data).
-  6. `python utilities/wiki_build.py` — writes `js/otu_system_data.js`; load it in the running
-     app and spot-check a few systems.
-  Set `PYTHONIOENCODING=utf-8` in Git Bash. Needs `requests` (`python -m pip install requests`).
-* **Changelog (updated 2026-11-18): v0.19.0 items 1–13** in `changelog.md` and `README.md`
-  (identical copies; still "In Progress", not dated): items 1–7 (2026-11-17) are published
-  system data, the import checkbox, Import Published Systems, Load Published System
-  (right-click), the two System Editor fixes (star names / companion distance; T5 gas giant
-  size class) and the Import/Export hover text; item 8 is wiki star luminosity; items 9–12 are
-  the 2026-11-18 MgT2E editor fixes (typed atmospheres, added moons, tidally locked Hill
-  Sphere, typed TLs); item 13 is MgT2E rings in the System Editor. The developer tools (fetcher, parser, build) have no items — they are
-  not user-facing.
-* **Import/Export hover text (2026-11-17), changelog item 7:** every Import / Export button in
-  Settings has a `title=` hover sentence, checked against each handler (Universe and Custom OTU
-  erase the map; Export Sector also writes the .xml). Import Published Systems uses Sean's
-  wording. Kept the whole-map button (Sean, 2026-11-17): it is for maps already imported.
-* **Renamed (Sean, 2026-11-17):** "Import the Universe" → **Import the OTU Universe**, "Import a
-  Neighbourhood" → **Import an OTU Neighbourhood**, "Import Published Systems" → **Import
-  Wiki-Published Systems** (button, modal titles, warnings, the Custom OTU map legend and size
-  warnings, README usage guide, v0.19.0 changelog). Element ids are unchanged. Released
-  changelog entries keep the old names. Older notes in this manifest use the old names.
-  The import dialogs' checkbox is now **Wiki-Published System Data (planets & moons)**
-  (Sean: "published" means in a book; ours come from the wiki).
-  Likewise the right-click item (**LOAD WIKI-PUBLISHED SYSTEM…** / **…SYSTEMS**), the picker
-  title (**Load Wiki-Published System**), the undo labels and the loader's confirm and toasts.
-  Function names, ids and log tags (`[Published Systems]`) are unchanged.
-
-**Not decided yet — ask Sean, one at a time, when each comes up:**
-3. **The wiki's content licence** — shipping a snapshot redistributes its text. Sean's call.
-
-**What is already there (found 2026-11-16; the old pipeline, to be replaced or reused):**
-* `utilities/scrape_wiki.py` — scrapes the rendered pages of `Category:Systems` into SQLite,
-  cleaning as it goes (drops `??`/`—`, tidies spectral types like `F9 IV-V` → `F9 V` and
-  `G2V` → `G2 V`, splits `Lusor/Speck`-style star pairs, links moons to planets). It **drops
-  every table on each run** and writes `traveller_systems.db` into whatever folder it is run
-  from.
-* `otu_systems/traveller_systems.db` (tables `locations` 91, `stellar_details` 130,
-  `system_details` 1,527 — 663 moons, 79 with no UWP) and its JSON exports `locations.json`,
-  `stellar_details.json`, `system_details.json` (same counts; the `.db` is dated 4 days later
-  than the JSON, so they may differ).
-* `js/otu_system_data.js` — was the three JSON files embedded as `window.OTU_LOCATIONS`,
-  `OTU_STARS`, `OTU_WORLDS`; **replaced 2026-11-16 by the build step's `OTU_SNAPSHOT`**
-  (above). Still loaded at `hex_map.html` ~114.
-* `js/add_otu_system_info.js` — **rewritten 2026-11-16 as the new loader** (above).
-  `applyOtuSystemData()` is still called from `js/otu_importer.js` (sector import ~452,
-  `executeBulkImport` ~732) when `opts.importSystemData` is set.
-* **Switched off in the UI:** the "Published System Data (planets & moons)" checkboxes
-  `#otu-opt-system-data` and `#universe-opt-system-data` (`hex_map.html` ~1423 / ~1491) are
-  `display:none`, and the Neighbourhood and Custom OTU imports set `importSystemData = false`
-  outright. A comment at `js/io_manager.js` ~1911 notes that the T5 star-name reconstruction
-  for D/BD stars can't be parsed back by the loader's `parseStarType()`.
-
-#### v0.19.0 — TYPED MgT2E ATMOSPHERES (bug fix, ruling Sean, 2026-11-18) — BUILT
-
-**The bug (production report, reproduced in dev).** MgT2E System Editor: +World, type
-`X860000-0` into the UWP seed boxes, Save → the atmosphere sometimes changed (6→7, or 6→A/B/C).
-15 of 43 Bottom-Up systems failed on the first Save, more on each re-save. It looked fixed in dev
-only because it is dice-dependent. Moons typed the same way failed too.
-
-**Cause.** `generateAtmospherics` (`js/mgt2e_world_engine.js`) honoured a typed atmosphere
-(`isAtmSeeded`) in the base roll and the non-HZ shift, but **Runaway Greenhouse** and the
-**Auto-Taint loopback** guarded only `isMainworldLocked`.
-
-**Ruling — do not reopen.** A typed atmosphere code is **never changed by generation**. It is
-treated **exactly like a locked mainworld's**: Runaway Greenhouse still rolls and still flags the
-world `runawayGreenhouse` / Boiling but keeps the code; Auto-Taint moves ppo into the safe range
-and drops the Low/High Oxygen taint instead of flipping 5/6/8 → 4/7/9. Built as one flag,
-`isAtmFixed = isMainworldLocked || isAtmSeeded`, used at those checks.
-
-**Verified in-browser (2026-11-18):** 43/43 worlds and 25/25 surviving moons keep the typed UWP
-through Save and two re-saves; with the fix switched off the same 15 worlds fail again; unseeded
-generation of the 43 systems is byte-identical to before the fix.
-
-**Not addressed — two separate items, unscheduled:**
-* **The TL change** in the same report — resolved, see "TYPED MgT2E TECH LEVELS" below.
-* **A moon added with +Moon could vanish on Save** — now fixed, see the next section.
-
-#### v0.19.0 — MOONS ADDED IN THE MgT2E EDITOR (bug fix, ruling Sean, 2026-11-18) — BUILT
-
-**The bug.** A moon added with +Moon was lost on Save in 18 of 43 Bottom-Up systems. Three causes:
-1. **Hill Sphere rules** (`mgt2e_world_engine.js`, "3. Hill Sphere & Roche Limit"): Hill Sphere
-   Wipe (limit < 1.5 pd), Moon Discarded and Roche Shred deleted it — only the mainworld moon was
-   protected.
-2. **Placement:** `_addMoon` (`system_editor.js`) always put the moon 5 pd beyond the outermost
-   moon, often outside the limit, so Roche Shred destroyed it.
-3. **Trim bug:** `SeedRestoration.trimGeneratedMoonsToSeededCaps` sliced the orbit-sorted list
-   to the seeded count, so a seeded outer moon was cut and a newly rolled inner one kept.
-
-**Ruling — do not reopen.** A moon the user adds in the editor is **protected like the mainworld
-moon** from all three destruction rules. An added moon does **not** trigger the gas giant upscale
-(GS→GM→GL) that a mainworld moon does — it never resizes its parent (Sean, 2026-11-18).
-
-**As built.**
-* New optional saved field **`editorAdded: true`** on the moon (MgT2E `mgtSystem` moons only).
-  Set by `_addMoon`, carried by `_buildMoon` and the MgT2E adapter's `write()` (only written when
-  true). Absent in older saves = not protected, as before. `solo_6.json` loads and edits cleanly.
-* The engine's `_isProtectedMoon` = mainworld moon, `isMoon`, or `editorAdded`.
-* Trim keeps the seed's moons (they carry the editor's `_id`) ahead of rolled ones, then re-sorts.
-* Placement: +5 pd if that fits the Hill Sphere; else halfway to the limit if ≥ 2.5 pd room;
-  else 1.25 pd beyond the outermost moon, or max(1, 0.9 × limit) with no moons, plus a reworded
-  "Hill Sphere Crowded" warning. Never placed inward of an existing moon. MgT2E-only in effect
-  (`hillSpanPd` exists only there).
-* `_assignMoonNames` (`core.js`, shared) skips letters already taken, so an unnamed moon can't
-  take a named one's name. Fresh generation names are unchanged; existing names never change.
-
-**Verified in-browser (2026-11-18):** 43/43 added moons kept with their typed UWP through Save and
-a re-save, flagged, none inward, none closer than 1 pd, no duplicate names. With protection and
-the trim fix switched off, 9 are lost again. Unseeded generation is unchanged (same fingerprint).
-
-**Found and fixed — see the next section:** the Hill Sphere limit of the same world differed
-between the map generator and an editor Save.
-
-#### v0.19.0 — HILL SPHERE USES THE FINAL ECCENTRICITY (bug fix, ruling Sean, 2026-11-18) — BUILT
-
-**The bug.** A world's stored `hillSpanPd` differed between map generation and an editor Save
-(0608 "Chapelhall I": 2 vs 13 pd). 22 of 387 worlds on the test map, every one tidally locked.
-**Not** the star mass. `generatePhysicals` computes the limit (and places moons) with the rolled
-eccentricity (0.8); later `executeTidalLockRoll` re-rolls a 1:1-locked world's eccentricity when
-it is > 0.1 (→ 0), and the limit was never recomputed. An editor Save seeds the final eccentricity,
-so it got the true figure. The formula's (1 − ecc) made the map's figure 5× too small.
-
-**Ruling — do not reopen.** The Hill Sphere limit uses the world's **final** eccentricity, after
-the tidal-lock re-roll. (The rules files say nothing on the order.) Moving the re-roll ahead of
-moon generation is not an option: the lock roll depends on the moons.
-
-**As built.** `executeTidalLockRoll` (`mgt2e_world_engine.js`, "Locked Ecc Override") recomputes
-`hillSpanPd` with the same formula and star (`sys.stars[0]`) as `generatePhysicals`. Moons already
-placed are left alone — a lower eccentricity only widens the limit. Only the editor (`_addMoon`
-placement and its warning) reads `hillSpanPd`; nothing in generation, display or export does.
-
-**Verified in-browser (2026-11-18):** fresh map 0/387 stale (was 22); a no-edit editor Save of
-all 43 systems changes no world's limit; every other field of all 43 systems is byte-identical
-with the fix on or off; with it off the 22 come back. `solo_6.json` loads and saves cleanly;
-the +Moon test still keeps 43/43.
-
-#### v0.19.0 — TYPED MgT2E TECH LEVELS (bug fix, ruling Sean, 2026-11-18) — BUILT
-
-**Investigation.** With the reported X860000-0 (pop 0) the TL **cannot** change and never did:
-860 checks over 172 systems (world + moon, three saves each), all unchanged; every TL writer for a
-subordinate needs pop > 0 or sets TL 0. Sean was not sure he saw it. **With pop > 0 it does
-change:** in `processSecondaryClassifications` (`mgt2e_socio_engine.js`) the **Mining**,
-**Research Base** and **Military Base** rules set TL (to max(MW TL, atm floor) or MW TL) without
-checking a typed TL. Rare by dice, so it looked intermittent.
-
-**Ruling — do not reopen.** A typed TL stays as typed; the world **still gets the
-classification**. The dice are still rolled, so no other roll in the system shifts.
-
-**As built.** `_tlTyped` (= `_manualFields` includes `'tl'`) guards all three overrides; a kept
-TL is logged ("Kept typed TL …"). Note the MgT2E adapter marks every existing body's TL as manual
-on an editor Save, so an editor Save never changes an existing world's TL through these rules
-either.
-
-**Verified in-browser (2026-11-18), rolls forced to succeed:** X866665-5 (gov 6) on 43 systems →
-fix off 22 TLs changed (8 Research, 22 Military, 2 Mining); fix on 0 changed, same
-classifications. Unseeded generation byte-identical with the fix on or off. `solo_6.json` loads
-and saves with no UWP changes and no errors.
-
-#### MgT2E RINGS IN THE SYSTEM EDITOR (user request; rulings Sean, 2026-11-18) — BUILT
-
-**The request.** A user asked to add a ring to a planet in the MgT2E System Editor. Today it
-can't be done: MgT2E keeps rings on the planet as `worlds[].rings` (`{center, span}`), not as
-size-R moons as CT does. The editor neither shows nor edits them, and the Size box strips 'R'
-for every engine but CT. Generation rolls them (moon-size result R, `mgt2e_world_engine.js`
-~514/526/543; Hill Sphere Wipe ~629); only the orrery draws them.
-
-**Rulings — do not reopen.**
-* **A ring added in the editor is protected** from the "Hill Sphere < 0.5 pd → rings destroyed"
-  rule (~636), the same as added moons (Sean, 2026-11-18).
-* **Where rings show:** the editor lists and edits each world's rings, the hex accordion gets a
-  "Rings: N" line for MgT2E worlds, and the orrery tooltip names a hovered ring. The System
-  Sheet and the exports are unchanged (Sean, 2026-11-18).
-
-**Found while investigating (not yet built, for the builder):**
-* No new top-level saved field: `rings` already saves and the adapter carries it
-  (`mgt2e_editor_adapter.js` ~194); the seeded ring cap (`SeedRestoration.captureSeededRingCaps`)
-  keeps an added ring and drops a removed one. A protection flag on the ring object
-  (e.g. `editorAdded`) is optional; absent = not protected, as before.
-* `center`/`span` are re-rolled on every Save (~730). Nothing displays them today.
-* Each ring costs two dice per Save, so adding one shifts later rolls in that system, the same
-  as +Moon; typed/manual fields are unaffected.
-* Engine gives rings only to terrestrial worlds and gas giants (skips belts and empty slots);
-  the editor button should follow that. No cap on rings per world (the engine has none).
-* Orrery hover: `hit.kind === 'ring'` has no tooltip branch (`system_viewer.js` ~1922).
-
-**As built (2026-11-18), changelog item 13.**
-* **Engine** (`mgt2e_world_engine.js`, Hill Sphere < 0.5): `w.rings` keeps rings with
-  `editorAdded`, logs "WBH Protection"; rolled rings are still wiped.
-* **Adapter** (`mgt2e_editor_adapter.js`): `readBodies` copies `w.rings` onto the working-copy
-  body as `rings`; `write()` sends fresh copies of `b.rings` (fallback `_raw.rings`; `[]` for a
-  belt). Before this, `write()` passed the saved map's own `_raw.rings` array to the engine, which
-  could `push()` into it during a Preview. No backfill of rings after Preview (with "Allow
-  engine to add additional bodies" ticked, rolled rings would otherwise be locked in).
-* **Editor** (`system_editor.js`): **+Ring** on every MgT2E non-belt body (`_addRing` pushes
-  `{editorAdded: true}`), a "Rings (N)" list after the moons with ✕ (`_deleteRing`, by index —
-  rings have no ids). Undo works (`_pushHistory`).
-* **Accordion** (`hex_editor.js`): "Rings: N" in each MgT2E world's stats block.
-* **Orrery** (`system_viewer.js`): ring tooltip "Ring [n of N] (Ring System) / Around: <world>";
-  world tooltip gains "Rings: N". Ring hit areas are now pushed **after** the world's (the hover
-  test runs last-pushed first and the world's r + 9 covered ring 1); the planet disc (within
-  r + 3) still hovers the world.
-* **Verified in-browser 2026-11-18** (fresh MgT2E bottom-up map, 481 systems, 83 rolled rings):
-  +Ring on 43 systems → kept with `editorAdded` through Save and a re-save, no other world's ring
-  count changed; ✕ removed one ring on 12/12; Cancel/Discard left the saved map unchanged; on
-  worlds with Hill Sphere 0 the added ring is kept, and **with the protection switched off the
-  same 2 rings are lost**; accordion and orrery tooltips checked (all three rings of a 3-ring gas
-  giant and the planet each hoverable). `sectors/solo_6.json` (no `rings` field anywhere): +Ring
-  on 8 systems kept, no-edit Save of 12 adds none, save → `applyLoadedMapData` round trip keeps
-  all 8; no console errors.
-
-#### USER BUG REPORT 2026-11-19 — MgT2E System Editor (K7 V system, hex 0708) — NOT STARTED
-
-The user rebuilt a World Builder's Handbook system by hand on the **live site**
-(`bartlebythecoder.github.io/traveller_magnus/hex_map.html`), MgT2E. Two reports.
-
-**Bug A — "Derived Properties" collapses after every star field edit.** Typing a value (mass,
-luminosity …) and clicking the next box closes the group; values do persist.
-* Likely cause (read, not yet proven): `_derivedRow`'s `change` handler (`system_editor.js`
-  ~1070) calls `_preview()`, which backfills and re-renders the tree via `_renderEditorTree`
-  (~969). That function saves the open state of body, companion-star and primary-star
-  `<details>` but **not** the `<details>` built by `_buildDerivedGroup` (~1157), so it is
-  rebuilt closed. The click on the next box also lands on an element that is then destroyed,
-  so focus is lost too.
-**BUILT 2026-11-19 (v0.19.0.1 changelog item 1).** Cause confirmed: `_preview()` backfills and
-calls `_renderEditorTree()`, which rebuilt the group closed. As built, all in `system_editor.js`:
-* The group carries `data-derived-star-id`; `_renderEditorTree` records open groups with the
-  other open sets and reopens them.
-* Each derived input carries `data-se-key` (`<starId>:<field>`); the rebuild refocuses the
-  input that had focus. Generic: any input given a `data-se-key` gets the same.
-* `_derivedRow`'s change handler runs `setTimeout(_preview, 0)`, not `_preview()`: `change` fires
-  as focus leaves, *before* the click/Tab lands in the next box, so a synchronous rebuild saw no
-  new focus. If Save is clicked first, the deferred Preview is a no-op (`_workingCopy` null).
-* The × clear buttons are `tabIndex = -1`, so Tab goes field to field (emptying a field also
-  clears it). Without this, Tab landed on the × and focus was lost on the rebuild.
-* Only this `<details>` lacked open-state handling (body, companion, primary already had it).
-  No saved field touched.
-**Verified (Playwright, real clicks/keys):** MgT2E primary: type Mass → click Lum → group open,
-focus Lum; type + Tab → Diam; Tab → Temp; Shift+Tab back. Every star group in 8 systems each of
-MgT2E/CT/T5: 35 groups (11 companions), all stay open with focus on the clicked field, value
-kept, no page errors. With the fix switched off: group closed, focus on `<body>` — as reported.
-
-**FOUND WHILE TESTING — FIXED 2026-11-19 (v0.19.0.1 changelog item 2), Sean approved:** after an edit, Cancel → Discard
-shows "Discard Changes?" a **second** time (editor already closed; the dialog just sits there).
-Cause: the Discard handler runs `_restorePreview()`, which calls `SystemViewer.close()`, which
-calls `SystemEditor.close()` re-entrantly *before* `_forceClose()` has cleared `_workingCopy`, so
-`_isDirty()` is still true. `_finishFillAndSave` already avoids this (comment at ~2701) by force-
-closing first. **As built:** the Discard onClick saves `_previewOriginalState`, calls
-`_forceClose()`, then `_restorePreview(snapshot)` (which now takes the snapshot as an argument;
-it has no other caller). **Verified, real clicks:** Cancel → Discard: one dialog, map restored,
-orrery reopened; closing the orrery with unsaved edits → Discard: one dialog, map restored,
-orrery closed; Cancel → Keep Editing: editor stays open with the edit. With the old order the
-stray dialog returns and blocks the next editor's buttons. No page errors.
-
-**Test-harness trap (cost this session one false result):** `SystemEditor.openEdit()` is a
-silent no-op while an editor is already open, and the second Discard dialog above covers the
-next editor. A loop over systems must close the editor (and the orrery) and check the panel
-shows the new hexId, or it re-tests the first system over and over and reports clean.
-
-**Bug B — adding moons to any planet puts rings round the first gas giant (0708-III, GS, which
-has no moons).** Screenshot: ~12 concentric rings on 0708-III; its orrery tooltip has **no
-"Rings: N" line**, so the live site predates the 2026-11-18 ring work above.
-* Strong hypothesis: this is the bug fixed in that work — the MgT2E adapter's `write()` passed
-  the saved map's own `_raw.rings` array to the engine, which `push()`ed rolled rings into it on
-  every Preview, so rings accumulate with each +Moon/Preview. Moons shift the dice, so where a
-  ring roll lands moves around, which fits "any planet's moons → the first GG".
-Next steps:
-1. [x] **Asked Sean 2026-11-19:** the live site is **older** than the 2026-11-18 ring/adapter
-   work: the user runs **v0.18.3**. So the user's build has the `_raw.rings` aliasing bug, and
-   the unreleased v0.19.0 fix (adapter `write()` sends fresh ring copies) may already cure it.
-   Step 2 tests current code to confirm; if clean, Bug B closes as "fixed in v0.19.0".
-2. [x] **Current code is clean (2026-11-19).** Playwright, real MgT2E bottom-up map (8×10
-   block, 42 systems): on 40 systems (each confirmed open in the editor), two rounds of +Moon on
-   every body (814 clicks, each an auto-Preview), ring totals in `hexStates` after each →
-   **0 systems grew**; Cancel → Discard restored every ring count; on 20 systems +Moon ×3 →
-   Save, then Preview + Save twice → ring counts stable. No page errors. (A first run reported
-   1,040 clean clicks but had silently re-tested system 0102 only — see the harness trap under
-   Bug A.) Script: session scratchpad only (not committed).
-3. [x] **Cause proven.** With the adapter's `write()` switched back to passing `_raw.rings`
-   directly: system 0102 climbed 3 → 13 rings across the +Moon clicks, and **Cancel → Discard
-   did not undo it** (Preto VII 2 → 7, Preto XIII 0 → 5 stayed in the map). Only 1 of 40
-   systems did it: the bug needs a world that already has rolled rings. Fix restored, re-run.
-   **So Bug B = fixed in v0.19.0, by the 2026-11-18 adapter change. Ships with v0.19.0.**
-4. [—] Not needed: current code does not grow rings.
-5. [ ] Check a **saved map already damaged** on the old build: do the extra rings now persist
-   in the user's save? (Step 3 says yes: the extra rings land in the map itself, even after
-   Discard, so any later map save keeps them. v0.19.0 will not remove them.)
-   **Ruling, Sean 2026-11-19 — do not reopen: no repair.** Extra rings already saved by
-   v0.18.3 are left as they are; the user can delete them in the editor (✕ on each ring). Decide with Sean whether to offer a repair (rings beyond what one
-   generation can roll) or leave it. Ruling needed — don't build a repair unasked.
-6. [ ] Reply to the user once both are understood (Sean sends it).
-
-#### EXPAND SYSTEM REPLACES THE WHOLE SYSTEM (rulings, Sean, 2026-11-24) — BUILT (v0.19.0.1 item 10)
-
-**Found.** Testing for the FAQ showed that a hex can hold several editions' systems, and the
-orrery, System Sheet and exports show only one (AoW, then MgT2E, CT, T5, RTT). T5 Expand replaced
-only its own system, so on a hex with an MgT2E system the new T5 system was hidden; CT/MgT2E Expand
-on a wiki-published hex kept the published T5 system stored but hidden.
-
-**Rulings (Sean, 2026-11-24).**
-1. Every Expand System (CT, MgT2E, T5) overwrites, as T5 did: keeping and hiding data is not
-   healthy. MgT2E Expand Socioeconomics follows the same rule when it builds a new system (a hex
-   with no MgT2E system).
-2. **Systems only.** Other editions' systems (`ctSystem`, `mgtSystem`, `t5System`, `aowSystem`,
-   `rttSystem`) and the legacy `*Physical` copies are removed. Every edition's mainworld record
-   (`ctData`, `mgt2eData`, `t5Data`, `rttData`) and the socio records stay, so imported or typed
-   mainworlds survive and can be expanded in another edition later.
-3. The dialog warns before anything is replaced.
-
-**As built.** `js/ui_menus.js`: `clearOtherEditionSystems(state, keepEdition)` runs in each handler
-only after a system was actually built; `_expandOverwriteWarnings()` feeds a red box at the top of
-the trade-code dialog (count of hexes with a system, wiki-published ones listed with their snapshot
-date, other-edition ones listed with their editions; Ctrl+Z undoes). The T5 handler's old "Stars
-and orbits will be regenerated" note is replaced by that box; its manual-override note stays. Save
-format unchanged. Verified in-browser 2026-11-24: wiki hex expanded in CT / MgT2E / T5 / MgT2E socio
-each leaves one system, the new one shown, `t5Data` kept; MgT2E→T5 now shows T5; no warning on a
-hex without a system; Ctrl+Z restores the wiki system; Hex Editor opens with no console errors;
-`solo_6.json` (v0.13.3) expanded in all three editions cleanly. Switching the MgT2E clear off made
-the check fail (MgT2E + T5 both kept), as expected.
-
-#### USER BUG REPORT 2026-11-19 — EXPAND DROPS TYPED TRADE CODES (rulings, Sean, 2026-11-19) — BUILT (v0.19.0.1 items 3–8)
-
-**The report.** A user generated an MgT2E mainworld, edited its UWP, name and trade codes in
-the hex editor, then ran MgT2E Expand System and Expand Social. The typed codes were lost and
-some of the original generated codes came back.
-
-**Reproduced 2026-11-19 (browser, v0.19.0.1).** MgT2E: generated `B330ABC-G` "De Hi Ht Na Po",
-edited to `B36554C-G` "Ag Ri" → after Expand System "De Hi Ht Na Po Sa". CT: typed codes lost
-on 6/6 hexes; a typed Sa never made a moon. T5: typed codes mostly kept, but 5/30 typed "Ag Ri"
-worlds became moons and had their codes recalculated, and climate codes were added.
-
-**Causes found (read and reproduced):**
-1. **Stale UWP copies.** A generated MgT2E mainworld stores each digit twice (`atm`/`atmCode`,
-   `hydro`/`hydroCode`, `pop`/`popCode`, `gov`/`govCode`, `law`/`lawCode`, `tl`/`tlCode`;
-   `mgt2e_socio_engine.js` ~2683). `saveHexEditorChanges` (`hex_editor.js` ~3154) updates only
-   the plain digits. `generateExtendedSocioeconomics` copies the old copies onto the placed
-   mainworld (`Object.assign(mainworld, base)`, ~2050) and `calculateMgT2ETradeCodes` reads the
-   `*Code` fields first (~56) → the pre-edit codes return. It also leaves `atm` 6 / `atmCode` 3.
-2. **Expands always recalculate the mainworld's codes.** MgT2E: `refreshMainworldSocialInPlace`
-   (~408), the frozen-snapshot branch (~565) and ~2055; Sa is also pushed at
-   `mgt2e_stellar_engine.js` ~1623 and ~1741. CT: `ct_topdown_generator.js` ~418, and the
-   handler copies the result over `ctData` (`ui_menus.js` ~620). T5: the lunar recompute
-   (`t5_topdown_generator.js` ~537) and the ungated climate step (~586–594).
-   MgT2E Expand Social on its own keeps them (`mgt2e_topdown_generator.js` ~353 copies back).
-3. **Hex editor saves a lunar mainworld's edits onto the wrong body.** It looks only in the
-   top-level list (`hex_editor.js` ~3295) and falls back to `worlds[0]` (a gas giant was
-   renamed "Testworld" and given the UWP and codes).
-4. **MgT2E lunar mainworld skips the atmosphere and hydrographics locks.** The moon pass
-   relabels it `type = 'Satellite'` (`mgt2e_world_engine.js` ~1571); the locks test
-   `type === 'Mainworld'` (~804, ~1436). Atmosphere was rolled 0 instead of 6 and only patched
-   later, so values derived from it in between may be wrong. Not yet traced further.
-5. **Placement ignores the codes.** MgT2E: a gas giant landing on the mainworld's anchor slot
-   demotes it to a moon whatever the codes say (`mgt2e_stellar_engine.js` ~1697); `isMoon` left
-   over from an earlier expand also forces a moon (~1546). CT: never reads Sa; the mainworld
-   is a moon only if it needs the HZ orbit and a gas giant sits there (`ct_topdown_generator.js`
-   ~314). T5: Sa/Lk place a moon (~426), but a Flux roll can make a world with no Sa/Lk a moon
-   (~451).
-6. **T5 Expand System never writes back to `t5Data`** (`ui_menus.js` ~765), so the hex and its
-   `t5System.mainworld` can disagree.
-
-**The conundrum (why a dialog).** A newly generated mainworld never carries Sa, Lk, Tz or a
-climate code in any edition: those describe placement, which isn't decided until the expand.
-Treating every code as fixed would mean an expanded generated mainworld is never a moon and a
-T5 one is nearly always temperate. So the user chooses, per expand.
-
-**Rulings (Sean, 2026-11-19) — decided; do not reopen:**
-1. **Every expand asks how to treat trade codes**, in a dialog shown once per expand action for
-   all selected hexes: CT, MgT2E and T5 Expand System, and MgT2E Expand Social when the hex
-   has no system yet (it runs a full top-down expand). Last choice remembered for the session.
-   1. **Keep codes, add placement codes — the default.** The mainworld's existing codes are
-      never removed or changed. Existing placement codes are obeyed: Sa (T5: Sa or Lk) makes it
-      a moon; T5 Tz puts it in orbit 0 or 1; a T5 climate code moves its orbit to fit. If it
-      has none, placement is rolled as today and the codes that placement produces are added.
-   2. **Keep codes exactly.** Nothing added or removed. Placement must fit the codes: no Sa →
-      never a moon; a T5 world with no climate code stays off HZ ±1 and off orbits 0–1.
-   3. **Recalculate all codes.** Today's behaviour: rebuilt from the UWP and the new placement.
-2. **Codes that contradict the UWP:** warn, then accept the user's codes (e.g. Ag on a world
-   with no water). The same applies where a code can't be reached (Ho/Tr when the HZ is orbit 0).
-   The audit logs a warning, not a FAIL (`mgt2e_uwp_auditor.js` ~335 and the CT/T5 auditors).
-3. **Mongoose expanding a T5 world: only Sa controls placement.** T5-only codes (Lk, Fr, Co,
-   Ho, Tz …) are kept as written but don't shape the system; the dialog warns that results may
-   look unusual. In T5's own expand, Lk keeps forcing a Close satellite as it does today.
-4. **T5 expand: a climate code moves the orbit to match Chart D** (`rules/t5_data.js` ~222:
-   Tr/Ho at HZ −1, Tu/Co at HZ +1, Fr at HZ +2 or beyond; Tz orbit 0/1, standalone only).
-   This narrows the 2026-11-01 ruling "the climate code follows the world's position" for
-   expands that keep codes; option 3 keeps the old behaviour.
-5. **Where a code allows several orbits (Fr, Tz), take the nearest valid orbit** to the rolled
-   target (HZ + variance). If it is taken, the next-free-orbit search stays within valid orbits.
-6. **CT: Sa in a system with no gas giant adds one** and makes the mainworld its moon, as
-   MgT2E already does (`mgt2e_stellar_engine.js` ~1548). The hex's gas giant flag follows.
-7. **Scope:** all three editions. Not affected: full Generate System (top-down and bottom-up),
-   the System Editor, and codes on bodies other than the mainworld.
-8. **Only for a hex with a mainworld already** (entered manually or from Generate Mainworld).
+**Rulings (Sean, 2026-11-26) — do not reopen:**
+1. **Field version 3**, bundling the seed fix, the lake fix and the site filters, so a map
+   changes once. Version-2 maps keep their current regional sheets and sites; **new maps start
+   on 3.**
+2. **A visible upgrade that is also the rollback — no hidden setting.** A checkbox
+   **"Corrected regional terrain"** under Use Classic World Images, shown only while Classic is
+   unticked (like the climate-codes box). Unticked on v2 maps; ticked on v3 maps and new maps.
+   Ticking sets 3, unticking sets 2. Note under it (draft): *"Draws regional sheets from the
+   same terrain as the world image, so coastlines and seas line up. Changes regional sheets and
+   suggested sites on this map; world images are not affected."* A toast on change, like the
+   terrain-model one. **No new saved field** — `terrainFieldVersion` is already saved.
+3. **Site buttons: both filters**, v3 only. `findSites` rejects candidates poleward of the polar
+   cap's start (`polarOverlay` `angleDeg − fadeDeg`; a null overlay = no cap) and candidates
+   above the local snow line (with a margin for local detail). If fewer than `count` pass, the
+   rest are filled from today's ranking, so frozen and ice worlds keep today's picks. The score
+   is unchanged. `findSites` needs the world's temperature and type passed in.
+   **3a. The shortfall fill (Sean, 2026-11-26, amends ruling 3).** Filling from today's
+   ranking gave the snowiest ground back on temperate worlds where nothing passed (Tannokayo
+   284 K: 76–95% snow; Igdir 290 K: up to 86%). So: **where the world has bare ground at all**
+   (equatorial snow line above sea level, i.e. warmer than 255 K), the shortfall is filled with
+   the remaining candidates **least far above the snow line first** (polar ones last). **Where
+   the snow line is at sea level** (255 K or colder), it is filled from **today's ranking**, so
+   frozen worlds keep today's picks. Ice and cold-desert worlds are never filtered at all.
+   Rejected: today's ranking everywhere (option A) and least-snow everywhere (option B).
+4. **How it is explained to users:** *"Regional terrain sheets didn't always match the world
+   image. Now they do."* Draft changelog items (one sentence each; Sean approves the wording):
+   * **Fixed — Regional terrain now matches the world image:** on Tectonic maps, a regional
+     sheet's coastlines, seas and land now line up with the world image you opened it from,
+     where the two used to disagree; existing maps keep their current sheets unless you tick
+     **Corrected regional terrain**.
+   * **Improved — Survey site buttons:** the five suggested sites on a world's regional sheet
+     now land on ground that matches the world image and avoid snowfields and polar ice, where
+     they used to open many temperate worlds on solid snow.
+   * **Fixed — Lakes held by their shores:** lakes on regional sheets now sit in their basins,
+     where most used to stand higher than the river outlet cut through their shore.
+     *(Redrafted 2026-11-26: "a few" was wrong, since 2,286 lakes on 42 of 46 baseline sheets
+     were affected. **Sean approved this wording 2026-11-26.**)*
+   All three items are in `changelog.md` and `README.md` exactly as written here.
+5. **Lakes: hold the shores** (Sean, 2026-11-26), v3 only. River incision may not cut a cell
+   bordering a lake below that lake's surface, so each lake keeps the level its basin holds and
+   leaves over a sill. The re-levelling (lower a lake to its lowest rim cell, drop it if it no
+   longer holds water) stays, as a safety net for sea cells on a rim. **Rejected: lowering lakes
+   to the cut rim** (the original plan). It drained about two thirds of lake area: 2.60% → 0.83%
+   of land on the baseline, and hydrographics 7 went 1.70% → 0.20%, failing the Earth 2% gate.
+   The lake constants were calibrated (2026-09-16) on lakes whose levels came from real basins.
+   Only the incision afterwards was wrong. **Hydrographics % is not affected by either option**
+   (measured): ocean cover matches the hydro digit to within about a point on every baseline
+   body, because sea level is a planet-wide percentile, and lakes add only about 0.5% of the
+   surface at hydrographics 7.
 
 **Engineering decisions (no ruling needed):**
-* No new saved field: the dialog's choice covers all of a world's codes, whoever set them, so
-  the hex editor need not mark typed codes and older saves load as before.
-* One warning list in the dialog (UWP contradictions; Mongoose-on-T5), not separate pop-ups.
-* Fix causes 1, 3, 4 and 6 in the same change: the hex editor writes the `*Code` copies with
-  the plain digits and finds a lunar mainworld recursively; the MgT2E locks cover a lunar
-  mainworld; T5 Expand System writes its mainworld back to `t5Data`.
-* Placement codes must be judged from the codes, not from leftover `isMoon`/`isLunarMainworld`.
+* **TRAP — fix this first.** `sync()` in `js/ui_menus.js` (~4744) sets
+  `terrainFieldVersion = checked ? 1 : TERRAIN_MODEL_DEFAULT`, and `io_manager.js` (~617) calls
+  it straight after reading the file. Once the default is 3, **every v2 map would be silently
+  upgraded on load.** Sync must keep the loaded value. The `io_manager.js` fallback stays 1.
+* **One shared continent-height function** for v2/v3 (e.g. in `terrain_tectonics.js`), called
+  by both files so they can't drift again. The v2 path keeps the old `warpSeed ^ 0x9e37` seed
+  byte-for-byte.
+* **Lakes (v3):** ~~after incision, lower each lake to its lowest rim cell and drop lakes that
+  no longer hold water~~ **superseded by ruling 5 (hold the shores)**. Re-levelling is kept
+  only as a safety net.
+* **Pins record the field version** they were made under (new optional pin field). A mismatch
+  with the map shows the amber stale state, the same way `staleSeed` does. A pin with no
+  recorded version is never flagged. *(Built in step 6.)*
+* Every existing `>= 2` gate (hydrology in `terrain_panel.js` / `export_core.js`, climate
+  codes, the rivers note) already admits 3 — check each anyway.
 
 **Next steps:**
-1. [x] Build the dialog and the three modes in all three editions (2026-11-19).
-2. [x] Verify (2026-11-19, below).
-3. [x] Changelog v0.19.0.1 items 3–8 and the identical README copy.
-4. [x] **RULED (Sean, 2026-11-19): Recalculate rerolls moons.** T5 Expand System writes its
-   final codes back to `t5Data`, and T5's engine reads Sa/Lk there as "make it a moon" with no
-   session, so a Recalculate expand would have kept every earlier moon. BUILT: in recalc mode the
-   `ctx-expand-physical-t5` handler hands the generator a copy of the base with Sa/Lk removed
-   (`genBase`); the hex's own `t5Data` is untouched until the final codes are written back.
-   Only the Expand handler does this: Generate System and the System Editor still read Sa/Lk.
-   Verified: 40 hexes typed "Ag Ri Sa", expanded 'add' (40/40 moons, Sa saved), then 'recalc'
-   → 8/40 moons (the lunar Flux rate), 0 Sa-without-moon, 0 moon-without-Sa, hex = system 40/40.
-   Fix off → 40/40 stayed moons. Full harness re-run unchanged, no page errors.
+1. [x] **Before changing any code, build a v2 baseline map in the current app** (Sean: "you will
+   make one yourself"): Tectonic, several wet temperate worlds, a few pins. Save it; record its
+   regional sheet hashes, site lists and globe hashes. **DONE 2026-11-26, before any v3 code:**
+   * **Map:** `sectors/regional_v2_baseline.json`: made by the app itself (MgT2E bottom-up
+     macro on subsectors 1-A and 1-B, **master seed `RegionalBaseline`**, field version 2), saved
+     through the real Save button. 72 systems, 6 pins: Denjoy (mainworld, slots 0 and 3), Nyuzen
+     (mainworld, slot 2), Josev VI (planet), Igdir B-I-a (moon), Alibunar A-II (ice). **Never
+     regenerate it**: `--build` refuses to overwrite it.
+   * **Hashes:** `utilities/regional_v2_baseline_hashes.json`, from
+     **`utilities/regional_baseline.js`** (Playwright, `--disable-gpu`, ~4 min). It loads the
+     map through the real Load input and records 36 bodies (all 20 wet temperate worlds with
+     hydro 5+ at 270–305 K, plus two of each other world type): CDF, sea level, the five sites at
+     full precision, the locator, the globe and mercator pixels, and sheets at sites 1–2 (elev,
+     lake levels, flow, plate pixels, lake-cell count). It also records the exporter's PNG for all
+     6 pinned sheets, with the clock frozen so the printed date can't move the hash. The panel's
+     inputs are **captured from the real UI** (VIEW WORLD IMAGE or the mainworld image → Open
+     Map), not rebuilt. Use `--compare <hashes>` (exit 1 on any difference), `--field-version N`
+     for v3 runs, and `--only globes`.
+   * **Already visible in the baseline:** Denjoy (288 K) has its first site at 70°S, which is
+     their #5. Socorro and Alibunar A-II (hydro A) have **no sites at all** because the whole
+     world is below sea level. Keep that in mind for the step-5 "frozen worlds still get five"
+     check: it applies only to worlds that have dry land.
+2. [x] Fix the `sync()` trap; prove a v2 file loads as 2 and a file with no key as 1.
+   **DONE 2026-11-26.** `sync()` in `ui_menus.js` is now **display only**: it shows
+   `window.terrainFieldVersion` and never writes it. Only the box's own `change` handler sets the
+   version (`checked ? 1 : TERRAIN_MODEL_DEFAULT`). `io_manager.js` is unchanged (fallback still
+   1). Proof: **`utilities/field_version_load.js`** (12 checks through the real Load input, with
+   loads chained so a carried-over value would show) covers a new map → 2, the baseline → 2, no
+   key → 1, v1 → 1, **v3 → 3**, toggling both ways, and the save writes the toggled value. With
+   the old `sync()` switched back on, both v3 loads fail (→ 2). **Correction for step 8:**
+   `sectors/solo_6.json` is **no longer a v0.13.3 save**: it was re-saved at v0.18.3 and carries
+   `terrainFieldVersion: 2`, so it loads as 2, correctly. The no-key path is covered by a
+   cut-down fixture instead. CLAUDE.md's rule 6 example still calls it v0.13.3. Ask Sean whether
+   a genuine pre-v0.18 save exists for step 8.
+3. [ ] Shared continent-height function; v3 uses the globe's seed. Prove: v2 regional output
+   byte-identical to the baseline; on v3, `remapHeight(continentHeight(...), cdf)` equals the
+   globe's height at sample points (Tutin 0°N 4°E → sea); globes identical on 2 and 3;
+   `utilities/verify_field_v1.html` still passes (re-run with `--disable-gpu` before believing
+   a FAIL).
+   **DONE 2026-11-26.** As built:
+   * **The one definition:** **`TerrainTectonics.continentHeight(plates, fbm, grid, wx, wy, wz,
+     maskWeight, warpStrength, smoothSeed)`**. Both `planet_renderer._continentHeightV2` and
+     `terrain_field.continentHeight` call it, each passing its own grid fBm (identical code; v1's
+     frozen copy stays in `planet_renderer.js`) and the smooth-term seed.
+   * **The seed:** `terrain_field.smoothSeedFor()` returns the old `warpSeed ^ 0x9e37` for v2 and
+     `contSeed | 0` (the globe's `_v2Seed`) for v3. v3 throws if no seed is passed.
+     `continentHeight` takes the seed as a new 10th argument, and **`TerrainField.baseHeight(ctx,
+     wx, wy, wz)`** is now the only way callers read it: buildRegional, findSites, the locator, the
+     CDF, `terrain_names.js` and `terrain_rivers.js`.
+   * **`planet_renderer.js` *was* touched**, contrary to the note above, in two ways. Its v2 body
+     now calls the shared function, and a read-only **`PlanetRenderer.heightAt(hexId, wx, wy, wz,
+     cache)`** probe was added for the checks. It draws nothing, and every render resets the
+     module state it sets.
+   * **Their #3 was done here for `terrain_field.js` only:** its 6-octave `detail` is computed on
+     the v1 path only. `planet_renderer.js` still computed it until step 7.
+   * **The false "cannot drift apart" comment is gone.**
+   * **Proofs:**
+     * **v2:** `regional_baseline.js --compare` is IDENTICAL (every sheet, site, locator and all 6
+       pinned export PNGs).
+     * **v3 against the globe:** the new **`utilities/field_v3_check.js`** gives 9/9. Field equals
+       globe **exactly** at 36 bodies × 500 points, sheet base height matches **9,240/9,240
+       pixels exactly** at float32, and there is no land/sea disagreement. On v2 the same
+       comparison finds 1,348 of 18,000 points land on one and sea on the other, with a worst gap
+       of 0.72.
+     * **Tutin** (solo_6.json, master seed `TravellerMagnus`, Continental 0.35) at 0°N 4°E: v2
+       sheet 0.668 (land), globe 0.2098, v3 sheet **0.2098, sea**.
+     * **Globes:** v3 is identical to the v2 baseline (`--field-version 3 --only globes`).
+     * **v1:** `verify_field_v1.html` PASSES 30/30 (`--disable-gpu`).
+   * **Fail-proofs:**
+     * v3 on the old seed fails four v3 checks (1,348 land/sea disagreements).
+     * v2 on the globe's seed fails three v2 checks, and the baseline compare reports 1,019
+       differences.
+4. [x] Lake re-levelling on v3; prove no lake stands above its rim; v2 unchanged.
+   **DONE 2026-11-26, as ruling 5 (hold the shores).** As built in `_hydrology()`
+   (`terrain_field.js`), gated by `opts.relevelLakes`, which `buildRegional` sets from
+   `ctx.fieldVersion >= 3`:
+   * **Shore floor:** before the incision loop, each non-lake neighbour of a lake gets that
+     lake's surface as a floor (`shoreFloor`), and incision may not cut below it.
+   * **Re-levelling pass** after the loop: each lake is lowered to the lowest rim cell (a sea
+     cell counts at sea level), and a lake under 0.25 km² is dropped.
 
-**AS BUILT (2026-11-19):**
-* `core.js` (beside `markManual`): `beginExpandTradeCodes(mode, base)` / `endExpandTradeCodes()`
-  open a per-hex session; `expandTradeCodeMode()` ('add'|'exact'|null), `expandOriginalHas(code)`,
-  `resolveExpandTradeCodes(calculated, placementGroups)` (exact → original; add → original plus
-  a placement group's codes only when the world had none of that group), `normalizeTradeCodeList`.
-  No session or 'recalc' = every engine exactly as before; a mainworld with no trade-code list
-  falls back to 'recalc'. Nothing is saved: no new field.
-* `ui_menus.js`: `askExpandTradeCodeMode(edition, items, note)` (modal `#expand-tc-modal`,
-  default 'add', last choice remembered for the session, Esc/Cancel/backdrop cancels, Enter
-  expands), warnings via `_expandTradeCodeWarnings` (codes vs the expanding edition's own
-  UWP codes, compared within that edition's code list; T5-only placement codes under CT/MgT2E).
-  Wired into CT/MgT2E/T5 Expand System and MgT2E Expand Socioeconomics (asked only when a
-  selected hex has no `mgtSystem`). The T5 handler's old `confirm()` (stars regenerate /
-  manual overrides kept) is now a note inside the dialog, so there is one prompt.
-* MgT2E: `allocateOrbits` takes moon status from Sa only while a session is open, and 'exact'
-  without Sa skips the anchor-collision demotion (the gas giant bumps instead); the mainworld's
-  `tradeCodes` copies are now real copies. `mainworldTradeCodes()` in `mgt2e_socio_engine.js`
-  replaces the three recalcs; `calculateMgT2ETradeCodes` is exported for the dialog. The
-  auditor logs `[WARN]`, not FAIL, for a kept mismatch. `generateMgT2ESystemTopDown` syncs each
-  `*Code` copy to its plain digit (repairs maps already saved with stale copies).
-  `generateAtmospherics` locks atmosphere and hydrographics for `isLunarMainworld` too.
-* CT (`ct_topdown_generator.js` 5a-ii): Sa → a gas giant is added if none (rolled 1D ≤3 Large,
-  as `rollSystemSkeleton` does), the nearest gas giant moves into the HZ target orbit when the
-  world needs it, and the mainworld becomes its moon (`attachAsMoon`); 'exact' without Sa moves
-  a gas giant out of the HZ target orbit and never displaces onto one. Moon flags carried in from
-  an earlier expand are stripped before placement (all modes).
-* T5 (`t5_topdown_generator.js`): Sa/Lk decide moon status while a session is open; 'exact'
-  skips the lunar Flux roll; `_climateFitOrbit` places the mainworld (or its parent) at the
-  nearest free orbit whose Chart D code matches the kept climate code ('' in 'exact' when it has
-  none), else by the code's position alone, else normally (all logged with `_tResult`).
-  `findAvailableOrbit` gained an optional `allowOrbit` filter. The handler copies the final
-  codes back to `t5Data` (T5 mainworlds only).
-* Hex editor: writes `atmCode … tlCode` with the plain digits on the MgT2E objects, and finds a
-  lunar mainworld recursively.
+   Proofs:
+   * **`utilities/field_lakes_check.js`** (new, 4/4) uses real 960×640 hydrology sheets at sites
+     1–2 of every wet baseline body (46 sheets).
+     * v2: 2,286 lakes on 42 sheets stand above their rim, the worst by 509 m.
+     * **v3: 0.** Lake cover is 2.36% of land, against v2's 2.60% (the guard requires at least
+       80%).
+   * **`lake_calibration.html?fv=3`** (new optional parameter; with no parameter it still measures
+     v2): hydrographics 7 = **2.04%**, PASS, and cover still falls monotonically. v2 is unchanged
+     at 1.70%.
+   * **v2:** the baseline compare is IDENTICAL. `field_v3_check.js` gives 9/9.
+   * **Fail-proofs:**
+     * Shore floor off: the cover guard FAILS (0.83%), and the calibration FAILS (0.20%).
+     * Both fixes off: the rim check FAILS (2,322 lakes, 510 m).
+5. [x] Site filters on v3; prove temperate worlds' first sites are not snow or ice and frozen
+   worlds still get five; v2 unchanged.
+   **DONE 2026-11-26, as rulings 3 and 3a.** As built:
+   * **`findSites(ctx, seaLevel, count, [sampleN,] world)`** in `terrain_field.js`. `world` is
+     `{ worldData, planetReliefM, localReliefM }` (it may stand in for `sampleN` as the 4th
+     argument). The filter runs only when `ctx.fieldVersion >= 3` and `world` is given, so v1/v2
+     never see it. `terrain_panel.js refreshSites()` passes the world. No exporter calls
+     `findSites` (derived buttons are never exported).
+   * **One measure, `siteExcess()`**, metres by which a candidate fails (passes at ≤ 0):
+     **Infinity** poleward of `polarOverlay` `angleDeg − fadeDeg` for the surface type at that
+     point (`worldTypeAtPoint`, so T5 Tz sides work); **−Infinity** for any surface but
+     `standard` (only it is painted with snow); otherwise base height above sea + margin − snow
+     line.
+   * **The snow line has one definition:** `TerrainRender.snowLineEqM(worldData)` and
+     `snowLineAt(snowEqM, latRad)`, lifted out of `shade()` with the same arithmetic. Both
+     `shade()` and the filter call them.
+   * **Margin = the full `localReliefM`** (`SITE_SNOW_MARGIN = 1.0`, an engineering choice).
+     Inland the detail layer is purely additive (`elev = base + relief × (d + 0.5)`), so a
+     window's peaks stand up to one local relief above the base. At margin 1.0, 0 of 68
+     passing sites are over 5% snow; at 0.5, 14 of 80 are (worst 47%); at 0.75, 2 of 75.
+   * **The shortfall (ruling 3a):** least excess first (spread as usual) when
+     `snowLineEqM > 0`; today's spread ranking when it is 0 (255 K or colder).
+   * **`TerrainField.siteFilter(ctx, seaLevel, world)`** returns the predicate (with
+     `.snowEqM`) for checks; the app does not call it. `world.snowMarginFrac` overrides the
+     margin for measurement only (`--margin`).
 
-**Found while building (fixed, outside the rulings — tell Sean):**
-* **CT asteroid mainworld** (`ct_topdown_generator.js` 5d): the mainworld was copied onto the
-  belt object, so `sys.mainworld` (→ `ctData`) was a second object the later passes never
-  touched and kept its old codes. Now one object, same fields (changelog item 7).
+   Proofs:
+   * **`utilities/field_sites_check.js`** (new, 10/10, ~5 min). It takes the five sites as the
+     panel asks for them and renders every one on the 20 wet temperate baseline worlds through
+     `TerrainFrame.renderSheet` at 720 px with hydrology. Each sheet's terrain key gives its
+     snow + polar share. v3 filtered is compared with **v3 unfiltered**, not v2, because step 3
+     moved the base field.
+     * **Unfiltered:** 8 of 20 first sites are over 5% snow/ice.
+     * **Filtered:** 68 passing sites, worst 0%; 13 worlds have five passing sites.
+     * **Ruling 3a fill:** on 5 worlds short of passing sites the mean is 1% against 36%. The 4
+       with bare ground but nothing passing (Igdir, Tannokayo, Athene, Mina VI) all move to less
+       snow.
+     * **Today's ranking kept** on the one world with no bare ground (Weber IX, 244 K), and on
+       v2 passing the world changes nothing.
+   * **v2:** the baseline compare is IDENTICAL. `field_v3_check.js` 9/9. `field_lakes_check.js`
+     4/4 (v3 lake cover is now 2.55% of land because the sites moved; v2 is 2.60%).
+     `field_version_load.js` 12/12. `lake_calibration.html` PASSES on v2 (1.70%) and `?fv=3`
+     (2.04%). `verify_field_v1.html` PASSES 30/30 (`--disable-gpu`).
+   * **Fail-proofs**, each on `field_sites_check.js`:
+     * Snow filter off: 23 passing sites over 5% (worst 99%), so the check FAILS.
+     * Polar filter off: 12 passing sites over 5% (worst 100%), FAILS.
+     * Today's ranking everywhere: the per-world "moves to less snow" check FAILS. The first
+       version of the check averaged over worlds and missed this, so the per-world check was
+       added.
+     * Least-snow everywhere: the "no bare ground keeps its sites" check FAILS.
+6. [x] The checkbox, its note and toast; pins' field version.
+   **DONE 2026-11-26.** As built:
+   * **The box** `#input-corrected-regional` (row `#corrected-regional-row`, note
+     `#corrected-regional-note`) sits in `hex_map.html` under Use Classic World Images. It is
+     **hidden** (`display: none`) while Classic is ticked, and its note is ruling 2's draft,
+     word for word.
+   * **Its handler** in `ui_menus.js` (`syncCorrected` + `change`) sets 3 when ticked and 2 when
+     unticked, with the toast *"Corrected regional terrain on/off — reopen a regional map to see
+     it."* `sync()` (display only) calls `syncCorrected()`. No new saved field.
+   * **`TERRAIN_MODEL_DEFAULT = 3`.** `io_manager.js`'s no-key fallback stays **1**.
+   * **Classic remembers the map's Tectonic version** (an engineering choice).
+     `lastTectonicVersion` is the last value ≥ 2 the box showed. Unticking Classic returns to
+     it, so a v2 map is never silently upgraded to 3 by a Classic round trip. After a load,
+     `io_manager` calls `syncTerrainModelControl({ loaded: true })`, which resets it to the
+     file's version (or the default 3 for a Classic file). Without the reset, a v1 file opened
+     after a v2 map would untick to 2.
+   * **Pins** (`terrain_pins.js`): `setPin` records `fieldVersion` (the current
+     `window.terrainFieldVersion`; new optional field). `mergeSites(..., currentSeed,
+     currentFieldVersion)` returns `staleField` when the two differ. A pin with no recorded
+     version is never flagged, so the baseline's 6 pins and every older save are unaffected.
+     `terrain_panel.js` shows `staleSeed || staleField` as the one amber state (sidebar row and
+     locator dot), and the tooltip names the cause or causes.
+   * **Every `>= 2` gate admits 3** (checked): `planet_renderer.js`, `terrain_render.js
+     fieldV()`, `terrain_panel.js`, `export_core.js` hydrology, `terrain_field.js`. The rivers
+     cache key already includes `ctx.fieldVersion`. No `=== 2` anywhere.
 
-**Things that behave differently now (deliberate, tell Sean):**
-* The lunar-mainworld atmosphere lock changes **fresh** MgT2E generation too: a lunar
-  mainworld no longer rolls its atmosphere, so the dice after that point shift and such a hex
-  generates a different system than v0.19.0 did from the same seed. Saved maps are unaffected
-  until re-expanded. Same seed + same version is still deterministic.
-* T5 'exact' with no climate code can be impossible (HZ at orbit 0 and a world that qualifies
-  for Fr: orbits 0–1 give Tz, 2+ give Fr). The codes are kept as ruled and the trace says why;
-  the dialog does not warn about it in advance (placement isn't known yet).
+   Proofs:
+   * **`utilities/field_version_load.js`**, extended to 21 checks, all through the real Load
+     input and Save button:
+     * a new map is 3, with the box shown and ticked;
+     * each fixture loads with the right box states (Classic ticked/unticked, Corrected
+       hidden/unticked/ticked);
+     * Classic hides the box, and a Classic round trip keeps 2 on a v2 map and 3 on a v3 map;
+       a v1 file unticked gives 3;
+     * Corrected toggles 3 ↔ 2 with its toasts;
+     * pins record their version, are stale only on a mismatch, and are never stale with no
+       version (12 baseline pin checks);
+     * a save after ticking writes 3 and loads back as 3.
+   * **Browser pane:** the box renders under Classic with the note, and real clicks on Classic
+     hide and restore it.
+   * **Fail-proofs:**
+     * Classic untick to the default: the "v2 map goes back to 2" check FAILS.
+     * Stale test off: the pin check FAILS.
+     * Load reset off: the "v1 file gives 3" check FAILS. The first version of that check
+       passed by coincidence, because the previous map was also on 3, so the test now loads a
+       v2 map first.
+7. [x] Their #3 (prove v1 and v2 byte-identical) and #4. **DONE 2026-11-26.**
+   * **#3 was only half done by step 3.** `terrain_field.continentHeight` already skipped the
+     v1 detail on v2/v3, but `planet_renderer._continentHeight` still computed the v1 warp and
+     6-octave detail for every globe sample and threw it away. It now returns the shared v2/v3
+     height first when there are plates and `TerrainTectonics` is loaded. v2 without plates
+     still falls back to the v1 value, as before. `_fbm3D` is pure, so skipping it can't change
+     output.
+   * **#4:** the comment above `buildRegional` now describes the azimuthal equidistant window,
+     not the old equirectangular one.
+   * **Proofs:** `regional_baseline.js --compare` IDENTICAL (v2, all sheets, sites and 6 pinned
+     PNGs), and IDENTICAL with `--field-version 3 --only globes`; `field_v3_check.js` 9/9;
+     `verify_field_v1.html` 30/30; lake calibration v2 1.70%, v3 2.04%.
+   * **Fail-proof:** adding `0.05 · wx` to the new early return makes `--only globes` FAIL
+     (exit 1, every globe and mercator hash changes), so the compare does exercise it.
+8. [x] Full checks: the baseline map unchanged; `sectors/solo_6.json` (v0.13.3) loads as v1; a
+   new map is 3; toggle both ways; HTML export of pinned sheets on 2 and 3. Switch each fix off
+   once and confirm its check fails.
+   **DONE 2026-11-26 (session 3), on the final code.**
+   * **Every check passes:**
+     * `regional_baseline.js --compare` is IDENTICAL on v2, and IDENTICAL with
+       `--field-version 3 --only globes`.
+     * `field_v3_check.js` 9/9, `field_lakes_check.js` 4/4, `field_version_load.js` 21/21,
+       `field_sites_check.js` 10/10.
+     * `lake_calibration.html` PASSES on v2 (1.70%) and `?fv=3` (2.04%).
+     * `verify_field_v1.html` PASSES 30/30 (`--disable-gpu`).
+   * **New: `utilities/field_export_check.js`** (16/16, ~8 min). It tests the exporter by
+     exporting: it loads the baseline through the real Load input and drives the real Export
+     dialog (HTML Website, otherwise the dialog's own defaults, which it asserts: Referee,
+     world images on, skip airless on, system sheet). It exports subsectors 1-A and 1-B,
+     which hold the six pins, and reads the sheets out of the ZIP.
+     * **v2 as loaded:** all six sheets are exported and shown on a page, and each is
+       byte-identical to the pre-v3 baseline PNG.
+     * **Corrected ticked (v3):** each sheet is exactly what `renderRegionalSheet` draws on
+       v3, and all 6 of 6 differ from v2.
+     * **Saved on v3 through the Save button and loaded back:** it loads as 3, and the export
+       is byte-identical to the v3 one before saving.
+     * **Unticked again:** the export is byte-identical to the baseline.
+     * **Older save:** full-size `solo_6.json` with `terrainFieldVersion` removed loads as 1,
+       with Classic ticked, Corrected hidden and no page errors. The cut-down no-key fixture in
+       `field_version_load.js` also loads as 1. There is no genuine pre-v0.18 save; see (b).
+     * **Harness trap:** the Save button also goes through `downloadBlob`, so the check's ZIP
+       stub must restore the real one around a save. Without that, the save never downloads.
+   * **Fail-proofs, each switched off with the Edit tool, run, and switched back on:**
+     * **Exporter forced to v2** (`renderRegionalSheet`): `field_export_check.js` FAILS 14/16
+       (0 of 6 sheets change on v3).
+     * **v3 on the old seed** (`smoothSeedFor`): `field_v3_check.js` FAILS 5/9 (1,348
+       land/sea disagreements; Tutin stays land).
+     * **Shore floor off:** `field_lakes_check.js` FAILS the cover guard (0.75% of land), and
+       `lake_calibration.html?fv=3` FAILS (0.20%).
+     * **Shore floor and re-levelling both off:** the rim check FAILS (2,643 lakes, worst
+       510 m).
+     * **Site filters off** (`siteExcess` passes everything): `field_sites_check.js` FAILS 5/10
+       (36 passing sites over 5% snow/ice, worst 100%).
+     * **Old `sync()` restored** (writes the version from the box): `field_version_load.js`
+       FAILS. Every v2 load comes up as 3.
+     * **Pin staleness off:** its `field_version_load.js` check FAILS. It was run in the same
+       pass as the `sync()` switch; each fails its own named check.
+     * **Afterwards:** no switch is left in `js/` or `utilities/`, and every check was re-run
+       green.
+9. [x] Changelog + identical README copy; update §0.0.A's field-version section from "planned"
+   to as-built. **DONE 2026-11-26.** Ruling 4's three items are items 1–3 of v0.19.0.2 in
+   `changelog.md`, and `README.md` has an identical copy (diffed). The entry is still headed
+   "In Progress"; dating it is part of the release. §0.0.A's "The terrain field version" now
+   describes v3 as built: the default of 3, `sync()` being display only, the box, Classic's
+   memory, pins, and the guards.
+10. [x] Tell Sean that SS6 Navigator can now delete `PATCHES` from its
+    `Tools/regional_reference.js` and re-run it (its port already behaves like v3). That repo is
+    his to change. **Told 2026-11-26.** Nothing was changed in that repo.
+11. [x] **Terrain Model radios (Sean, 2026-11-27).** The **Use Classic World Images** box was
+    confusing: its note described the model IN USE, so an unticked box sat above "Tectonic: ..."
+    and read as "tick this to get Tectonic". Sean chose a radio pair. **DONE 2026-11-27.**
+    As built:
+    * `hex_map.html`: a `role="radiogroup"` row headed **Terrain Model**. **Tectonic** first
+      (`#input-tectonic-world-images`), then the **Corrected regional terrain** row indented
+      under it (same ids; still hidden on Classic, so ruling 2 holds), then **Classic**, which
+      **keeps the old id `#input-classic-world-images`**, so `.checked` still means Classic to
+      every harness. Each radio has its own FIXED description; `#terrain-model-note` is now the
+      static group line "Applies to every world image on this map, in every sector."
+      `describe()` is gone.
+    * `ui_menus.js`: `sync()` sets both radios; both radios share `onModelChange` (a radio
+      fires `change` only on the one selected). The version is read from the Classic radio alone
+      (`1 : lastTectonicVersion`, unchanged). The toast now names the model and fires only when
+      the model actually changes. No saved field changed.
+    * `io_manager.js`: the load path no longer touches the box itself; it just calls
+      `syncTerrainModelControl({ loaded: true })`.
+    * `field_version_load.js` (now 22 checks): its `toggle()` turns "untick Classic" into
+      "choose Tectonic"; it checks both radios on every load, both toasts, and that re-choosing
+      the current model does nothing. **Proved it can fail:** with the line selecting the
+      Tectonic radio off, 5 load checks FAIL (neither radio selected); restored, 22/22 PASS. Screenshots of both modes looked right.
+    * Changelog item 4 + identical README copy; `faq.md` (3 places) and `terrain_spec.md`
+      reworded. The Climate Codes box was left where it is (it already greys out on Classic).
 
-**Verified 2026-11-19 (Playwright, fresh browser; harness in the session scratchpad only):**
-* MgT2E: the user's case (`B330ABC-G` "De Hi Ht Na Po" edited to `B36554C-G` "Ag Ri") → "Ag Ri
-  Sa" (it rolled a moon), `atmCode` 6 = `atm`, Expand Socioeconomics keeps it and asks nothing.
-  40 hexes typed "Ag Ri": add 40/40 kept, 13 moons, only Sa added; exact 40/40 exactly, 0
-  moons; recalc 40/40 match the UWP. Typed Sa: 15/15 moons in add and exact. Lunar-mainworld
-  hex-editor save lands on the moon; `worlds[0]` untouched. Expand Socioeconomics on a hex with
-  no system shows the dialog and honours 'exact'.
-* CT (30 hexes each): add/exact keep codes (exact: 0 moons), recalc 30/30 match; typed Sa 30/30
-  moons, every system has a gas giant, Sa ⇔ moon everywhere.
-* T5 (30 hexes each): codes kept in add/exact; exact 0 moons without Sa; typed Sa 30/30 moons;
-  hex codes = system codes 180/180; every orbit that doesn't give the kept climate code is a
-  ruled case (UWP can't give it, or its HZ ±1 orbit is star-locked orbit 1).
-* Cross-edition: MgT2E on T5 worlds warns for Fr/Lk; CT on MgT2E worlds keeps "Ht Ri Sa" and
-  makes the moon. Cancel changes nothing; the remembered choice preselects.
-* `sectors/solo_6.json` (v0.13.3): MgT2E expand of 25 hexes keeps all codes; T5 expand of 25;
-  CT expand of 20 MgT2E hexes; no page errors. Full Generate System (MgT2E top-down and
-  bottom-up, 30 hexes each): no dialog, no errors, 9/9 lunar mainworlds `atm` = `atmCode`.
-* **Fix-off runs** (each switched off with Edit, run, restored, re-run green): no
-  `resolveExpandTradeCodes` in MgT2E → typed codes kept 4/40; flat hex-editor search → edits
-  land on `worlds[0]`; T5 lunar roll not gated → 7 moons without Sa in 'exact'; CT `attachAsMoon`
-  off → Sa without a moon on 10/30 and 8/30.
+#### CARRIED FROM v0.19.0 / v0.19.0.1 (both released) — rulings that still bind
+
+**Wiki-published systems (v0.19.0).** Users load the Traveller wiki's published system details
+for canonical OTU systems as ordinary **T5** systems.
+* **Never contact the wiki.** The app ships a dated snapshot and never contacts the wiki; the
+  developer refreshes it every 6–12 months. **`utilities/wiki_fetch.py` and the old
+  `scrape_wiki.py` are local only** (gitignored, removed from `develop` and `main` on
+  2026-11-24, during a DDoS on the wiki; the last committed copies are in history before that).
+  **Don't run either, or contact the wiki in any other way, until Sean says it is OK.**
+* **Pipeline** (Python, MediaWiki API; fetching separate from parsing): `wiki_fetch.py` →
+  `otu_systems/raw/` (+ `raw/index.json`); `wiki_parse.py` reads `raw/` + `corrections/`,
+  rebuilds `otu_systems/clean/` (one JSON per system) and `parse_report.md`, offline;
+  `wiki_build.py` writes **`js/otu_system_data.js`** (`window.OTU_SNAPSHOT`, GENERATED — never
+  hand-edit; loaded by a plain `<script>`, no `fetch`). Refresh: fetch `--dry-run`, fetch
+  (`--prune` to drop removed pages), parse and read the report (every new item is a question for
+  Sean, one at a time; rulings go into `corrections/`), fetch `--travellermap`, parse again,
+  build, spot-check in the app. `PYTHONIOENCODING=utf-8` in Git Bash; needs `requests`.
+* **Staging rules:** plain JSON, not SQLite (`traveller_systems.db` is reference only).
+  Corrections are never written by a script. Key everything by wiki page title + body name
+  (`@<orbit>` where a page repeats a name), never by row IDs. Scripts write CRLF.
+* **Parser rulings (Sean, 2026-11-16)** — the detail lives in `wiki_parse.py` and
+  `corrections/`: a bare moon distance is planetary diameters, "R= N"/"N Radii" are radii;
+  several pages for one sector + hex are merged, with `page_priority` corrections deciding
+  disagreements; a star written into a planet row is a companion in that orbit and the bodies
+  under it are its planets; GS = Small, GL = Large; a gas giant with no Small/Large loads as
+  Small; "Re" after a UWP is the trade code Re; malformed UWPs were fixed one by one by Sean;
+  where the wiki's star types disagree, TravellerMap's `Stellar` wins; the mainworld is
+  TravellerMap's for the hex (`otu_systems/travellermap_mainworlds.json`); "Trojan Reaches" →
+  "Trojan Reach"; Dynam is `single_hex_only`; non-system pages are excluded.
+* **Loading rulings:** bulk loads only where sector, hex and **TravellerMap's** mainworld name
+  match (short sector codes like "Spin" accepted; `single_hex_only` never matches) and keeps the
+  map's mainworld and its UWP; a single hex takes any snapshot system, wiki mainworld included.
+  A hex that already has system details is asked about first. Companion roles by orbit band
+  (0–5 Close, 6–11 Near, 12+ Far); a second star in the primary's own field is a Companion
+  inside orbit 0; size-0 planets load as belts; rings load as size-R ring moons; Sol's Kuiper
+  objects load inside the belt. Derived fields are filled (trade codes, climate, rotation);
+  anything T5 would roll stays blank (diameter/gravity/mass/density too), and a body whose UWP
+  has a '?' gets no codes. Loaded stars get `estimateT5Luminosity`. No bodies are added.
+* **Naming (Sean):** "Wiki-Published", not "Published", everywhere a user reads it; ids,
+  function names and the `[Published Systems]` log tag are unchanged.
+* **Where:** `js/add_otu_system_info.js` (`window.PublishedSystems`); importers call
+  `applyOtuSystemData(slotNums)`; Import menu → Import Wiki-Published Systems; right-click →
+  LOAD WIKI-PUBLISHED SYSTEM…; the import dialogs' checkbox.
+* **Still open:** the wiki's content licence — shipping a snapshot redistributes its text.
+  Sean's call.
+
+**MgT2E System Editor rulings (v0.19.0, Sean, 2026-11-18):**
+* A typed atmosphere is never changed by generation — treated like a locked mainworld's
+  (`isAtmFixed`): Runaway Greenhouse still flags but keeps the code; Auto-Taint adjusts ppo
+  instead of the code.
+* A moon added with +Moon (`editorAdded: true`) is protected from Hill Sphere Wipe, Moon
+  Discarded and Roche Shred, like the mainworld moon, and never upsizes its parent gas giant.
+* The Hill Sphere limit uses the world's **final** eccentricity, after the tidal-lock re-roll.
+* A typed TL stays as typed; the world still gets the Mining / Research / Military
+  classification, and the dice are still rolled.
+* A ring added in the editor (`editorAdded`) is protected from the Hill Sphere < 0.5 pd wipe.
+  Rings show in the editor, the hex accordion and the orrery tooltip only — not the System Sheet
+  or exports.
+* Extra rings that v0.18.3 saved into maps (the `_raw.rings` aliasing bug, fixed in v0.19.0)
+  are **not repaired**; users delete them with ✕ (Sean, 2026-11-19).
+
+**Expand System rulings (v0.19.0.1, Sean, 2026-11-19 and 11-24):**
+* **Every expand asks how to treat the mainworld's trade codes** — CT, MgT2E and T5 Expand
+  System, and MgT2E Expand Socioeconomics on a hex with no system — once per action, last choice
+  remembered for the session: **keep and add placement codes** (default; existing Sa/Lk/Tz and
+  T5 climate codes shape placement), **keep exactly** (placement must fit; no Sa → never a
+  moon), or **recalculate** (old behaviour; T5 recalc rerolls moons by stripping Sa/Lk from the
+  generator's copy). Codes that contradict the UWP: warn, then accept. Mongoose expanding a T5
+  world: only Sa controls placement. T5: a climate code moves the orbit to fit Chart D, nearest
+  valid orbit. CT: Sa with no gas giant adds one. Only for a hex that already has a mainworld;
+  not for Generate System or the System Editor. No new saved field.
+* **Every Expand overwrites the whole system:** other editions' systems and legacy `*Physical`
+  copies are removed; every edition's mainworld and socio records stay; the dialog warns first
+  (`clearOtherEditionSystems`, `_expandOverwriteWarnings` in `ui_menus.js`).
+* **Deliberate side effect:** MgT2E now locks a lunar mainworld's atmosphere in fresh
+  generation too, so such a hex generates a different system than v0.19.0 from the same seed.
+* **Harness trap:** `SystemEditor.openEdit()` silently does nothing while an editor is open. A
+  test loop must close the editor and the orrery and check the new hexId opened, or it re-tests
+  the first system and reports clean.
 
 #### OPEN ITEMS — none scheduled; ask Sean before starting any, one question at a time
 
@@ -1009,6 +626,9 @@ T5 one is nearly always temperate. So the user chooses, per expand.
    not investigated). The Map Legend is not drawn into exports.
 8. [ ] **Worth a second opinion from Sean:** on Mercator/flat maps the T5 Tz twilight ring widens
    toward the poles (correct for a constant-km ring through the poles).
+9. [ ] **The 2026-11-19 MgT2E editor bug report (K7 V system, hex 0708):** both bugs are fixed
+   (Derived Properties in v0.19.0.1; the ring build-up in v0.19.0). Replying to the user is
+   Sean's — ask whether it has been sent before mentioning it again.
 
 #### v0.18.3 — RULINGS AND AS-BUILT (Sean, 2026-11-14)
 
@@ -1433,7 +1053,7 @@ which still stand:
   guarded by `if (window.TerrainPanel)`
 * `js/io_manager.js` — save/load `terrainFieldVersion`
 * `js/planet_renderer.js` — the terrain-field-version branch and its v2 implementation
-* `js/ui_menus.js` — the **Use Classic World Images** tick-box and `TERRAIN_MODEL_DEFAULT`
+* `js/ui_menus.js` — the **Terrain Model** radios (Tectonic / Classic) and `TERRAIN_MODEL_DEFAULT`
 * `js/export_core.js` — `pinnedSitesFor`, `canRenderSheet`, `renderRegionalSheet`, `sheetLabel`
   (decision 4, 2026-09-14) — the one definition both exporters call
 * `js/html_exporter.js` — the `worldSheets` map and the sheet block in a world's page
@@ -1452,15 +1072,42 @@ mirror** — the model is a property of the sector, not a user preference, so a 
 value must never outvote a loaded file.
 
 * **Version 1** is the shipped terrain and **MUST NEVER CHANGE.**
-* **Version 2** is plate tectonics, and is what a **new sector starts on**. Settings ->
-  World Image Generation -> **Use Classic World Images** drops a sector back to version 1.
-  (Through v0.18 development this was a Classic/Tectonic dropdown defaulting to Classic; it
-  became a single tick-box defaulting to Tectonic before release.)
+* **Version 2** is plate tectonics, and was what a new sector started on from v0.18.0 to
+  v0.19.0.1. Its regional output, as well as its globes, **MUST NEVER CHANGE**, the same rule
+  as version 1. Settings -> World Image Generation -> **Terrain Model -> Classic** drops a
+  sector back to version 1. (Through v0.18 development this was a Classic/Tectonic dropdown
+  defaulting to Classic; it became a single tick-box defaulting to Tectonic before release, and
+  a Tectonic/Classic radio pair in v0.19.0.2 — item 11 in §0.0.D.)
+* **Version 3 (built v0.19.0.2, the rulings are in §0.0.D)** is what a **new sector starts
+  on**. It is version 2 with three changes. The regional field is seeded like the globe:
+  `TerrainField.smoothSeedFor()` returns `contSeed | 0` on 3 and the old `warpSeed ^ 0x9e37` on 2,
+  and both files call the one `TerrainTectonics.continentHeight`. Lakes hold their shores: on
+  3, `_hydrology()` gives each lake's neighbours a `shoreFloor`, so incision never cuts a rim
+  below the lake's surface, then re-levels as a safety net. `findSites` drops candidates in the
+  polar cap or above the snow line, using `siteExcess()` and ruling 3a's shortfall fill. Globes,
+  flat maps, the System Sheet and the orrery are identical on 2 and 3.
+  * **The control:** **Corrected regional terrain** (`#input-corrected-regional`, under Use
+    Classic World Images, hidden while Classic is ticked). Ticked = 3, unticked = 2. It is the
+    upgrade for a version-2 map and the rollback for a new one, and there is no new saved
+    field.
+  * **Classic remembers the map's Tectonic version** (`lastTectonicVersion` in `ui_menus.js`),
+    so a Classic round trip never upgrades a v2 map.
+  * **Pins** record `fieldVersion` (optional). A mismatch shows the amber stale state, and a pin
+    with no version is never stale.
+  * **The guards:** `utilities/regional_baseline.js --compare` (v2 byte-identical, from the
+    committed `sectors/regional_v2_baseline.json`), `field_v3_check.js`, `field_lakes_check.js`,
+    `field_sites_check.js`, `field_version_load.js`, `field_export_check.js` and
+    `lake_calibration.html?fv=3`. §0.0.D lists the commands.
 
-**Two defaults, deliberately different numbers.** The control was flipped to default to
-Tectonic; the *load* fallback was not, and must not be:
+**Two defaults, deliberately different numbers.** The control defaults to the newest
+model; the *load* fallback does not, and must not:
 
-* `TERRAIN_MODEL_DEFAULT` in `js/ui_menus.js` is **2** -- the model a NEW sector starts on.
+* `TERRAIN_MODEL_DEFAULT` in `js/ui_menus.js` is **3** -- the model a NEW sector starts on
+  (2 from v0.18.0 to v0.19.0.1).
+* **`syncTerrainModelControl()` is display only.** It must never write the version, because
+  `io_manager.js` calls it straight after reading a file. Until v0.19.0.2 it set
+  `checked ? 1 : TERRAIN_MODEL_DEFAULT`, which would have upgraded every v2 map on load once
+  the default became 3. Only the boxes' own `change` handlers set the version.
 * `s.terrainFieldVersion ?? 1` in `js/io_manager.js` is **1** and stays 1 -- a file with no
   key was written before the flag existed, so its worlds were drawn on the Classic field.
 
@@ -1997,10 +1644,14 @@ directly — no server.**
 | `filter_persistence.js` | R9 — 11 checks across restart, store, save file and indicator |
 | `otu_import_undo.js` | Multi-sector import undo — 6 checks, driven OFFLINE by seeding the importer's localStorage cache and stubbing `fetch` to throw |
 | `verify_field_v1.html` | **Standing gate.** 30 renders at terrain field version 1 vs recorded hashes |
+| `field_version_load.js` | Terrain field version on load: 12 checks (v1/v2/v3/no-key files, toggling, saving). Guards the v0.19.0.2 `sync()` fix |
+| `field_v3_check.js` | Field version 3: regional height equals the globe's (`PlanetRenderer.heightAt`) exactly at 36 bodies × 500 points and per sheet pixel; v2 must still differ; Tutin. 9 checks |
+| `regional_baseline.js` | **Standing gate from v0.19.0.2.** Field version 2's regional output (sheets, sites, locator, pinned exports) and globes for `sectors/regional_v2_baseline.json` vs `regional_v2_baseline_hashes.json`. `--compare`, `--field-version 3`, `--only globes`. Same-machine baselines only |
 | `map_symbols_pixels.js` | Pixel fingerprint of the hex map's symbols (live canvas, `captureSubsector`, and players' export maps at each disclosure level). `--out before.json`, change, `--compare before.json`; `--named` names every world. Same-machine baselines only |
 | `map_legend_check.js` | Map Legend — 44 checks (`--perf` adds a Universe-sized scan timing) |
 | `map_labels_check.js` | Movable border/region names — 31 checks (drag, pan, undo, reset, exports, save/load, autosave, old saves). `map_symbols_pixels.js --labels` is its pixel companion |
-| `lake_calibration.html` | **Standing gate.** Lake cover across hydrographics |
+| `lake_calibration.html` | **Standing gate.** Lake cover across hydrographics. `?fv=3` measures field version 3 (default 2) |
+| `field_lakes_check.js` | Field version 3 lakes: none above its rim, cover kept (≥80% of v2's); v2 must still show the bug. 4 checks |
 | `test_regional_terrain.html` | Terrain harness. Does NOT load `terrain_rivers.js`, so the sheet degrades there — pre-existing, not a regression |
 
 **The coverage lesson, which is the transferable part:** eleven scenarios (V1-V11) had to be

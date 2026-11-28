@@ -404,6 +404,24 @@ const TerrainRender = (() => {
         return { angleDeg: deg, fadeDeg: 8, color: POLAR_COLOR };
     }
 
+    // ── Snow line ─────────────────────────────────────────────────────────────
+    // ONE definition, used by shade() to paint snow and by
+    // TerrainField.findSites() (field version 3) to keep the suggested sites
+    // off it, so the two cannot disagree about where snow lies.
+    //
+    // Equatorial snow line from mean surface temperature. 288 K (Earth-like)
+    // gives ~5900 m; at or below ~255 K the whole surface stays frozen.
+    function snowLineEqM(worldData) {
+        const tempK = (worldData && worldData.temperatureK) || 288;
+        return Math.max(0, Math.min(9000, (tempK - 255) * 180));
+    }
+    // Snow line in metres above sea level at latitude latRad (radians). It
+    // falls toward the poles, but never to zero, so polar lowlands stay bare
+    // ground rather than an unbroken icecap.
+    function snowLineAt(snowEqM, latRad) {
+        return snowEqM * (0.15 + 0.85 * Math.pow(Math.max(0, Math.cos(latRad)), 1.5));
+    }
+
     // Blend factor in [0,1] for a given absolute latitude in degrees.
     function polarBlend(polar, latAbsDeg) {
         if (!polar) return 0;
@@ -849,10 +867,8 @@ const TerrainRender = (() => {
         const polar = polarOverlay(type, opts.worldData || {});
         let polarCount = 0;
 
-        // Equatorial snow line from mean surface temperature. 288 K (Earth-like)
-        // gives ~5900 m; at or below ~255 K the whole surface stays frozen.
-        const tempK   = (opts.worldData && opts.worldData.temperatureK) || 288;
-        const snowEqM = Math.max(0, Math.min(9000, (tempK - 255) * 180));
+        // Equatorial snow line from mean surface temperature (snowLineEqM).
+        const snowEqM = snowLineEqM(opts.worldData);
 
         for (let y = 0; y < H; y++) {
             for (let x = 0; x < W; x++) {
@@ -862,10 +878,7 @@ const TerrainRender = (() => {
                 // pole can span most of a hemisphere within one row.
                 const lat    = latGrid[i];
                 const latAbs = Math.abs(lat * 180 / Math.PI);
-                // Snow line falls toward the poles, but never to zero, so polar
-                // lowlands stay bare ground rather than an unbroken icecap.
-                const snowLineM = snowEqM *
-                    (0.15 + 0.85 * Math.pow(Math.max(0, Math.cos(lat)), 1.5));
+                const snowLineM = snowLineAt(snowEqM, lat);
                 // WATER HAS A LOCAL DATUM. A lake stands at its own surface
                 // level, which the hydrology pass works out from the basin's
                 // spill point and its water budget, and that level can be
@@ -1151,7 +1164,7 @@ const TerrainRender = (() => {
              heightToGrey, previewColor, materialsFor, rampFor,
              isColdDry, isVegetated,
              waterColors,
-             polarOverlay, polarBlend, tempBand,
+             polarOverlay, polarBlend, tempBand, snowLineEqM, snowLineAt,
              exoticVariant, computeNormals, castShadows,
              computeAO, MATERIALS, parseStat };
 })();

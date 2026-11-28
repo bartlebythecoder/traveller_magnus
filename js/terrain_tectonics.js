@@ -152,6 +152,38 @@ const TerrainTectonics = (() => {
         return sum / norm;
     }
 
+    // ── The planetary height, field versions 2 and 3 ─────────────────────────
+    //
+    // ONE definition, called by both the world image
+    // (planet_renderer._continentHeightV2) and the regional field
+    // (terrain_field.continentHeight), so the two cannot drift apart. Until
+    // v0.19.0.2 each kept its own copy, and they HAD drifted: the regional copy
+    // seeded the smooth term from `plates.warpSeed ^ 0x9e37`, the globe from the
+    // continent seed, so on field version 2 every regional sheet, its sea level
+    // and its sites described a different planet from the world image. Version 2
+    // keeps that seed (its sheets must never change); version 3 uses the globe's.
+    // The caller chooses, by passing `smoothSeed`.
+    //
+    // `fbm` and `grid` are the caller's own 32-cell grid fBm and its '-ph' grid.
+    // The two files' fBm functions are the same code; each passes its own so
+    // version 1's frozen copy in planet_renderer.js is never touched.
+    //
+    // Plate structure replaces version 1's seed-blob mask, mixed with
+    // table-free noise at the same weight (Continental Definition). The smooth
+    // term is table-free because the 32-cell grid shows its own cells once a
+    // regional window is only a few cells across.
+    function continentHeight(plates, fbm, grid, wx, wy, wz, maskWeight, warpStrength, smoothSeed) {
+        const tect = sample(plates, wx, wy, wz);
+        const f  = 1.8;                         // warp sampling frequency
+        const dx = fbm(grid, wx * f + 1.7, wy * f + 9.2, wz * f + 3.4, 3, 0.50) - 0.5;
+        const dy = fbm(grid, wx * f + 8.3, wy * f + 2.8, wz * f + 5.1, 3, 0.50) - 0.5;
+        const dz = fbm(grid, wx * f + 4.6, wy * f + 7.1, wz * f + 0.9, 3, 0.50) - 0.5;
+        const detail = detailFbm(
+            wx + dx * warpStrength, wy + dy * warpStrength, wz + dz * warpStrength,
+            smoothSeed, 5, 0.45, 4);
+        return tect * maskWeight + detail * (1 - maskWeight);
+    }
+
     function _norm(v) {
         const L = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
         return [v[0] / L, v[1] / L, v[2] / L];
@@ -450,7 +482,7 @@ const TerrainTectonics = (() => {
         return (dwsum > 0 ? h + dsum / dwsum : h) * RELIEF_GAIN;
     }
 
-    return { buildPlates, sample, detailFbm, BOUNDARY_WIDTH };
+    return { buildPlates, sample, detailFbm, continentHeight, BOUNDARY_WIDTH };
 })();
 
 if (typeof window !== 'undefined') window.TerrainTectonics = TerrainTectonics;

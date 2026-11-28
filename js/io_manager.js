@@ -603,21 +603,18 @@ function applyLoadedSettings(settings) {
     // override what the loaded file says.
     //
     // THIS FALLBACK IS 1 AND MUST STAY 1, even though a new map now starts
-    // on 2 (see TERRAIN_MODEL_DEFAULT in ui_menus.js). A file with no
+    // on 3 (see TERRAIN_MODEL_DEFAULT in ui_menus.js). A file with no
     // terrainFieldVersion key was written before the flag existed, so its
     // worlds were drawn on the Classic field. World images are recomputed from
     // the seed rather than stored, so raising this to 2 would silently redraw
     // every world in every map saved before v0.18 -- the exact outcome the
     // version flag exists to prevent.
     window.terrainFieldVersion = s.terrainFieldVersion ?? 1;
-    const classicImagesEl = document.getElementById('input-classic-world-images');
-    if (classicImagesEl) {
-        classicImagesEl.checked = window.terrainFieldVersion < 2;
-        // Refresh the note without the "model changed" toast a change event
-        // would raise -- nothing changed, a file was opened.
-        if (typeof window.syncTerrainModelControl === 'function') {
-            window.syncTerrainModelControl();
-        }
+    // Show the file's model on the Tectonic/Classic radios without the "model
+    // changed" toast a change event would raise -- nothing changed, a file was
+    // opened. syncTerrainModelControl sets both radios and the Corrected box.
+    if (typeof window.syncTerrainModelControl === 'function') {
+        window.syncTerrainModelControl({ loaded: true });
     }
 
     // THIS FALLBACK IS false AND MUST STAY false, even though a new map starts

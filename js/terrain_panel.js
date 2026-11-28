@@ -330,24 +330,39 @@ const TerrainPanel = (() => {
 
         function refreshSites() {
             const count = 5;
-            const derived = TerrainField.findSites(ctx, seaLevel, count);
-            const merged = TerrainPins.mergeSites(derived, TerrainPins.load(pinKey), count, ms);
+            // The world is passed so field version 3 can keep the suggested
+            // sites off snow and polar ice; v1/v2 ignore it.
+            const derived = TerrainField.findSites(ctx, seaLevel, count, {
+                worldData, planetReliefM: PLANET_RELIEF_M, localReliefM: reliefM() });
+            const fvNow = window.terrainFieldVersion || 1;
+            const merged = TerrainPins.mergeSites(derived, TerrainPins.load(pinKey), count, ms, fvNow);
+            // One amber state for both causes; the tooltip says which.
+            merged.forEach(s => { s.stale = !!(s.staleSeed || s.staleField); });
             siteRow.innerHTML = '';
             merged.forEach(s => {
                 const r = el('div', {
                     display: 'flex', alignItems: 'center', gap: '4px', margin: '3px 0',
                     fontSize: '10px',
-                    color: s.staleSeed ? AMBER : (s.pinned ? TEAL : DIM),
+                    color: s.stale ? AMBER : (s.pinned ? TEAL : DIM),
                 });
+                const why = [];
                 if (s.staleSeed) {
-                    r.title = 'Pinned under master seed "' + s.seed + '", but this world is '
-                            + 'now generated from "' + ms + '". The coordinates are intact; '
-                            + 'the terrain under them has been rebuilt. Re-pin or delete it.';
+                    why.push('Pinned under master seed "' + s.seed + '", but this world is '
+                           + 'now generated from "' + ms + '".');
+                }
+                if (s.staleField) {
+                    why.push('Pinned ' + (s.fieldVersion >= 3 ? 'with' : 'without')
+                           + ' Corrected regional terrain, which is now '
+                           + (fvNow >= 3 ? 'on' : 'off') + ' for this map.');
+                }
+                if (why.length) {
+                    r.title = why.join(' ') + ' The coordinates are intact; the terrain under '
+                            + 'them has been rebuilt. Re-pin or delete it.';
                 }
                 r.appendChild(el('span', { width: '10px' }, String(s.slot + 1)));
                 r.appendChild(el('span', { flex: '1', overflow: 'hidden',
                     textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-                    (s.staleSeed ? '\u26a0 ' : (s.pinned ? '\u25c9 ' : '')) + s.label));
+                    (s.stale ? '\u26a0 ' : (s.pinned ? '\u25c9 ' : '')) + s.label));
                 if (!s.empty) r.appendChild(mkBtn('Go', () => {
                     lat = s.lat; lon = s.lon;
                     // A pin's stored widthKm is ignored now that the window is
@@ -463,11 +478,11 @@ const TerrainPanel = (() => {
                     if (s.empty) return;
                     const x = ((s.lon + 180) / 360) * W;
                     const y = ((90 - s.lat) / 180) * H;
-                    const col = s.staleSeed ? AMBER : (s.pinned ? TEAL : INK);
+                    const col = s.stale ? AMBER : (s.pinned ? TEAL : INK);
                     g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2);
                     g.strokeStyle = 'rgba(0,0,0,0.75)'; g.lineWidth = 3.5; g.stroke();
                     g.strokeStyle = col; g.lineWidth = 1.5; g.stroke();
-                    if (s.pinned || s.staleSeed) {
+                    if (s.pinned || s.stale) {
                         g.fillStyle = col;
                         g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
                     }

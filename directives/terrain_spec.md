@@ -87,8 +87,8 @@ sector the moment a user upgrades — same UWP, same name, different planet.
 | **1 — Classic** | The shipped pre-v0.18 terrain | **FROZEN. MUST NEVER CHANGE.** |
 | **2 — Tectonic** | Plate tectonics; what a NEW sector starts on | Where every improvement goes (§4) |
 
-Settings → World Image Generation → **Use Classic World Images** drops a sector back to
-version 1.
+Settings → World Image Generation → **Terrain Model → Classic** drops a sector back to
+version 1. (A **Use Classic World Images** tick-box until v0.19.0.2.)
 
 ### 3.1 Two defaults, deliberately different numbers — do not reconcile them
 

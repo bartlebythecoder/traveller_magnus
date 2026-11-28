@@ -324,9 +324,8 @@ const TerrainNames = (() => {
             for (let x = 0; x < GW; x++) {
                 const lon = (x + 0.5) * dLon - Math.PI;
                 h[y * GW + x] = TerrainField.remapHeight(
-                    TerrainField.continentHeight(ctx.grid, ctx.continentSeeds,
-                        cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon),
-                        ctx.maskWeight, ctx.warpStrength, ctx.fieldVersion, ctx.plates), ctx.cdf);
+                    TerrainField.baseHeight(ctx,
+                        cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon)), ctx.cdf);
             }
         }
 

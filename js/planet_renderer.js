@@ -179,6 +179,11 @@ const PlanetRenderer = (() => {
     //   - a domain-warped detail fBm: reuses heightGrid, so no extra memory
     // Result is not percentile-remapped; that is done downstream by the CDF pipeline.
     function _continentHeight(heightGrid, seeds, wx, wy, wz) {
+        // Versions 2 and 3 never use the version-1 value below, so skip it.
+        // Without plates, version 2 still falls back to it, as before.
+        if (_fieldVersion >= 2 && _plates && window.TerrainTectonics) {
+            return _continentHeightV2(0, wx, wy, wz);
+        }
         // Continent mask — strongest seed contribution at this point.
         let mask = 0;
         for (let i = 0; i < seeds.length; i++) {
@@ -221,23 +226,17 @@ const PlanetRenderer = (() => {
     // Complexity keeps working; _maskWeight now balances plate structure
     // against noise rather than blobs against noise.
     //
-    // `base` (the version-1 value) is deliberately unused — kept in the
-    // signature so the two versions read as alternatives rather than as a
-    // pipeline.
+    // `base` (the version-1 value) is only the fallback when there are no
+    // plates; _continentHeight skips computing it when there are.
     function _continentHeightV2(base, wx, wy, wz) {
         if (!_plates || !window.TerrainTectonics) return base;
-        const tect = TerrainTectonics.sample(_plates, wx, wy, wz);
-        const f  = WARP_FREQ;
-        const dx = _fbm3D(_v2Grid, wx * f + 1.7, wy * f + 9.2, wz * f + 3.4, 3, 0.50) - 0.5;
-        const dy = _fbm3D(_v2Grid, wx * f + 8.3, wy * f + 2.8, wz * f + 5.1, 3, 0.50) - 0.5;
-        const dz = _fbm3D(_v2Grid, wx * f + 4.6, wy * f + 7.1, wz * f + 0.9, 3, 0.50) - 0.5;
-        // Table-free noise for the smooth component: the 32-cell lookup grid
-        // that version 1 uses becomes visible as rectilinear blocks once a
-        // regional window is narrower than a few of its cells.
-        const detail = TerrainTectonics.detailFbm(
-            wx + dx * _warpStrength, wy + dy * _warpStrength, wz + dz * _warpStrength,
-            _v2Seed, 5, 0.45, CONTINENT_FREQ);
-        return tect * _maskWeight + detail * (1 - _maskWeight);
+        // The shared definition (terrain_tectonics.js), also called by the
+        // regional field, so the two cannot drift apart again. The globe is the
+        // same on field versions 2 and 3: it always seeds the smooth term from
+        // the continent seed, which is what version 3 brings the sheets into
+        // line with.
+        return TerrainTectonics.continentHeight(_plates, _fbm3D, _v2Grid, wx, wy, wz,
+                                                _maskWeight, _warpStrength, _v2Seed);
     }
 
     // ── Empirical CDF helpers ─────────────────────────────────────────────────
@@ -1464,6 +1463,39 @@ const PlanetRenderer = (() => {
         ctx.restore();
     }
 
+    // ── Height probe (inspection only, v0.19.0.2) ─────────────────────────────
+    //
+    // The world image's percentile height at a unit-sphere point, built from
+    // the same seed chain and CDF as the render entry points. Draws nothing.
+    // Exists so a harness can check a regional sheet against the globe's OWN
+    // code rather than a copy of it (utilities/field_v3_check.js). It sets the
+    // module state exactly as a render does; every render resets that state
+    // on entry, so calling this cannot change any image.
+    // Pass `cache` (an object) to reuse the CDF across calls for one world.
+    function heightAt(hexId, wx, wy, wz, cache) {
+        _fieldVersion = (typeof window.terrainFieldVersion === 'number')
+                        ? window.terrainFieldVersion : 1;
+        _maskWeight   = typeof window.planetContinentalDefinition === 'number' ? window.planetContinentalDefinition : 0.55;
+        _warpStrength = typeof window.planetCoastlineComplexity   === 'number' ? window.planetCoastlineComplexity   : 0.45;
+        const ms = (typeof masterSeed !== 'undefined') ? masterSeed : 'default';
+        const key = ms + '|' + hexId + '|' + _fieldVersion + '|' + _maskWeight + '|' + _warpStrength;
+        let w = cache && cache[key];
+        if (!w) {
+            const baseSeed      = hashString(ms + '-' + (hexId || '0000') + '-ph');
+            const heightGrid    = _buildGrid3D(mulberry32(baseSeed));
+            const continentSeed = hashString(ms + '-' + (hexId || '0000') + '-cn');
+            const seeds         = _buildContinentSeeds(mulberry32(continentSeed));
+            const plates = (_fieldVersion >= 2 && window.TerrainTectonics)
+                ? TerrainTectonics.buildPlates(mulberry32(continentSeed)) : null;
+            _plates = plates; _v2Grid = heightGrid; _v2Seed = continentSeed | 0;
+            w = { heightGrid, seeds, plates, v2Seed: continentSeed | 0,
+                  cdf: _buildCDF(heightGrid, seeds, 2048) };
+            if (cache) cache[key] = w;
+        }
+        _plates = w.plates; _v2Grid = w.heightGrid; _v2Seed = w.v2Seed;
+        return _remapHeight(_continentHeight(w.heightGrid, w.seeds, wx, wy, wz), w.cdf);
+    }
+
     // ── Flat map entry point ──────────────────────────────────────────────────
 
     function renderFlatMap(canvas, worldData, hexId, options) {
@@ -1683,7 +1715,7 @@ const PlanetRenderer = (() => {
         ctx.putImageData(imageData, 0, 0);
     }
 
-    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, imageSeed, tempBandFromKelvin, test, testMolten, testFlatMap };
+    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, imageSeed, tempBandFromKelvin, heightAt, test, testMolten, testFlatMap };
 
 })();
 

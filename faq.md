@@ -650,8 +650,8 @@ system.
 
 **Settings → Visual Options → World Image Generation** affects every world rendered afterwards:
 
-- **Use Classic World Images** — off by default, which is **Tectonic**; tick it for **Classic**.
-  See [Classic vs Tectonic](#classic-vs-tectonic) below.
+- **Terrain Model** — choose **Tectonic** (the default) or **Classic**; on Tectonic,
+  **Corrected regional terrain** sits under it. See [Classic vs Tectonic](#classic-vs-tectonic) below.
 - **Use Climate Codes** — Tectonic only; on for new maps, off for maps saved before v0.18.2.
   See [Do trade or climate codes change a world image?](#do-trade-or-climate-codes-change-a-world-image) below.
 - **Continental Definition** (default 0.55) — how sharply land masses separate from ocean
@@ -728,7 +728,7 @@ Five pins per body is the limit. **Pins are saved inside the map**, so they trav
 Because it could not do anything, and the box says which reason applies:
 
 - **"Not available on Classic world images"** — the hydrology pass only runs on Tectonic terrain,
-  so untick **Use Classic World Images**.
+  so choose **Tectonic** under **Terrain Model**.
 - **"This world has no surface water"** — hydrographics 0. There is nothing to drain.
 
 ### Where are the cities, roads and starports?
@@ -738,7 +738,7 @@ natural ones. Anything built is a job for a finer, site-scale tier that does not
 
 ### Classic vs Tectonic
 
-**Settings → Visual Options → World Image Generation → Use Classic World Images** picks how
+**Settings → Visual Options → World Image Generation → Terrain Model** picks how
 terrain is generated, and applies to world images and regional maps alike:
 
 - **Classic** — the original terrain. Every world looks exactly as it always has.
@@ -747,11 +747,18 @@ terrain is generated, and applies to world images and regional maps alike:
   frozen dry ones, and it is the only model on which rivers and lakes can be drawn.
 
 World images are never stored — they are recomputed from the seed every time you look at one — so
-changing the model changes every world in the sector. That is exactly why the setting exists:
-**Classic is frozen**, so a sector built before this feature arrived looks identical until you
-choose otherwise — such a file reopens with the box already ticked, whatever your default. The
-choice is saved with the sector rather than with the browser, so a file always reopens under the
-model it was saved with, and a new sector starts on Tectonic.
+changing the model changes every world on the map. That is exactly why the setting exists:
+**Classic is frozen**, so a map built before this feature arrived looks identical until you
+choose otherwise — such a file reopens with **Classic** already selected, whatever your default. The
+choice is saved with the map rather than with the browser, so a file always reopens under the
+model it was saved with, and a new map starts on Tectonic.
+
+### What does Corrected regional terrain change?
+
+It makes regional maps match the world image you opened them from, so coastlines, seas and land
+line up. New maps have it on. Maps saved before v0.19.0.2 open with it off, so their regional maps
+stay as they were. Tick it unless you have pinned sites on an older map that you want to keep
+looking the same. World images are not affected.
 
 ### Do trade or climate codes change a world image?
 

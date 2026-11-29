@@ -30,9 +30,10 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.19.0.2 open** (2026-11-26; `APP_VERSION` set, changelog/README entry "In
-Progress" with its three items; all 10 steps done, not yet released). Its subject is **terrain field version 3: corrected regional
-terrain** — §0.0.D. Last releases: **v0.19.0.1** (2026-11-24: Expand
+**Version:** **v0.20.0 open** (2026-11-28; `APP_VERSION` set, splash banner "New: Place
+Starports on Regional Maps", changelog/README entry "In Progress", 4 World Places items written 2026-11-28). Its subject is
+**World Places release 1** (§0.0.D, `directives/world_places_spec.md`). Last releases:
+**v0.19.0.2** (2026-11-28: terrain field version 3, corrected regional terrain), **v0.19.0.1** (2026-11-24: Expand
 trade-code options, Expand replaces the whole system, System Editor fixes) and **v0.19.0**
 (2026-11-19: wiki-published systems, MgT2E System Editor fixes and rings). Earlier: v0.18.3
 (2026-11-14) map legends; v0.18.2 (2026-11-10) climate-coded world images, T5 Tz
@@ -46,13 +47,15 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-11-26)
+## 0.0 COLD START — read this first (updated 2026-11-28)
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
-1. **§0.0.D below** — the handoff: **v0.19.0.2's field-version-3 rulings and next steps**, the
-   open items, and the rulings that still bind (v0.19.0/v0.19.0.1, v0.18.3, v0.18.2 and Sean's
-   T5 rulings). Then **§0.0.A's "The terrain field version"** — v0.19.0.2 changes the field.
+1. **§0.0.D below** — the handoff: **v0.20.0's World Places work** (and its spec,
+   `directives/world_places_spec.md`), the open items, and the rulings that still bind
+   (v0.19.0.2's field version 3, v0.19.0/v0.19.0.1, v0.18.3, v0.18.2 and Sean's T5 rulings).
+   Then **§0.0.A's "The terrain field version"** and **"Pins"** — places sit on the terrain
+   and beside the pins.
 2. **§0.0.C / `directives/system_sheet_spec.md`** — before touching the System Sheet or the
    exporters' system images.
 3. **§0.0.B** — the design rulings and traps behind the sheet that still bind.
@@ -82,21 +85,17 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.19.0.2 in progress (updated 2026-11-26). START HERE.
+### 0.0.D HANDOFF — v0.20.0 in progress (updated 2026-11-28). START HERE.
 
-**v0.19.0.2 is open** (2026-11-26: `APP_VERSION` set, changelog/README entry "In Progress" with
-no items; the splash banner is unchanged, Sean's choice). **Its subject is terrain field
-version 3: corrected regional terrain.** Everything below under "Rulings" is **decided; do
-not re-derive or re-litigate it.** Sean commits by hand — ask him what is committed.
+**v0.20.0 is open** (2026-11-28: `APP_VERSION` set, splash banner "New: Place Starports on
+Regional Maps", changelog/README entry "In Progress", 4 World Places items written 2026-11-28). **Its subject is World
+Places release 1** (see the entry just below). Everything under "Rulings" in this section is
+**decided; do not re-derive or re-litigate it.** Sean commits by hand — ask him what is
+committed.
 
-**WHERE IT STANDS (2026-11-26, session 3):** steps **1–9 of 10 are DONE and verified**
-(the baseline, the `sync()` load fix, the shared continent height and v3 seed, lakes holding
-their shores, the site filters with ruling 3a's fill, the checkbox and pins' field version,
-their #3 and #4, the full checks with an export through the real dialog, the changelog and
-§0.0.A; step 10, telling Sean about SS6 Navigator's `PATCHES`, is done too). **All 10 steps
-are done. Left: the release itself**, when Sean calls it: date the entry with the
-`new_version` skill or `directives/update_version.md`.
-Each finished step below records what was built, where, and how it was proved. What exists now:
+**v0.19.0.2 is RELEASED (2026-11-28).** Its field-version-3 rulings further down still bind:
+anything that touches the terrain must keep them, and the checks listed next are still the
+gate for any terrain change. What exists now:
 * **v3 is live:** `TERRAIN_MODEL_DEFAULT` is **3**, so new maps start on v3. v2 maps load as 2,
   with **Corrected regional terrain** unticked. The harnesses still force a version by setting
   `window.terrainFieldVersion`.
@@ -113,12 +112,288 @@ Each finished step below records what was built, where, and how it was proved. W
 * **Waiting on Sean:**
   * **(b)** Is there a genuine pre-v0.18 save? Step 8 went ahead without one (Sean said to
     proceed): it uses full-size `solo_6.json` with its `terrainFieldVersion` key removed, plus
-    the cut-down no-key fixture. `solo_6.json` itself is a v0.18.3 save (step 2), and CLAUDE.md
-    rule 6 still calls it v0.13.3. If a real older save turns up, load it once.
+    the cut-down no-key fixture. `solo_6.json` itself is a v0.18.3 save (step 2); CLAUDE.md
+    rule 6 now says so and names `solo_6_2026_05_31.json` as the v0.13.3 save (2026-11-29).
 * **Noticed, not a v3 item:** worlds with hydrographics under 0.5 still get 5% ocean, because
   `sheetSetup` floors sea level at 0.05. It is the same on v2 and v3. Raise it only if Sean asks.
 * **For step 5:** a world with hydrographics A (Socorro, Alibunar A-II in the baseline) has **no
   derived sites at all**, so "frozen worlds still get five" applies only to worlds with dry land.
+
+#### v0.20.0 — WORLD PLACES RELEASE 1 (designed with Sean 2026-11-28; WP1–WP6 built and verified 2026-11-28)
+
+Many named, categorised point places per world (Starport, City, Ruin, Peak, custom categories
+and more), saved in the `.json` and read by SS6 Navigator. **All of it lives in
+`directives/world_places_spec.md`**: the decisions (§3, §10, §11.4, settled, so don't reopen
+them), the data shape (§4) and the work-package plan WP1–WP10 (§11). Places are **separate**
+from today's pins, which stay as the 5 saved regional-map views (§0.0.A "Pins"). When items
+ship, the changelog entry gets one sentence per item (the banner says "Place Starports", but
+release 1 covers every point category in spec §5).
+
+* **WP1 DONE (2026-11-28): `js/world_places.js`** (`window.WorldPlaces`), loaded right after
+  `terrain_pins.js`. No UI yet, so nothing for the changelog. API, all keyed by
+  `(hexId, body name)` through `TerrainPins.bodyNameOf()`:
+  `list`, `get(hexId, body, id)` (ids are only unique within a body, so `get` takes the body
+  too), `add` / `update` / `remove` (each returns `{ok, place, reason}`), `bodiesWithPlaces`,
+  `unlinkView` (for when a view is cleared; the places stay), `categoryOf(key, custom?)` (core,
+  then custom, then a generic fallback; never throws), `staleness(place, seed?, fv?)`, plus
+  `CORE_CATEGORIES` / `GROUPS` / `CAPITAL_CATS`.
+  Choices made while building it (engineering only, no game facts): ids use `Math.random`,
+  never the seeded `rng`. `capital` is kept only on a `city` or `town`. Moving a place (new
+  lat/lon) refreshes its seed and field version, so its stale flag clears. Unknown fields on a
+  stored place are kept on update. Junk records are skipped by readers. An empty `places` is
+  deleted from the hex state, so a hex whose places were all removed saves as if it never had
+  any. Custom categories are read from `window.placeCategories`, which WP2 defines.
+  Verified in the browser on a scratch hex: 36 checks pass, one check proven able to fail.
+* **WP2 DONE (2026-11-28): the `placeCategories` save envelope.** It follows the
+  `subsectorNames` pattern. `window.placeCategories` and `normalizePlaceCategories()` are in
+  `core.js`. Absent, null or a non-array becomes `[]`. An entry is kept only if its key is a
+  string starting `c_` that is not already taken, and the dropped ones are logged. The label
+  defaults to the key, and unknown fields are kept. The list is wired into `io_manager.js`
+  (the save envelope, Clear Canvas, `applyLoadedMapData`, and the post-load IndexedDB sync) and
+  into `db_manager.js` (the autosave read, and a new `savePlaceCategories()`). The fresh bulk
+  import (`resetCanvasForBulkImport` in `otu_importer.js`) resets it; the in-place neighbourhood
+  import keeps it. The chunked writer and reader need no change, because Part 1 carries every
+  map-level field of `stateObj`. **WP5's manager must call `dbManager.savePlaceCategories()`
+  after each edit.**
+  Check: **`node utilities/places_save_check.js`** (22 checks, server on 8765). It covers the
+  single file, the forced chunked save, the autosave across a reload, a file without the list
+  not inheriting the previous one, junk, Clear Canvas, and old saves (a v0.19.0.2 file with
+  pins, `solo_6.json`, and the v0.13.3 file below). Both load paths were proven able to fail.
+  The fresh-bulk-import reset is a one-line copy of the `subsectorNames` reset and was not run,
+  because it needs a network import.
+* **Found while testing WP2: `sectors/solo_6_2026_05_31.json` is a genuine v0.13.3 save**
+  (its `version` field says so; no `subsectorNames`). That may answer item **(b)** above. It
+  loads and takes places, but nobody has run the terrain field-version check on it yet.
+* **WP3 DONE (2026-11-28): the regional map (`terrain_panel.js`).** A new **Places**
+  section under Sites has these parts:
+  * **Add place** stays on until it is clicked again. While it is on, a click on the plate
+    opens the dialog instead of starting a drag.
+  * **Show GM-only places** is off each time the panel opens and is never saved. While it is
+    off, GM-only places are also left out of the list, and a note gives their count.
+  * A category filter.
+  * The list, with Go, ✎ (edit) and × (delete, with a confirm). A stale place is amber with
+    ⚠, and its tooltip gives the reason.
+  The dialog has category (core groups, then Custom; an unknown key is kept and labelled
+  unknown), name, note, capital (city/town only), GM only and lat/lon, plus Delete when
+  editing. Escape closes only the dialog.
+  **Only a real lat/lon change re-anchors a place.** Renaming a stale place keeps its warning.
+  The dialog re-reads the stored record when it opens.
+  Markers (icon, capital ring, name) are drawn by the panel onto its own canvas after
+  `paintResult()`. They are drawn from a clean copy of the sheet (`cleanSheet`), so a place
+  edit redraws without re-rendering the terrain. They ride along during a drag
+  (`paintPreview`). One `plateMapping()` serves both drawing and clicking. Nothing in
+  `TerrainFrame` / `TerrainField` / `PlanetRenderer` was touched, so Download PNG has places
+  and the exports have none.
+  Check: **`node utilities/places_panel_check.js`** (29 checks, file://, real mouse clicks).
+  It covers placement accuracy (within 0.02°), GM hiding on the canvas and in the list,
+  **PNG = the canvas on screen**, stale on rename vs move, Escape, the filter, Go, drag,
+  **globe + flat map + export sheet byte-identical with places present**, delete, and the
+  toggle resetting on reopen. It was proven able to fail by switching off the GM filter.
+  It found one real bug, now fixed: the edit dialog used the list row's stale copy of the
+  place.
+  Gates after WP3, all green: the v2 regional baseline is IDENTICAL, `field_sites_check`
+  10/10, `field_export_check` 16/16 and `places_save_check` 22/22.
+* **WP4 DONE (2026-11-28): the whole-world map (`terrain_panel.js` only).**
+  * **Mini globe:** `drawGlobe()` now ends in a new `drawMini()`, which blits `globe` to
+    `mini` and then draws each visible place as a dot in its category colour (ringed for a
+    capital; no names at 1.8°/px). **Markers never touch `globe`**, which `compose()` bakes
+    into the sheet. `placesChanged()` calls `drawMini()`.
+  * **Locator:** markers drawn into `buildBase()` like the survey map's (icon, capital ring,
+    name; a name that would run off the right edge goes on the left). The halo is always dark
+    because the map under it is terrain. Hovering within 10 px of a place names it in the
+    readout.
+  * **Add place and Show GM-only places on the locator are the panel's own two controls,
+    mirrored** (one state): turning either on in one view turns it on in the other. In Add
+    place mode the heading reads "ADD A PLACE", a click opens the place dialog at that
+    lat/lon, and **the locator stays open** so several rough places can go down in one visit.
+    With Add place off, a click still moves the survey window and closes, as before.
+    Placement is rough by design (about 33 km/px on the baseline world).
+  * **Escape trap, fixed in place:** the dialog's and the locator's Escape handlers are both
+    capturing listeners on `document`, so `stopPropagation()` in one cannot stop the other.
+    A `placeDialogOpen` flag makes the locator ignore Escape while the dialog is up.
+  * Wiring: `locatorSync` (set while the locator is open) is called by `setPlacing()` and
+    `placesChanged()`.
+  Check: **`node utilities/places_world_check.js`** (29 checks, file://, real mouse clicks):
+  the mini opens the locator, the shared toggles, click accuracy (within 1.5 px of degrees),
+  the locator staying open, markers on locator and mini, the hover readout, GM hiding on both,
+  Escape (dialog first, then locator), the move click, **the sheet at the pin byte-identical
+  with places on the world** (so the inset is marker-free) and the renderer hashes. Proven
+  able to fail: with the Escape guard off and markers copied onto `globe`, the Escape check
+  and the inset check both failed. Gates after WP4, all green: `places_panel_check` 29/29,
+  the v2 regional baseline IDENTICAL, `field_sites_check` 10/10, `places_save_check` 22/22,
+  `field_export_check` 16/16.
+* **WP5 DONE (2026-11-28): the custom category manager.**
+  * **Data (`world_places.js`):** `customCategories()`, `usageCount(key)` → `{places,
+    worlds}` over every hex and body on the map (GM-only included), `addCategory`,
+    `updateCategory(key, patch)`, `removeCategory(key)`, each returning `{ok, …, reason}`.
+    Every edit goes through `normalizePlaceCategories()` and then
+    `dbManager.savePlaceCategories()`; the `.json` picks it up at the next Save Map. No undo
+    snapshot, as for places.
+  * Choices made while building it (engineering only, no game facts): **the key is made once
+    from the name and never changes**: `c_` plus a slug of the name, then `_2`, `_3` on a
+    clash, or a random `c_xxxxxx` when the name has no letters. A rename therefore relabels
+    its places and never orphans them. A name must not be empty and must not repeat a core or
+    custom name, ignoring case (renaming to your own name in a new case is fine). The icon is
+    free text up to 8 UTF-16 units, cut on a code-point boundary, with `◆` as the default. The
+    colour is `#rrggbb` (`#rgb` is expanded), with `#c49a3a` as the default. **Delete is
+    refused while places use the category**, with "used by N places on M worlds"; an unused
+    one is deleted after a confirm.
+  * **UI (`terrain_panel.js`):** a module-level `openCategoryManager(onChange)`. It is
+    opened from a **Custom categories…** button under Add place, and from a **…** button
+    beside Category in the place dialog. Opened from the dialog, a category made there is
+    selected at once. The manager lists the categories (icon in colour, name, usage, ✎, ×)
+    above a name / icon / colour form with 16 icon presets. `onChange` runs `placesChanged()`,
+    so markers, the list, the mini globe and the locator follow a rename, re-icon or recolour.
+  * **Escape trap, avoided:** the manager listens on **`window`** in the capture phase, which
+    runs before the place dialog's and the locator's capturing listeners on `document`, so one
+    Escape closes only the manager (or first cancels an edit in progress).
+  Check: **`node utilities/places_categories_check.js`** (37 checks, server on 8765, real
+  dialogs). It covers add, the three refusals, key slugs, Escape over the panel and over the
+  dialog, a category made from the dialog being selected and used, rename keeping the key,
+  markers redrawing, the delete refusal counting two places on two worlds, the API refusal,
+  the confirmed delete, IndexedDB after every edit, the reload restoring the list, and the
+  globe and flat map byte-identical. Proven able to fail: with the in-use guard off the
+  refusal check failed, and with the listener on `document` the Escape-over-dialog check
+  failed. Gates after WP5: `places_panel_check` 29/29, `places_world_check` 29/29,
+  `places_save_check` 22/22, the v2 regional baseline IDENTICAL, `field_sites_check` 10/10,
+  `field_export_check` 16/16.
+* **Uncommitted as of 2026-11-28 (WP1–WP5 sessions; ask Sean, never check with git):**
+  `js/world_places.js` (new), `hex_map.html` (its script tag), `js/core.js`,
+  `js/io_manager.js`, `js/db_manager.js`, `js/otu_importer.js`, `js/terrain_panel.js`,
+  `utilities/places_save_check.js` (new), `utilities/places_panel_check.js` (new),
+  `utilities/places_world_check.js` (new), `utilities/places_categories_check.js` (new),
+  `utilities/places_release_check.js` (new, WP6), `sectors/places_release1_sample.json` (new),
+  this manifest and `directives/world_places_spec.md`, `changelog.md` and `README.md` (the
+  v0.20.0 items, added 2026-11-28), and `directives/world_places_navigator_handoff.md` (new).
+* **WP6 DONE (2026-11-28): release 1 verified in the running app. No app code changed.**
+  Check: **`node utilities/places_release_check.js`** (40 checks, server on 8765, ~10 min,
+  clock frozen). It covers:
+  * **Both maps:** places added, edited (renamed and recategorised) and deleted on the
+    regional map and the locator by real clicks.
+  * **The render proof:** 30 renders (4 projections + hemispheres for 5 world types, plus each
+    body's sheet) are byte-identical once a place is on each of those bodies.
+  * **Exports:** HTML and Obsidian, each as Referee and as Players, for 1-A and 1-B, made
+    before and after the places went on. All 6066 ZIP members are byte-identical, and no
+    member name or text member holds any place name, an old name or the custom category's
+    label.
+  * **`HEX_VIEW_STATE_KEYS`:** `places` is not in it, and `stripHexViewState` keeps it.
+  * **Round trips:** single file, autosave across a reload, the saved file in a fresh browser,
+    and the chunked writer and reader. Each gives back exactly the places, pins and
+    categories that were made.
+  * **Old saves:** `solo_6.json` (v0.18.3) and `solo_6_2026_05_31.json` (v0.13.3) load,
+    accept a place and keep it through a save and load.
+  Proven able to fail: with `'places'` added to `HEX_VIEW_STATE_KEYS` for one run, the
+  view-state check, the single-file save, the autosave and the fresh-browser load failed.
+  `utilities/verify_field_v1.html` passes 30/30. **Gap:** the repo has no v0.18-era save
+  *with pins* (neither solo_6 file has any), so pins-stay-views was proven only on
+  `regional_v2_baseline.json` (v0.19.0.2). Load one once if Sean finds one.
+  Harness trap: a chunked part holds `hexStates` as `[hexId, state]` pairs, not an object.
+* **WP10's real save: `sectors/places_release1_sample.json`** (v0.20.0, 3.3 MB, made by
+  `node utilities/places_release_check.js --keep sectors/places_release1_sample.json` on
+  2026-11-28; it is the baseline map with every WP6 place on it, in the state the check
+  verified). It holds 11 places on 6 bodies, all in MgT2E systems so Navigator reads them:
+  `1-A-0105` Denjoy (mainworld) has Zarquon Downport (spaceport), Vexmoor Depot
+  (naval_base, **GM-only**), Brindlemarch (city, **capital**), The Quiet Spire (custom),
+  Farside Quillon (outpost) and Mount Thessaly-Varn (volcano). `1-A-0102` has Weber III and
+  Weber, and `1-A-0103` has Rutland, Rutland A-III and the moon **Rutland A-IV-a**
+  (GM-only). The places named "Ptarmigan Station A-E" use custom or mine. There is one custom
+  category: `c_glimmerwyrd_monolith` "Glimmerwyrd Monolith", ◆, `#c49a3a`. Its pins are the
+  baseline's 5 pinned hexes. Re-running with `--keep` rewrites the place ids (they are random).
+* **WP11 DONE (2026-11-29): the master seed is saved in the map file** (spec §11.2 has the
+  details). Top-level `masterSeed`, always written. **Ruling (Sean, 2026-11-29): a loaded
+  file's seed replaces the browser's; a file without one keeps the browser's.** Clear Canvas
+  and the OTU imports leave the seed alone. The sample was re-saved with `RegionalBaseline`.
+  Check: **`node utilities/seed_save_check.js`** (21 checks). Changelog item 5 written.
+* **Autosave reload race FIXED (2026-11-29, Sean approved).** `syncAllHexes()` cleared the hex
+  store in one IndexedDB transaction and rewrote it in a second, so a reload or close between
+  the two (every load runs it twice: at once and 2 s later, debounced) left the autosave empty,
+  and the map came back with 0 hexes. The clear and the writes now share one transaction, so an
+  interrupted sync keeps the previous autosave whole. Map-level fields were never affected (each
+  is a single put). Changelog item 6 written.
+  Check: **`node utilities/autosave_race_check.js`** (7 checks). It aborts the sync's
+  transaction at its first write, which is what the browser does when the page goes away.
+  Proven able to fail: on the old code both interruption checks left 0 hexes. The real-reload
+  smoke check depends on timing and passed on both, but `seed_save_check`'s reload (no settling
+  wait) hit the bug for real on the old code and passes now.
+* **magnus side of release 1 is complete (WP1-WP6).** Navigator WP7-WP10 (spec §11.3) are
+  in `../ss6_navigator`. WP10 loads `sectors/places_release1_sample.json`.
+  **Changelog/README items written 2026-11-28 (Sean asked):** four items under v0.20.0, still
+  "In Progress". They cover World Places on the regional sheet, places on the whole world,
+  custom categories, and GM-only places with no places in the exports. The two files hold
+  identical copies.
+* **Navigator WP7 DONE (2026-11-28): parse.** Paths are under `Assets/_Project/`.
+  * **DTOs** `PlaceDto` / `PlaceCategoryDto` in `Scripts/Data/Parsing/SectorDtos.cs`, with
+    every field nullable.
+  * **The model**, in the new `Scripts/Data/Model/Place.cs`: `Place` holds the raw saved
+    fields (`BodyName`, `Id`, `CategoryKey`, `Name`, `LatDeg`/`LonDeg`, `Note`, `Capital`,
+    `GmOnly`, `ViewSlot`, `Seed`, `FieldVersion`, `CreatedAt`), and `PlaceCategory` holds
+    `Key`, `Label`, `Icon` and `ColorHex`. WP8 adds the resolved style and replaces
+    `Settlement`.
+  * **`StarSystem.Places`** is keyed by body name. `PlacesOn(world)` and
+    `StarSystem.PlaceKey()` use magnus's rule: the trimmed name, or `Unnamed`.
+  * **`Sector`** gains `PlaceCategories`, `PlaceWarnings` and `PlaceCount`.
+  * **`SectorParser.cs`** reads `hex["places"]` in `BuildSystem` and the top-level
+    `placeCategories`.
+  * **`SectorLoader`** logs the counts and up to 20 warnings.
+
+  Reader rules (engineering choices, no game facts):
+  * Only a record with no usable lat/lon, or one that is not an object or can't be read, is
+    left out. Each one gets a warning and nothing throws.
+  * An unknown or missing category is kept, and so is a missing name.
+  * Latitude is clamped. Longitude is wrapped into (-180, 180] only when it is out of range.
+  * `capital` is kept only on `city`/`town`.
+  * Categories follow `normalizePlaceCategories()` (key `^c_\S{1,62}$`, no repeats, label
+    falls back to the key, icon cut to 8 chars, colour to 32).
+  * Places filed under a body that isn't in the system are kept, with a warning.
+  * GM-only places are included. Filtering them is WP9's setting.
+
+  Check: `Tests/EditMode/PlaceParserTests.cs` (11 tests). The full EditMode suite is 237/237
+  (`unity command test run`), and the console is clean. The tests found one real bug, now
+  fixed: the modular wrap moved -88.1 to -88.1000000000000227. Proven able to fail by
+  switching off the capital rule. **The real save parses:** 11 places on 6 bodies, the
+  2 GM-only places, the capital and the 1 category, with 0 warnings.
+  **For WP10:** `SectorSchema.NewestTested` is still 0.19, so a v0.20 file logs the "newer than
+  tested" warning. Raise it once WP10 passes.
+* **Navigator WP8 DONE (2026-11-28): model.** Paths are under `Assets/_Project/Scripts/`.
+  * **New `Data/Model/PlaceStyle.cs`:** `PlaceStyle` (`Key`, `Label`, `Icon`, `ColorHex` always
+    `#rrggbb`, `R`/`G`/`B`, `Group`, `IsCore`/`IsCustom`/`IsUnknown`) and `PlaceStyles`: the 19
+    core styles copied from magnus's `CORE_CATEGORIES`, `CapitalCategories`, and `Resolve(key,
+    custom)`, which follows magnus's `categoryOf()`: core, then custom, then the generic marker
+    (label "Place", `●`, `#cccccc`, the saved key kept). A custom entry with no icon or an unusable
+    colour gets that fallback icon or colour; `#rgb` is expanded.
+  * **`Place.Style`** (never null) and **`Place.DisplayName`** (the name, or the category label).
+    The parser resolves styles **after the whole file is read**, because `placeCategories` may come
+    after `hexStates`.
+  * **`Settlement` and `SettlementKind` are gone.** `PopulationProfile` moved to its own file. The
+    channels now carry `Place` (`PlanetViewChannel.Places` / `PlacesChanged` / `SetPlaces`,
+    `SurfaceChannel.Nearby`). The landing list, surface labels, relief labels and markers use
+    `DisplayName`. The arrival card shows the category label ("Capital city" for a capital), the
+    note and the position. **It no longer shows a starport class, quality, profile or city
+    population**, because a saved place carries none of them (spec §5).
+  * **Interim until WP9:** `SettlementPlanner` still runs, now returning `Place`s in the core
+    `starport`/`city` categories. The globe and surface markers still pick ring or dot and
+    starport or city colour by `CategoryKey == "starport"`. WP9 deletes the planner, feeds saved
+    places, and switches the markers to `Place.Style`. **For WP9:** check that the UI Toolkit font
+    can draw every core glyph (`⚓ ⚔ ⚗ ⚒ ⌂ ◒` are the likeliest to be missing).
+  Check: **`Tests/EditMode/PlaceStyleTests.cs`** (6 tests). They read magnus's `js/world_places.js`
+  from the sibling checkout and require the same 19 keys in the same order with identical labels,
+  icons, colours and groups. They also cover a custom category before and after `hexStates`, the
+  fallbacks, an unknown key, and the real `sectors/places_release1_sample.json` (11 places, none
+  unknown, The Quiet Spire resolving to Glimmerwyrd Monolith `◆` `#c49a3a`). Both file-reading
+  tests skip themselves when there is no sibling checkout. Proven able to fail: with the late
+  resolve switched off, 3 of the 6 failed. Full EditMode suite 243/243, console clean. The running
+  app's landing list and arrival card were not exercised in Play mode; WP10 covers that.
+  **Uncommitted in ss6_navigator (WP8 session; ask Sean):** new `Data/Model/PlaceStyle.cs`,
+  `Data/Model/PopulationProfile.cs`, `Tests/EditMode/PlaceStyleTests.cs` (each with its `.meta`);
+  deleted `Data/Model/Settlement.cs` and `.meta`; edited `Data/Model/Place.cs`,
+  `Data/Parsing/SectorParser.cs`, `Generation/SettlementPlanner.cs`,
+  `Data/Channels/PlanetViewChannel.cs`, `Data/Channels/SurfaceChannel.cs`,
+  `Planet/PlanetViewController.cs`, `Surface/SurfaceViewController.cs`,
+  `Surface/SurfaceLabelLayer.cs`, `UI/LandingPanelController.cs`, `UI/SurfacePanelController.cs`,
+  `Tests/EditMode/SettlementPlannerTests.cs`. WP7's files may also still be uncommitted.
+  **Next: WP9** (spec §11.3), done **in a Navigator session, not from magnus** (Sean,
+  2026-11-28). Sean gives that session **`directives/world_places_navigator_handoff.md`**, which
+  says what was built, what WP9 and WP10 must do, and the traps.
 
 #### v0.19.0.2 — TERRAIN FIELD VERSION 3 (rulings, Sean, 2026-11-26) — ALL 10 STEPS DONE
 

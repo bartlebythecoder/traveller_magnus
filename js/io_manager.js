@@ -147,6 +147,13 @@ function setupSaveLoad() {
             // Always written, even empty, so a file says what it holds. Files
             // from before v0.18.1.4 lack it and load with none named.
             subsectorNames:       window.subsectorNames || {},
+            // Custom place categories (v0.20.0). Always written, even empty;
+            // files from before v0.20.0 lack it and load with none.
+            placeCategories:      window.placeCategories || [],
+            // The master seed this map's names and world images come from
+            // (v0.20.0, WP11). Files from before v0.20.0 lack it and load
+            // under whatever seed the browser has.
+            masterSeed:           masterSeed,
             hexStates:            hexObj,
             borderDefinitions:       window.borderDefinitions || [],
             hexBorderAssignments:    Array.from((window.hexBorderAssignments || new Map()).entries()),
@@ -443,6 +450,7 @@ async function clearCanvas() {
     hexStates.clear();
     window.sectorNames        = {};
     window.subsectorNames     = {};
+    window.placeCategories    = [];
     window.sectorRoutes      = [];
     window.routeDefinitions  = (typeof getDefaultRouteDefinitions === 'function') ? getDefaultRouteDefinitions() : [];
     window.undoStack         = [];
@@ -715,6 +723,10 @@ function applyLoadedMapData(parsedData) {
     // Outside the hexStates branch below: the flat legacy format carries no
     // names either, and must not inherit the previous map's.
     window.subsectorNames = normalizeSubsectorNames(parsedData.subsectorNames);
+    // Same reasoning: a file without the list must not inherit the previous map's.
+    window.placeCategories = normalizePlaceCategories(parsedData.placeCategories);
+    // Unlike the two above, a file without a seed keeps the current one (WP11).
+    applySavedMasterSeed(parsedData.masterSeed);
 
     if (parsedData.hexStates) {
         if (typeof tSection === 'function') tSection("JSON Import: Analyzing Map Manifest");
@@ -888,6 +900,8 @@ function applyLoadedMapData(parsedData) {
         // Without these a refresh restored the PREVIOUS map's names (v0.18.1.4).
         window.dbManager.saveSectorNames();
         window.dbManager.saveSubsectorNames();
+        window.dbManager.savePlaceCategories?.();
+        window.dbManager.saveMasterSeed?.();
         window.dbManager.saveBorderDefinitions?.();
         window.dbManager.saveBorderAssignments?.();
         window.dbManager.saveBorderPaths?.();

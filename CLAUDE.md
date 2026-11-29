@@ -37,7 +37,8 @@ rulings are settled. Don't re-derive them or reopen them.
    optional: decide what a file without it means (usually "as before") and handle its absence
    in the loader. Never require a field, rename or repurpose one, or change what an existing
    value means. When a change touches saving, loading or anything a save holds, load real
-   older saves to prove it, such as `sectors/solo_6.json` (v0.13.3).
+   older saves to prove it, such as `sectors/solo_6_2026_05_31.json` (v0.13.3) and
+   `sectors/solo_6.json` (v0.18.3).
 
 ## Running and Verifying
 

@@ -5,7 +5,7 @@
 // -----------------------------------------------------------------------------
 // Global Constants
 // -----------------------------------------------------------------------------
-const APP_VERSION = "v0.19.0.2";
+const APP_VERSION = "v0.20.0";
 
 // -----------------------------------------------------------------------------
 // Application State
@@ -103,6 +103,40 @@ function clearSubsectorNamesForSector(sectorNum) {
     }
 }
 
+// Custom place categories (World Places, v0.20.0) — a MAP-LEVEL list shared by
+// every world on the map: [{ key: "c_…", label, icon, color }]. The core
+// categories live in world_places.js and are never stored. Every way a map
+// comes in (file, chunked file, autosave) goes through normalizePlaceCategories
+// below. Imports that merge another file's hexes keep the current list; a
+// merged place whose key is not in it shows as a generic marker.
+window.placeCategories = [];
+
+// Maps saved before v0.20.0 have no placeCategories: absent, null and junk all
+// mean "no custom categories". An entry is kept only if it is an object whose
+// key is a string starting "c_" (so it can never collide with a core key) and
+// is not already taken; anything else is dropped and logged. Known fields are
+// tidied; fields this version does not know are kept, so a later version's
+// data survives a round trip through this one.
+function normalizePlaceCategories(raw) {
+    const out = [];
+    if (!Array.isArray(raw)) return out;
+    const seen = new Set();
+    let dropped = 0;
+    for (const e of raw) {
+        const key = (e && typeof e === 'object' && !Array.isArray(e) && typeof e.key === 'string')
+            ? e.key.trim() : '';
+        if (!/^c_\S{1,62}$/.test(key) || seen.has(key)) { dropped++; continue; }
+        seen.add(key);
+        const c = Object.assign({}, e, { key });
+        c.label = (typeof e.label === 'string' && e.label.trim()) ? e.label.trim().slice(0, 60) : key;
+        if (typeof e.icon  === 'string' && e.icon)  c.icon  = e.icon.slice(0, 8);  else delete c.icon;
+        if (typeof e.color === 'string' && e.color) c.color = e.color.slice(0, 32); else delete c.color;
+        out.push(c);
+    }
+    if (dropped) console.warn(`[Place categories] ${dropped} invalid entr${dropped === 1 ? 'y' : 'ies'} ignored`);
+    return out;
+}
+
 // Hex state (Map of hexId -> STATE)
 hexStates = new Map();
 
@@ -184,6 +218,26 @@ function setRandomSeed(seedString) {
     rng = mulberry32(hashString(masterSeed));
     usedNames.clear(); // Important: reset used names on seed change
     console.log(`Master Seed set to: "${masterSeed}" (RNG and Names Reset)`);
+    // The seed is map state too (v0.20.0, WP11): keep the autosave's copy current.
+    if (window.dbManager && typeof window.dbManager.saveMasterSeed === 'function') {
+        window.dbManager.saveMasterSeed();
+    }
+}
+
+// The master seed a saved map was made under (v0.20.0, WP11). A file's seed
+// replaces the browser's, so a map looks the same in any browser and SS6
+// Navigator draws its places on the right ground. A file without one (every
+// file before v0.20.0), or with an empty or non-string value, leaves the
+// current seed alone, which is how every older file has always loaded.
+// Returns true when the seed was changed.
+function applySavedMasterSeed(value) {
+    if (typeof value !== 'string' || value.length === 0) return false;
+    if (value === masterSeed) return false;
+    setRandomSeed(value);
+    const seedInput = document.getElementById('input-seed');
+    if (seedInput) seedInput.value = masterSeed;
+    if (typeof writeLogLine === 'function') writeLogLine(`Map Load: master seed "${masterSeed}" taken from the file.`);
+    return true;
 }
 
 function reseedForHex(hexId) {

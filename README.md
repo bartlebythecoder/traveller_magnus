@@ -1,4 +1,4 @@
-# As Above, So Below (v0.19.0.2)
+# As Above, So Below (v0.20.0)
 
 **"As Above, So Below"** is a star system generator and sector management tool for the Traveller TTRPG. It provides a seamless transition between sector mapping and the granular physical reality of individual worlds and moons.
 ---
@@ -76,6 +76,14 @@ Want to replace any of these sectors with your own file?
 
 ---
 ## 📜 Changelog
+
+### [v0.20.0] - In Progress
+1. **New — World Places:** a new **Places** section on a world's regional sheet lets you add as many named places as you like, each in one of 19 categories such as Starport, City, Naval Base, Ruin or Peak, with an optional note, a capital mark for a city or town and a GM-only mark, all saved with the map, listed with a category filter and Go, edit and delete buttons, and marked with ⚠ when the world's terrain has changed since the place was set down.
+2. **New — Places on the whole world:** places also show on the regional sheet's small globe and on the whole-world map it opens, where **Add place** lets you drop several rough places straight onto the world in one visit and refine them later on a regional sheet.
+3. **New — Custom place categories:** **Custom categories…**, under **Add place** or beside Category when adding a place, lets you make your own categories with a name, an icon and a colour, saved with the map, and a category still used by any place cannot be deleted.
+4. **New — GM-only places:** **Show GM-only places** is off each time a regional sheet opens, so GM-only places stay off the screen and out of **Download PNG** until you turn it on, and this release puts no places in the HTML, Obsidian or system sheet exports.
+5. **Improved — The generation seed is saved with the map:** a map saved from this version keeps the **Generation Seed** it was made with and puts it back in Settings when you open it, so its names, world images and places come out the same in any browser, while maps saved before this version still open under the seed you already have.
+6. **Fixed — Reloading right after opening a map:** reloading or closing the page just after opening a map, undoing or importing no longer brings the map back empty, because the local autosave is now replaced in one step and an interrupted save keeps the previous copy whole.
 
 ### [v0.19.0.2] - 2026-11-28
 1. **Fixed — Regional terrain now matches the world image:** on Tectonic maps, a regional sheet's coastlines, seas and land now line up with the world image you opened it from, where the two used to disagree; existing maps keep their current sheets unless you tick **Corrected regional terrain**.

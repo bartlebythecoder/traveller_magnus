@@ -164,7 +164,9 @@ Navigator never writes `places` or `placeCategories` (D2).
 
 **Decided (Sean, 2026-11-28): release 1 exports no places.** The HTML export, the Obsidian
 export and the system sheet are unchanged, so a GM-only place cannot leak. **One exception:**
-the regional map's Download PNG includes places (§11.4). Place exports get a
+the regional map's Download PNG includes places (§11.4). **A second exception (Sean,
+2026-11-29, WP12):** the World Map's Download Map saves what is on screen, places included,
+with GM-only places only while that panel's Show GM-only places toggle is on. Place exports get a
 release of their own, and these questions wait for it:
 
 - Do places appear in the HTML export, the Obsidian export (a note per place?) and the

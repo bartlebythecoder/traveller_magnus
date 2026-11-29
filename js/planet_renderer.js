@@ -1496,6 +1496,97 @@ const PlanetRenderer = (() => {
         return _remapHeight(_continentHeight(w.heightGrid, w.seeds, wx, wy, wz), w.cdf);
     }
 
+    // ── Point projection (display only, v0.20.0 WP12) ─────────────────────────
+    //
+    // Where a lat/lon (degrees) lands on an image these renderers drew: the
+    // forward form of each renderer's per-pixel inverse above, with the same
+    // constants. Returns {x, y} in image pixels (x/y measured to a pixel's left
+    // or top edge, as the renderers index them), or null where the image does
+    // not show that point: the far side of both hemispheres, Mercator beyond
+    // ±85.05°, and the corners the Diamond's polar lobes cut away.
+    // `proj` is 'globe' (W×H as renderPlanetHemispheres sized it) or a flat-map
+    // projection key (W×H as renderFlatMap drew it, before any header strip).
+    // Draws nothing and touches no module state, so it cannot change an image.
+    function projectPoint(proj, latDeg, lonDeg, W, H, numLobes) {
+        if (!Number.isFinite(latDeg) || !Number.isFinite(lonDeg)) return null;
+        const lat = Math.max(-90, Math.min(90, latDeg)) * Math.PI / 180;
+        // Longitude into [-π, π), the renderers' range.
+        let lon = ((((lonDeg + 180) % 360) + 360) % 360 - 180) * Math.PI / 180;
+        const TWO_PI = 2 * Math.PI;
+
+        if (proj === 'globe') {
+            const diskR = (H - 20) / 2;
+            const gap   = 18;
+            const cy    = H / 2;
+            const wx = Math.cos(lat) * Math.cos(lon);
+            const wy = Math.sin(lat);
+            const wz = Math.cos(lat) * Math.sin(lon);
+            // Inverse of _renderHemisphere's eye→world rotation.
+            for (const [cx, lo] of [[8 + diskR, -Math.PI / 2], [8 + diskR * 3 + gap, Math.PI / 2]]) {
+                const c = Math.cos(lo), s = Math.sin(lo);
+                const nz = wx * c + wz * s;
+                if (nz <= 0) continue;
+                const nx = wz * c - wx * s;
+                return { x: cx + nx * diskR, y: cy - wy * diskR };
+            }
+            return null;
+        }
+
+        if (proj === 'mercator') {
+            const yM = Math.log(Math.tan(Math.PI / 4 + lat / 2));
+            if (!Number.isFinite(yM) || Math.abs(yM) > Math.PI) return null;
+            return { x: ((lon + Math.PI) / TWO_PI) * W, y: (H / 2) * (1 - yM / Math.PI) };
+        }
+
+        if (proj === 'mollweide') {
+            const R = H / (2 * Math.SQRT2), xMax = 2 * Math.SQRT2 * R, yMax = Math.SQRT2 * R;
+            // Solve 2θ + sin 2θ = π sin φ (Newton; exact at the poles).
+            const target = Math.PI * Math.sin(lat);
+            let t = lat;
+            if (Math.abs(lat) < Math.PI / 2 - 1e-9) {
+                for (let i = 0; i < 50; i++) {
+                    const f = 2 * t + Math.sin(2 * t) - target;
+                    const d = 2 + 2 * Math.cos(2 * t);
+                    if (d < 1e-12) break;
+                    const step = f / d;
+                    t -= step;
+                    if (Math.abs(step) < 1e-12) break;
+                }
+            }
+            return { x: W / 2 + xMax * Math.cos(t) * lon / Math.PI, y: H / 2 - yMax * Math.sin(t) };
+        }
+
+        if (proj === 'diamond') {
+            const N = 5, hw = W / (2 * N), lobeLon = TWO_PI / N;
+            const bandTop = Math.round(POLE_FRAC * H), bandBot = H - bandTop;
+            const cutLat  = Math.PI / 2 - POLE_FRAC * Math.PI;
+            if (lat > cutLat) {
+                const py = bandTop * (Math.PI / 2 - lat) / (Math.PI / 2 - cutLat);
+                const li = Math.round((lon + Math.PI) / lobeLon);      // 0..N
+                const cx = li * W / N;
+                const px = cx + ((lon - (-Math.PI + li * lobeLon)) / (lobeLon / 2)) * hw;
+                return Math.abs(px - cx) <= hw * py / bandTop ? { x: px, y: py } : null;
+            }
+            if (lat < -cutLat) {
+                const southH = H - bandBot;
+                const py = bandBot + southH * (-cutLat - lat) / (Math.PI / 2 - cutLat);
+                const li = Math.min(N - 1, Math.floor((lon + Math.PI) / lobeLon));
+                const cx = (li + 0.5) * W / N;
+                const px = cx + ((lon - (-Math.PI + (li + 0.5) * lobeLon)) / (lobeLon / 2)) * hw;
+                return Math.abs(px - cx) <= hw * (H - py) / southH ? { x: px, y: py } : null;
+            }
+            return { x: ((lon + Math.PI) / TWO_PI) * W,
+                     y: bandTop + ((cutLat - lat) / (2 * cutLat)) * (bandBot - bandTop) };
+        }
+
+        // Default: interrupted sinusoidal.
+        const nL = numLobes || 5, lobeW = W / nL, lobeLon = TWO_PI / nL;
+        const li = Math.min(nL - 1, Math.floor((lon + Math.PI) / lobeLon));
+        const lobeCxPx = (li + 0.5) * lobeW, lobeCenLon = -Math.PI + (li + 0.5) * lobeLon;
+        return { x: lobeCxPx + ((lon - lobeCenLon) / lobeLon) * lobeW * Math.cos(lat),
+                 y: ((Math.PI / 2 - lat) / Math.PI) * H };
+    }
+
     // ── Flat map entry point ──────────────────────────────────────────────────
 
     function renderFlatMap(canvas, worldData, hexId, options) {
@@ -1715,7 +1806,7 @@ const PlanetRenderer = (() => {
         ctx.putImageData(imageData, 0, 0);
     }
 
-    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, imageSeed, tempBandFromKelvin, heightAt, test, testMolten, testFlatMap };
+    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, imageSeed, tempBandFromKelvin, heightAt, projectPoint, test, testMolten, testFlatMap };
 
 })();
 

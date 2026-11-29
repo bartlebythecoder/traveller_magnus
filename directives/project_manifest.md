@@ -315,6 +315,71 @@ release 1 covers every point category in spec §5).
   Proven able to fail: on the old code both interruption checks left 0 hexes. The real-reload
   smoke check depends on timing and passed on both, but `seed_save_check`'s reload (no settling
   wait) hit the bug for real on the old code and passes now.
+* **WP12 (2026-11-29, Sean approved): places on the World Map and the world image.** View-only
+  markers on the globe image (both hemispheres) and the World Map's four projections
+  (Sinusoidal, Mercator, Mollweide, Diamond). No adding there: the regional map and its
+  locator stay the only places a place is made. **Ruling (Sean, 2026-11-29): the World Map's
+  Download Map saves what is on screen, places included**, the second exception to spec §8
+  after the regional PNG. Each panel gets its own **Show GM-only places** toggle, off each
+  time it opens and never saved, so GM-only places reach the JPEG only when it is on.
+  **Markers are drawn by `hex_editor.js` on top of the finished canvas, never inside
+  `PlanetRenderer`**, which `export_core.renderWorldImage` shares, so the exports stay
+  place-free by construction.
+  **BUILT 2026-11-29.** `PlanetRenderer.projectPoint(proj, lat, lon, W, H)` (pure, draws
+  nothing, touches no module state) is the forward form of each renderer's per-pixel inverse;
+  it returns null where the image does not show a point. `hex_editor.js`
+  `_worldPlacesLayer()` serves `openBodyImagePanel`, `openWorldImagePanel` and
+  `openFlatMapPanel` (the World Map's image sits under its 46 px header strip). It keeps a
+  clean copy of each render and redraws markers over it, and a `MutationObserver` on `<body>`
+  redraws when anything on top closes, so places added on the regional map appear when it
+  closes. Places are keyed `(hexId, worldData.name)`, the same as `TerrainPanel.open()`.
+  Choices made while building it (engineering only, no game facts):
+  * **Places a projection cannot show are left off and counted** in the note ("N places
+    outside this projection"). The Diamond's polar lobes show only half of each polar zone, so
+    3 of Denjoy's 6 sample places (at 70°S) are off it. Mercator stops at ±85.05°.
+  * **Every icon is drawn; a name that would overlap one already drawn is left off**,
+    capitals first. Places within a pixel of each other are common at 0.45°/px.
+  * The halo is always dark (the image under a marker is terrain), as on the locator.
+  Check: **`node utilities/places_worldmap_check.js`** (39 checks, file://, real clicks;
+  `WP12_SHOTS=<dir>` saves screenshots). It covers an exact round trip through each
+  renderer's inverse (<1e-6°), **deep sea on sea and high ground on land in the real image
+  via `heightAt`** (≥97% on all 5 views), markers on the globe and every projection, the GM
+  toggle by real clicks (an isolated GM-only probe, because the sample's sits under three
+  other icons), Download Map = the canvas on screen with the toggle off and on, the redraw
+  after the regional map closes, a GM-only moon by the body-row path, the v0.13.3 save, and
+  renderer hashes identical with and without places. Proven able to fail: with the header
+  offset and the GM filter switched off, 12 checks failed. Gates: `places_world_check` 29/29,
+  `verify_field_v1.html` 30/30, `places_release_check` 40/40 (render proof and exports
+  unchanged).
+  **RTT mainworld name: FIXED 2026-11-29 by an exporter fallback (Sean chose it over renaming
+  saved data, so no save changes and nothing to migrate).** `ExportCore._pinOwner(hexId,
+  body)` returns the body's own name unless it has no pins there, it is the mainworld, and
+  pins exist under the hex's map record name (`(mgt2eData || t5Data || rttData ||
+  ctData).name`). Then it returns that name. `pinnedSitesFor` and `renderRegionalSheet` both
+  use it, so **the exported sheet is rendered under the in-app name**: feature names are
+  seeded from it, and the body name would have changed every label. Places are NOT changed:
+  an RTT mainworld's places stay under the system name, and **Navigator will need the same
+  fallback if it ever reads RTT.**
+  Check: **`node utilities/rtt_pin_export_check.js`** (28 checks, file://, real HTML and
+  Obsidian Referee exports with their defaults). It covers RTT mainworld, RTT lunar mainworld,
+  an ordinary RTT body, and MgT2E/T5/CT controls, plus the sheet rendered under the in-app
+  name. It picks bodies with air, because "Skip airless worlds" (on by default) drops an
+  airless body's image and its sheets. Proven able to fail: with the fallback off, both RTT
+  lookups failed. Gates after the fix: `field_export_check` 16/16, `places_release_check`
+  40/40. The background as found: `openWorldImagePanel` names the world from `src.name`. For RTT that is the system
+  name ("Bertelli") while the body is "Bertelli I": 15 of 15 generated RTT mainworlds differ,
+  and T5, CT and MgT2E always agree. No edition gives the mainworld a body-row image button,
+  so inside the app an RTT mainworld's pins and places are filed consistently, under the
+  system name. **But the exporters look pins up by the body name** (`html_exporter.js:1086`,
+  `obsidian_exporter.js:716`, via `ExportCore.pinnedSitesFor`), so **an RTT mainworld's
+  pinned regional sheets never reach the HTML or Obsidian export**. Proven by a real HTML
+  export: an MgT2E mainworld pin gave "Galilea - Galilea - Probe (0501).png"; the same pin on
+  RTT 1-A-0101 gave no sheet. Places have the same split from spec §4's "keyed by body name",
+  which matters only if Navigator ever reads RTT.
+  Files (uncommitted; ask Sean): `js/planet_renderer.js`, `js/hex_editor.js`,
+  `utilities/places_worldmap_check.js` (new), changelog/README item 7, spec §8, this manifest.
+  The RTT fix: `js/export_core.js`, `utilities/rtt_pin_export_check.js` (new),
+  changelog/README item 8.
 * **magnus side of release 1 is complete (WP1-WP6).** Navigator WP7-WP10 (spec §11.3) are
   in `../ss6_navigator`. WP10 loads `sectors/places_release1_sample.json`.
   **Changelog/README items written 2026-11-28 (Sean asked):** four items under v0.20.0, still

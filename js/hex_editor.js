@@ -2023,6 +2023,120 @@ window.handleT5ZoneChange = function (el) {
 // WORLD IMAGE PANEL
 // =============================================================================
 
+// ── Places on the world image and the World Map (v0.20.0 WP12) ───────────────
+// View-only markers drawn ON TOP of a finished canvas by this panel, never
+// inside PlanetRenderer: export_core.renderWorldImage shares the renderer, so
+// the exports stay place-free by construction (spec §8). Download Map saves
+// the canvas, so it saves what is on screen, places included (Sean,
+// 2026-11-29). Places are keyed (hexId, body name) exactly as the regional
+// panel keys them: TerrainPanel.open() files them under worldData.name.
+//
+// `layout()` gives the image area inside the canvas: { proj, x, y, w, h }.
+// Returns { row, refresh } — `row` is the GM toggle and note (hidden when the
+// body has no places); call refresh(true) after every render to take a clean
+// copy, refresh(false) to redraw the markers over that copy.
+function _worldPlacesLayer(panel, canvas, hexId, bodyName, layout) {
+    const row = document.createElement('div');
+    Object.assign(row.style, {
+        display: 'none', gap: '14px', alignItems: 'center', marginTop: '8px',
+        color: '#8ab8b5', fontSize: '11px',
+    });
+    const gmLabel = document.createElement('label');
+    Object.assign(gmLabel.style, { display: 'none', alignItems: 'center', gap: '5px', cursor: 'pointer' });
+    // Show GM-only places: off every time the panel opens and never saved,
+    // so a map handed to players is safe unless it was just turned on.
+    const gmBox = document.createElement('input');
+    gmBox.type = 'checkbox';
+    gmBox.checked = false;
+    gmLabel.append(gmBox, document.createTextNode('Show GM-only places'));
+    const note = document.createElement('span');
+    row.append(gmLabel, note);
+
+    let clean = null;
+    const glyph = icon => (icon || '●') + '︎';
+    const ICON_FONT  = '15px "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "DejaVu Sans", sans-serif';
+    const LABEL_FONT = '11px "Share Tech Mono", "Courier New", monospace';
+
+    function refresh(fresh) {
+        if (!canvas.width || !canvas.height) return;
+        const g = canvas.getContext('2d');
+        if (fresh || !clean || clean.width !== canvas.width || clean.height !== canvas.height) {
+            clean = document.createElement('canvas');
+            clean.width = canvas.width; clean.height = canvas.height;
+            clean.getContext('2d').drawImage(canvas, 0, 0);
+        } else {
+            g.clearRect(0, 0, canvas.width, canvas.height);
+            g.drawImage(clean, 0, 0);
+        }
+        const all = (window.WorldPlaces && hexId) ? WorldPlaces.list(hexId, bodyName) : [];
+        const gmCount = all.filter(p => p.gmOnly).length;
+        const shown = gmBox.checked ? all : all.filter(p => !p.gmOnly);
+        const L = layout();
+        let offMap = 0;
+        // At 0.45°/px several places often share a few pixels, and their names
+        // would print on top of each other. Every icon is drawn; a name that
+        // would overlap one already drawn is left off. Capitals go first.
+        const taken = [];
+        const order = shown.slice().sort((a, b) => (b.capital ? 1 : 0) - (a.capital ? 1 : 0));
+
+        g.save();
+        g.beginPath(); g.rect(L.x, L.y, L.w, L.h); g.clip();
+        g.textBaseline = 'middle'; g.lineJoin = 'round';
+        for (const p of order) {
+            const pt = PlanetRenderer.projectPoint(L.proj, +p.lat, +p.lon, L.w, L.h);
+            if (!pt) { offMap++; continue; }
+            // Pixel centre: the renderers index a pixel by its left/top edge.
+            const x = L.x + pt.x + 0.5, y = L.y + pt.y + 0.5;
+            const cat = WorldPlaces.categoryOf(p.cat);
+            if (p.capital) {
+                g.beginPath(); g.arc(x, y, 10, 0, Math.PI * 2);
+                g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 4; g.stroke();
+                g.strokeStyle = cat.color; g.lineWidth = 1.5; g.stroke();
+            }
+            // The image under a marker is always terrain, so the halo is dark
+            // whatever White Background says (as on the locator).
+            g.font = ICON_FONT; g.textAlign = 'center';
+            g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 3.5;
+            g.strokeText(glyph(cat.icon), x, y);
+            g.fillStyle = cat.color;
+            g.fillText(glyph(cat.icon), x, y);
+            const label = (p.name && String(p.name).trim()) || cat.label;
+            g.font = LABEL_FONT; g.lineWidth = 3;
+            g.strokeStyle = 'rgba(0,0,0,0.85)';
+            // A name that would run off the image's right edge goes on the left.
+            const tw = g.measureText(label).width;
+            const left = x + 12 + tw > L.x + L.w - 2;
+            g.textAlign = left ? 'right' : 'left';
+            const tx = left ? x - 12 : x + 12;
+            const box = { x0: left ? tx - tw : tx, x1: left ? tx : tx + tw, y0: y - 7, y1: y + 7 };
+            if (taken.some(t => box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0)) continue;
+            taken.push(box);
+            g.strokeText(label, tx, y);
+            g.fillStyle = '#f0f4f4';
+            g.fillText(label, tx, y);
+        }
+        g.restore();
+
+        row.style.display = all.length ? 'flex' : 'none';
+        gmLabel.style.display = gmCount ? 'flex' : 'none';
+        const bits = [];
+        if (gmCount && !gmBox.checked) bits.push(gmCount + ' GM-only ' + (gmCount === 1 ? 'place' : 'places') + ' hidden');
+        if (offMap) bits.push(offMap + ' ' + (offMap === 1 ? 'place' : 'places') + ' outside this projection');
+        note.textContent = bits.join(' · ');
+    }
+
+    gmBox.addEventListener('change', () => refresh(false));
+    // The regional map opens over this panel and can add, move or delete
+    // places. Redraw whenever something on top of it closes.
+    const obs = new MutationObserver(muts => {
+        if (!panel.isConnected) { obs.disconnect(); return; }
+        if (muts.some(m => m.removedNodes.length)) refresh(false);
+    });
+    obs.observe(document.body, { childList: true });
+
+    return { row, refresh };
+}
+
 // `seedFallback` is a positional suffix used only when the body has no name;
 // see PlanetRenderer.imageSeed for why the seed is name-based.
 function openBodyImagePanel(worldData, label, seedFallback) {
@@ -2085,10 +2199,14 @@ function openBodyImagePanel(worldData, label, seedFallback) {
     Object.assign(btnRow.style, { display: 'flex', gap: '10px' });
     btnRow.append(openMapBtn, closeBtn);
 
-    panel.append(title, canvas, btnRow);
+    const places = _worldPlacesLayer(panel, canvas, editingHexId, worldData.name,
+        () => ({ proj: 'globe', x: 0, y: 0, w: canvas.width, h: canvas.height }));
+
+    panel.append(title, canvas, places.row, btnRow);
     document.body.appendChild(panel);
 
     PlanetRenderer.renderPlanetHemispheres(canvas, worldData, _seed);
+    places.refresh(true);
 }
 
 function openWorldImagePanel() {
@@ -2193,10 +2311,14 @@ function openWorldImagePanel() {
     Object.assign(btnRow.style, { display: 'flex', gap: '10px' });
     btnRow.append(openMapBtn, closeBtn);
 
-    panel.append(title, canvas, btnRow);
+    const places = _worldPlacesLayer(panel, canvas, editingHexId, worldData.name,
+        () => ({ proj: 'globe', x: 0, y: 0, w: canvas.width, h: canvas.height }));
+
+    panel.append(title, canvas, places.row, btnRow);
     document.body.appendChild(panel);
 
     PlanetRenderer.renderPlanetHemispheres(canvas, worldData, _seed);
+    places.refresh(true);
 }
 
 // `seed` is a fully-built PlanetRenderer.imageSeed value, NOT a bare hex id —
@@ -2322,7 +2444,12 @@ function openFlatMapPanel(worldData, seed, titleText, hexLabel) {
         }
 
         hCtx.putImageData(mapData, 0, headerH);
+        places.refresh(true);
     }
+
+    // The map sits under the header strip _doRender() adds.
+    const places = _worldPlacesLayer(panel, canvas, hexLabel, worldData.name,
+        () => ({ proj: currentProjection, x: 0, y: canvas.height - 400, w: 800, h: 400 }));
 
     const btnStyle = {
         marginTop: '14px', padding: '6px 24px',
@@ -2352,7 +2479,7 @@ function openFlatMapPanel(worldData, seed, titleText, hexLabel) {
     Object.assign(btnRow.style, { display: 'flex', gap: '10px' });
     btnRow.append(downloadBtn, closeBtn);
 
-    panel.append(title, projRow, canvas, btnRow);
+    panel.append(title, projRow, canvas, places.row, btnRow);
     document.body.appendChild(panel);
     _doRender();
 }

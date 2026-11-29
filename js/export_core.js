@@ -1396,6 +1396,45 @@ const ExportCore = (() => {
     // is opaque to filterBlocks() — which only ever sees blocks. The only way to
     // withhold one is to not generate it.
 
+    // Normalise through TerrainPins so a nameless body is looked up under the
+    // same 'Unnamed' the panel filed it as.
+    function _bodyNameOf(bodyName) {
+        return window.TerrainPins
+            ? TerrainPins.bodyNameOf(bodyName)
+            : ((typeof bodyName === 'string' ? bodyName.trim() : '') || 'Unnamed');
+    }
+
+    // The name a body's pins are filed under. Usually its own name. The one
+    // exception is the mainworld: hex_editor's openWorldImagePanel() opens it
+    // under the hex's map record name (mgt2eData || t5Data || rttData ||
+    // ctData).name, and for RTT that is the SYSTEM name ("Bertelli") while the
+    // body is "Bertelli I", so its pins sit under the system name and were
+    // never found here (2026-11-29, Sean chose this read-side fallback over
+    // renaming saved data). The regional sheet's feature names are seeded from
+    // this name too, so renderRegionalSheet uses it as well: the exported sheet
+    // must be the sheet the user saw.
+    function _pinOwner(hexId, bodyName) {
+        const nm = _bodyNameOf(bodyName);
+        try {
+            const st = hexStates.get(hexId);
+            const pins = st && st.terrainPins;
+            if (!pins || pins[nm]) return nm;
+            const src = st.mgt2eData || st.t5Data || st.rttData || st.ctData;
+            const alt = src && _bodyNameOf(src.name);
+            if (!alt || alt === nm || !pins[alt]) return nm;
+            // Only the mainworld is opened under that name, and the system may
+            // have another body that really is called it, so check.
+            const n = SystemViewer.normalizeSystem(st);
+            for (const w of (n && n.worlds) || []) {
+                if (w.type === 'Mainworld') return _bodyNameOf(w.name) === nm ? alt : nm;
+                for (const m of w.moons || []) {
+                    if (m.type === 'Mainworld') return _bodyNameOf(m.name) === nm ? alt : nm;
+                }
+            }
+        } catch (e) { /* fall through to the body's own name */ }
+        return nm;
+    }
+
     // Pins for one body, read from the hex state where terrain_pins.js keeps
     // them. Returns [] for anything missing, so a caller never has to check.
     function pinnedSitesFor(hexId, bodyName) {
@@ -1403,11 +1442,7 @@ const ExportCore = (() => {
             if (typeof hexStates === 'undefined' || !hexStates || !hexStates.get) return [];
             const st = hexStates.get(hexId);
             const all = st && st.terrainPins;
-            // Normalise through TerrainPins so a nameless body is looked up
-            // under the same 'Unnamed' the panel filed it as.
-            const nm = window.TerrainPins
-                ? TerrainPins.bodyNameOf(bodyName)
-                : ((typeof bodyName === 'string' ? bodyName.trim() : '') || 'Unnamed');
+            const nm = _pinOwner(hexId, bodyName);
             const m = all && all[nm];
             if (!m) return [];
             return Object.keys(m)
@@ -1437,7 +1472,7 @@ const ExportCore = (() => {
         if (typeof PlanetRenderer === 'undefined') return null;
         try {
             const rd = _rendererData(worldData);
-            const name = window.TerrainPins ? TerrainPins.bodyNameOf(bodyName) : bodyName;
+            const name = _pinOwner(hexId, bodyName);
             const seed = PlanetRenderer.imageSeed(hexId, worldData, seedFallback);
             const ms = (typeof masterSeed !== 'undefined') ? masterSeed : 'default';
             const S = TerrainFrame.sheetSetup(rd, seed, ms);

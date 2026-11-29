@@ -52,6 +52,13 @@ rulings are settled. Don't re-derive them or reopen them.
   `node_modules`).
 - **Prove a new check can fail.** Switch the fix off for one run (with the Edit tool, not
   `sed`), confirm the check fails, then switch the fix back on.
+- **Ask before running long checks.** An export or release check (for example
+  `places_release_check`, `field_export_check`, `field_sites_check`, `regional_baseline`) takes
+  several minutes to ten or more. Before running one: (a) recommend it to Sean, saying which
+  checks and why each matters for this change (what it would catch that a quicker check
+  wouldn't), with roughly how long it takes; (b) wait for his permission. This applies to the
+  "run after every change" gate lists in the manifest too. Quick checks of a minute or two
+  need no permission.
 - **Test exporters by exporting**, and check the export dialog's defaults first. For example,
   "Skip airless worlds" is ticked by default.
 - Generated maps are deterministic. `reseedForHex(hexId)` reseeds the `mulberry32` RNG from

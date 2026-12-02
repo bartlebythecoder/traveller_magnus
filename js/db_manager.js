@@ -137,6 +137,18 @@
             if (hexCount > 0) {
                 console.log(`[DB] Loaded ${hexCount} hex(es) from IndexedDB (gridWidth=${gridWidth}, gridHeight=${gridHeight}).`);
             }
+
+            // Pins are retired (v0.20.0): an autosave from before then still
+            // holds pins, which become places here, as in a file load. The
+            // changed hexes are written back so the new place ids stay put
+            // across reloads. terrainPins is left on each state (rule 6).
+            if (window.WorldPlaces && typeof WorldPlaces.convertAllPins === 'function') {
+                const conv = WorldPlaces.convertAllPins();
+                if (conv.length) {
+                    console.log(`[DB] Converted pinned sites to places in ${conv.length} hex(es).`);
+                    saveHexes(conv);
+                }
+            }
             return hexCount > 0;
 
         } catch (err) {

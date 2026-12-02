@@ -39,6 +39,11 @@ rulings are settled. Don't re-derive them or reopen them.
    value means. When a change touches saving, loading or anything a save holds, load real
    older saves to prove it, such as `sectors/solo_6_2026_05_31.json` (v0.13.3) and
    `sectors/solo_6.json` (v0.18.3).
+   **Removing a feature doesn't remove its saved data.** When a feature is retired (for
+   example terrain pins, in favour of places), an older file holding its data must still load
+   without errors. Never delete that data, on load or when the file is saved again: either
+   carry it into what replaced it or leave it on the hex state untouched. Decide which with
+   Sean before building.
 
 ## Running and Verifying
 
@@ -108,7 +113,7 @@ Each edition also has an `*_editor_adapter.js` for the System Editor (`system_ed
 - **Seeded and manually added bodies tend to skip generation steps.** When something is fixed
   for generated bodies, check bodies added in the System Editor too.
 - **World images are derived, not stored.** Changing any renderer input redraws every existing
-  world. See the field-versioning rules in the manifest §0.0.A.
+  world. See the field-versioning rules in `directives/terrain_spec.md` §3.
 - Never set `overflow` on `#context-menu`, because it clips the submenus.
 
 ## Conventions

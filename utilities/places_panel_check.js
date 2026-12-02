@@ -126,6 +126,16 @@ const HELPERS = function installHelpers() {
             return null;
         });
         check('found a pinned mainworld', !!target, target);
+        // Since the v0.20.0 rework the file's pins arrive as places, and the
+        // panel opens on the first visible place, else 0°/0°. This check was
+        // written for an empty world, so it clears the converted places
+        // (pinsConverted keeps them from coming back) and uses 0°/0°, where
+        // the panel now opens, as its reference window.
+        await page.evaluate(t => {
+            const st = hexStates.get(t.hexId);
+            if (st.places) { delete st.places[t.name]; if (!Object.keys(st.places).length) delete st.places; }
+        }, target);
+        target.pin = { lat: 0, lon: 0 };
 
         const before = await page.evaluate(t => {
             const inp = __pc.bodyInputs(t.hexId, t.name, true);

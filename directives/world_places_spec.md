@@ -8,6 +8,14 @@ manifest §0.0.D has the details. WP6 (verification, `utilities/places_release_c
 passed 2026-11-28, so the magnus side of release 1 is complete. Navigator WP7 (parse) built
 and tested 2026-11-28, and WP8 (model and styles) the same day (manifest §0.0.D); WP9 onward
 not built.
+> **SUPERSEDED IN PART (Sean, 2026-11-29): places replace pins.** The regional map rework in
+> manifest §0.0.D replaces **D1** (places separate from views), the **§2 table's "View" column**
+> and **§8** ("release 1 exports no places"): pins are retired and converted to places on
+> load, every place gets a regional sheet in the exports (GM-only ones at GM level only), and
+> `viewSlot` is dropped. Where this spec and that entry disagree, the manifest wins. Built
+> 2026-11-29/30: the conversion on load, the panel, the exporters, the harnesses and dropping
+> `viewSlot`; see "Built so far" at the top of that manifest entry.
+
 **Related:** `js/terrain_pins.js` (saved regional-map views), `js/terrain_panel.js`,
 `js/terrain_names.js` (derived feature names), `js/export_core.js`,
 `directives/terrain_spec.md`, `directives/fog_of_war_field_tags.md`.
@@ -30,6 +38,9 @@ framed regional map rather than a place. That suits a map view but not a gazette
 
 ## 2. The model
 
+*(Replaced 2026-11-29: pins, the "View" column, are being retired in favour of places; see
+the banner at the top.)*
+
 **A place is not a view.** These are two separate things, saved separately:
 
 | | View (exists today) | Place (new) |
@@ -48,7 +59,7 @@ place alone, and deleting a place leaves its view as a view with no label.
 
 | # | Decision | Consequence |
 |---|---|---|
-| D1 | **Places are separate from views** | `terrainPins` is untouched; old saves load as before (§7) |
+| D1 | ~~**Places are separate from views**~~ **Replaced 2026-11-29: places replace pins** (manifest §0.0.D) | `terrainPins` is untouched; old saves load as before (§7) |
 | D2 | **ss6_navigator is read-only** | traveller_magnus is the only author, so it never has to accept records it didn't create |
 | D3 | **Points first** | Release 1 stores a lat/lon only. Lines (river, road, range) and areas (ocean, lake, continent) come later (§9) |
 | D4 | **Fixed core list plus custom categories** | Both apps know the core list. Custom categories are saved in the map file so Navigator can draw them |
@@ -74,7 +85,8 @@ state.places = {
       lon:          -88.1,
       note:         "",                // optional free text
       gmOnly:       false,             // optional; see §8 (open)
-      viewSlot:     2,                 // optional; links to a terrainPins slot
+      // viewSlot (a link to a pin slot) was DROPPED in v0.20.0 (rework ruling 6):
+      // never written; a stored one is an unknown field, kept on update.
       seed:         "...",             // as pins: the master seed it was placed under
       fieldVersion: 3,                 // as pins: the terrain field version
       createdAt:    "2026-11-28"
@@ -161,6 +173,11 @@ Navigator never writes `places` or `placeCategories` (D2).
 ---
 
 ## 8. Exports (not in release 1)
+
+**Replaced in part (Sean, 2026-11-29):** every place now gets a regional sheet in the HTML
+and Obsidian exports, drawn with its marker and every place inside it, and GM-only places
+appear only at GM level (manifest §0.0.D, the rework). The questions below about places in
+the pages, notes and system sheet are still open.
 
 **Decided (Sean, 2026-11-28): release 1 exports no places.** The HTML export, the Obsidian
 export and the system sheet are unchanged, so a GM-only place cannot leak. **One exception:**

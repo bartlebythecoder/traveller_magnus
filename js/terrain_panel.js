@@ -19,8 +19,8 @@
 const TerrainPanel = (() => {
 
     const TEAL = '#66fcf1', TEAL_DIM = '#45a29e', INK = '#c5d4d3', DIM = '#8ab8b5';
-    // Used only for a pin whose terrain has been rebuilt under another master
-    // seed — deliberately not red: nothing is broken, the pin is just describing
+    // Used only for a place whose terrain has been rebuilt under another master
+    // seed or field version — deliberately not red: nothing is broken, the place is just describing
     // ground that no longer looks the way it did.
     const AMBER = '#e0b062';
 
@@ -293,8 +293,6 @@ const TerrainPanel = (() => {
         const ctx             = S.ctx;
         const SUG = { steepness: S.steepness, landformKm: S.landformKm, widthKm: S.widthKm };
 
-        const pinKey = TerrainPins.bodyKey(ms, hexLabel || '0000', bodyName);
-
         // ── Shell ──
         const overlay = el('div', {
             position: 'fixed', inset: '0', zIndex: '10000',
@@ -411,8 +409,6 @@ const TerrainPanel = (() => {
             paddingBottom: '3px',
         }, t.toUpperCase());
 
-        const siteRow = el('div', { marginTop: '4px' });
-
         // ── Places (World Places, v0.20.0) ──
         // Named points the user puts on the world (world_places.js). They are
         // drawn by THIS panel onto its own canvas after the sheet is painted —
@@ -470,8 +466,6 @@ const TerrainPanel = (() => {
             labelled('Cartographic frame', inFrame),
             head('Location'),
             mini, miniHint,
-            head('Sites'),
-            siteRow,
             head('Places'),
             addPlaceBtn,
             catMgrBtn,
@@ -501,7 +495,7 @@ const TerrainPanel = (() => {
             const img = new ImageData(p.W, p.H);
             const polar = TerrainRender.polarOverlay(worldType, worldData);
             // A T5 Tz world shows its Baked / Twilight / Frozen sides here too,
-            // so a pin can be placed knowing which side it lands on. Same
+            // so a place can be put down knowing which side it lands on. Same
             // equirectangular convention as TerrainField.buildGlobalPreview.
             const tzOn = !!(TerrainRender.tzSplit && TerrainRender.tzSplit(worldData));
             for (let i = 0; i < p.height.length; i++) {
@@ -604,67 +598,9 @@ const TerrainPanel = (() => {
             return out;
         }
 
-        // ── Sites ──
+        // The centre of the survey window. Set at open() (the first visible
+        // place, else 0/0) and by Go, the locator and a drag.
         let lat = 0, lon = 0;
-        // Last list refreshSites() built, so the full-world locator can plot the
-        // five slots without rebuilding the sidebar as a side effect.
-        let lastSites = [];
-
-        function refreshSites() {
-            const count = 5;
-            // The world is passed so field version 3 can keep the suggested
-            // sites off snow and polar ice; v1/v2 ignore it.
-            const derived = TerrainField.findSites(ctx, seaLevel, count, {
-                worldData, planetReliefM: PLANET_RELIEF_M, localReliefM: reliefM() });
-            const fvNow = window.terrainFieldVersion || 1;
-            const merged = TerrainPins.mergeSites(derived, TerrainPins.load(pinKey), count, ms, fvNow);
-            // One amber state for both causes; the tooltip says which.
-            merged.forEach(s => { s.stale = !!(s.staleSeed || s.staleField); });
-            siteRow.innerHTML = '';
-            merged.forEach(s => {
-                const r = el('div', {
-                    display: 'flex', alignItems: 'center', gap: '4px', margin: '3px 0',
-                    fontSize: '10px',
-                    color: s.stale ? AMBER : (s.pinned ? TEAL : DIM),
-                });
-                const why = [];
-                if (s.staleSeed) {
-                    why.push('Pinned under master seed "' + s.seed + '", but this world is '
-                           + 'now generated from "' + ms + '".');
-                }
-                if (s.staleField) {
-                    why.push('Pinned ' + (s.fieldVersion >= 3 ? 'with' : 'without')
-                           + ' Corrected regional terrain, which is now '
-                           + (fvNow >= 3 ? 'on' : 'off') + ' for this map.');
-                }
-                if (why.length) {
-                    r.title = why.join(' ') + ' The coordinates are intact; the terrain under '
-                            + 'them has been rebuilt. Re-pin or delete it.';
-                }
-                r.appendChild(el('span', { width: '10px' }, String(s.slot + 1)));
-                r.appendChild(el('span', { flex: '1', overflow: 'hidden',
-                    textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-                    (s.stale ? '\u26a0 ' : (s.pinned ? '\u25c9 ' : '')) + s.label));
-                if (!s.empty) r.appendChild(mkBtn('Go', () => {
-                    lat = s.lat; lon = s.lon;
-                    // A pin's stored widthKm is ignored now that the window is
-                    // fixed; it stays in the record so older pins still load.
-                    render(lat, lon, VIEW_WIDTH_KM);
-                }));
-                r.appendChild(mkBtn('Pin', () => {
-                    const res = TerrainPins.setPin(pinKey, s.slot,
-                        { lat, lon, widthKm: VIEW_WIDTH_KM, label: s.pinned ? s.label : bodyName + ' ' + (s.slot + 1) });
-                    if (!res.ok) { alert(res.reason); return; }
-                    refreshSites();
-                }));
-                if (s.pinned) r.appendChild(mkBtn('×', () => {
-                    TerrainPins.clearPin(pinKey, s.slot); refreshSites();
-                }));
-                siteRow.appendChild(r);
-            });
-            lastSites = merged;
-            return merged;
-        }
 
         mini.addEventListener('click', () => openLocator());
 
@@ -785,28 +721,6 @@ const TerrainPanel = (() => {
                 g.moveTo(Math.round(W / 2) + 0.5, 0); g.lineTo(Math.round(W / 2) + 0.5, H);
                 g.stroke();
 
-                // The five site slots, so a pin is visible as a place rather
-                // than only as a row in the sidebar.
-                g.font = '11px "Share Tech Mono", "Courier New", monospace';
-                g.textBaseline = 'middle';
-                lastSites.forEach(s => {
-                    if (s.empty) return;
-                    const x = ((s.lon + 180) / 360) * W;
-                    const y = ((90 - s.lat) / 180) * H;
-                    const col = s.stale ? AMBER : (s.pinned ? TEAL : INK);
-                    g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2);
-                    g.strokeStyle = 'rgba(0,0,0,0.75)'; g.lineWidth = 3.5; g.stroke();
-                    g.strokeStyle = col; g.lineWidth = 1.5; g.stroke();
-                    if (s.pinned || s.stale) {
-                        g.fillStyle = col;
-                        g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
-                    }
-                    g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.8)';
-                    g.strokeText(String(s.slot + 1), x + 9, y);
-                    g.fillStyle = col;
-                    g.fillText(String(s.slot + 1), x + 9, y);
-                });
-
                 // Places: icon, capital ring and name, as on the survey map.
                 // The map under them is always terrain, so the halo is dark
                 // whatever White Background says.
@@ -840,7 +754,7 @@ const TerrainPanel = (() => {
 
                 // The window itself is only a few pixels across at this scale —
                 // a 125 km box on a 29 km/px map is 4 px — so on its own it
-                // reads as a sixth site marker rather than as "you are here".
+                // reads as another marker rather than as "you are here".
                 // Ticks radiating from it make it unmistakable without
                 // overstating how much ground it covers.
                 const b = windowBox(lat, lon, VIEW_WIDTH_KM, W, H, 6, 4);
@@ -939,10 +853,71 @@ const TerrainPanel = (() => {
             document.addEventListener('keydown', onKey, true);
             sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
 
+            const coordStyle = {
+                background: '#0b1017', color: INK, border: '1px solid ' + TEAL_DIM + '44',
+                fontFamily: 'inherit', fontSize: '11px', padding: '3px 5px',
+                boxSizing: 'border-box',
+            };
+            const mkCoordInput = (val, min, max, width) => {
+                const i = el('input', Object.assign({}, coordStyle, { width }));
+                i.type = 'number'; i.step = 'any'; i.min = String(min); i.max = String(max);
+                i.value = (+val).toFixed(2);
+                return i;
+            };
+            const inLocLat = mkCoordInput(lat, -90, 90, '74px');
+            const inLocLon = mkCoordInput(lon, -180, 180, '78px');
+            inLocLat.title = 'Latitude in degrees north (-90 to 90)';
+            inLocLon.title = 'Longitude in degrees east (-180 to 180)';
+            const coordErr = el('span', { fontSize: '10px', color: AMBER, display: 'none' }, '');
+            function goToCoords() {
+                const la = parseFloat(inLocLat.value);
+                const lo = parseFloat(inLocLon.value);
+                if (!Number.isFinite(la) || !Number.isFinite(lo) ||
+                    la < -90 || la > 90 || lo < -180 || lo > 180) {
+                    coordErr.textContent = 'Lat -90..90, lon -180..180';
+                    coordErr.style.display = '';
+                    return;
+                }
+                coordErr.textContent = '';
+                coordErr.style.display = 'none';
+                close();
+                render(la, lo, VIEW_WIDTH_KM);
+            }
+            [inLocLat, inLocLon].forEach(inp => {
+                inp.addEventListener('input', () => {
+                    if (coordErr.textContent) {
+                        coordErr.textContent = '';
+                        coordErr.style.display = 'none';
+                    }
+                });
+                inp.addEventListener('keydown', e => {
+                    if (e.key === 'Enter') { e.preventDefault(); goToCoords(); }
+                });
+            });
+            const locGoBtn = mkBtn('Go', goToCoords, true);
+            locGoBtn.title = 'Centre the survey map on these coordinates';
+            const coordGroup = el('div', {
+                display: 'flex', alignItems: 'center', gap: '6px',
+                marginLeft: 'auto', fontSize: '11px', color: DIM,
+            });
+            const mkCoordLbl = (text, inp) => {
+                const l = el('label', { display: 'flex', alignItems: 'center', gap: '4px', margin: '0' });
+                l.append(el('span', null, text), inp);
+                return l;
+            };
+            coordGroup.append(
+                mkCoordLbl('Lat °N', inLocLat),
+                mkCoordLbl('Lon °E', inLocLon),
+                locGoBtn,
+                coordErr,
+            );
+
             box.append(heading, big, foot, (() => {
                 const row = el('div', { display: 'flex', gap: '12px', marginTop: '2px',
-                                        alignItems: 'center' });
-                row.append(mkBtn('Cancel', close), locAddBtn, locGmRow);
+                                        alignItems: 'center', flexWrap: 'wrap' });
+                // "Close", not "Cancel" (Sean, 2026-11-29): each place is
+                // saved as its dialog closes, so there is nothing to undo.
+                row.append(mkBtn('Close', close), locAddBtn, locGmRow, coordGroup);
                 return row;
             })());
             sheet.appendChild(box);
@@ -1077,7 +1052,7 @@ const TerrainPanel = (() => {
             if (inFrame.checked && !r.quick) {
                 TerrainFrame.compose(canvas, {
                     mapCanvas: r.plate, field: r.f, legend: r.out.legend,
-                    // The sheet's own type: on a T5 Tz world it depends on the pin.
+                    // The sheet's own type: on a T5 Tz world it depends on where the window is.
                     worldType: r.out.worldType || worldType, worldData: {
                         uwp: worldData.uwp || '',
                         diameterKm: planetRadiusKm * 2,
@@ -1199,51 +1174,22 @@ const TerrainPanel = (() => {
 
         // A few symbols (the anchor among them) default to colour-emoji
         // presentation, which ignores fillStyle; U+FE0E asks for the text form.
+        // Used by the locator's markers and the Places list.
         const glyph = icon => (icon || '●') + '︎';
         const ICON_FONT  = '15px "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "DejaVu Sans", sans-serif';
         const LABEL_FONT = '11px "Share Tech Mono", "Courier New", monospace';
 
+        // The marker drawing itself is WorldPlaces.drawSheetMarkers(), shared
+        // with the exporters so an exported sheet shows the markers the user saw.
         function drawPlaces(g) {
             const m = plateMapping();
             if (!m || !window.WorldPlaces) return;
             const places = visiblePlaces();
             if (!places.length) return;
-            const proj = TerrainField.projector(committed.f);
-            const halo = light ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.85)';
-            const ink  = light ? '#111' : '#f0f4f4';
-            g.save();
-            g.beginPath(); g.rect(m.clip.x, m.clip.y, m.clip.w, m.clip.h); g.clip();
-            g.setTransform(1, 0, 0, 1, 0, 0);
-            g.textBaseline = 'middle';
-            for (const p of places) {
-                const lat = +p.lat, lon = +p.lon;
-                if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-                const s = proj.toScreen(lat, lon);
-                if (!s.front) continue;
-                const c = m.toCanvas(s.x, s.y);
-                if (c.x < m.clip.x - 40 || c.y < m.clip.y - 40 ||
-                    c.x > m.clip.x + m.clip.w + 40 || c.y > m.clip.y + m.clip.h + 40) continue;
-                const cat = WorldPlaces.categoryOf(p.cat);
-                if (p.capital) {
-                    g.beginPath(); g.arc(c.x, c.y, 10, 0, Math.PI * 2);
-                    g.strokeStyle = halo; g.lineWidth = 4; g.stroke();
-                    g.strokeStyle = cat.color; g.lineWidth = 1.5; g.stroke();
-                }
-                g.font = ICON_FONT; g.textAlign = 'center';
-                g.lineJoin = 'round';
-                g.strokeStyle = light ? 'rgba(0,0,0,0.8)' : 'rgba(0,0,0,0.9)';
-                g.lineWidth = 3.5;
-                g.strokeText(glyph(cat.icon), c.x, c.y);
-                g.fillStyle = cat.color;
-                g.fillText(glyph(cat.icon), c.x, c.y);
-                const label = (p.name && String(p.name).trim()) || cat.label;
-                g.font = LABEL_FONT; g.textAlign = 'left';
-                g.strokeStyle = halo; g.lineWidth = 3;
-                g.strokeText(label, c.x + 12, c.y);
-                g.fillStyle = ink;
-                g.fillText(label, c.x + 12, c.y);
-            }
-            g.restore();
+            WorldPlaces.drawSheetMarkers(g, places, {
+                proj: TerrainField.projector(committed.f),
+                toCanvas: m.toCanvas, clip: m.clip, light,
+            });
         }
 
         // Markers changed but the terrain did not: put the clean sheet back and
@@ -1643,10 +1589,11 @@ const TerrainPanel = (() => {
             a.href = canvas.toDataURL('image/png');
             a.click();
         });
-        const renderBtn = mkBtn('Render', () => render(), true);
+        // No Render button (Sean, 2026-11-29): every control re-renders on
+        // change, so it only ever redrew the view already on screen.
         const closeBtn = mkBtn('Close', () => overlay.remove());
         const btnRow = el('div', { display: 'flex', gap: '8px', marginTop: '10px' });
-        btnRow.append(renderBtn, dlBtn, closeBtn);
+        btnRow.append(dlBtn, closeBtn);
         side.appendChild(btnRow);
 
         [inRes, inLight].forEach(i => i.addEventListener('change', () => render()));
@@ -1659,9 +1606,12 @@ const TerrainPanel = (() => {
         document.body.appendChild(overlay);
 
         refreshPlaces();
-        const sites = refreshSites();
-        const first = sites.find(s => !s.empty);
-        if (first) { lat = first.lat; lon = first.lon; }
+        // Opens on the first VISIBLE place in saved order, else 0/0 (Sean,
+        // 2026-11-29). Visible, so a GM-only place never decides the view
+        // while it is hidden. A converted save's first place is its old first
+        // pin, so an older world opens where it always did.
+        const first = visiblePlaces().find(p => Number.isFinite(+p.lat) && Number.isFinite(+p.lon));
+        if (first) { lat = +first.lat; lon = +first.lon; }
         render();
     }
 

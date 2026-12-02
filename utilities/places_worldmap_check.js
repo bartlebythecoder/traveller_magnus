@@ -43,6 +43,7 @@ const HELPERS = function installHelpers() {
     pc.hash = cv => fnv(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data);
     pc.panel = () => document.getElementById('world-image-panel');
     pc.canvas = () => pc.panel().querySelector('canvas');
+    pc.showLabel = () => [...pc.panel().querySelectorAll('label')].find(l => l.textContent.trim() === 'Show places');
     pc.gmLabel = () => [...pc.panel().querySelectorAll('label')].find(l => /Show GM-only places/.test(l.textContent));
     pc.row = () => { const l = pc.gmLabel(); return l && l.parentElement; };
     // Inputs the panels render from, caught on the way to openFlatMapPanel.
@@ -177,9 +178,13 @@ const INVERSE = function installInverse() {
 
         const inp = await page.evaluate(h => { window.__inp = __pc.mwInputs(h); return { name: __inp.worldData.name, seed: __inp.seed }; }, MW_HEX);
         const places = await page.evaluate(([h, n]) => WorldPlaces.list(h, n), [MW_HEX, inp.name]);
-        check('the sample mainworld has its 6 places under the panel\'s name', places.length === 6, { inp, n: places.length });
+        // 6 saved places, plus the sample's 2 pins, which become places on
+        // load since the v0.20.0 rework (Denjoy 1, Denjoy Coast; both open).
+        check('the sample mainworld has its 6 places + 2 converted pins under the panel\'s name',
+              places.length === 8 && places.filter(p => p.name === 'Denjoy 1' || p.name === 'Denjoy Coast').length === 2,
+              { inp, n: places.length });
         const openPlaces = places.filter(p => !p.gmOnly);
-        check('one of them is GM-only', places.filter(p => p.gmOnly).length === 1 && openPlaces.length === 5);
+        check('one of them is GM-only', places.filter(p => p.gmOnly).length === 1 && openPlaces.length === 7);
         // The sample's GM-only place sits within 0.3° of three open ones, so its
         // icon is drawn under theirs and a pixel test cannot see it. A second,
         // isolated GM-only probe is used for the toggle (removed in section 6).
@@ -274,16 +279,21 @@ const INVERSE = function installInverse() {
             const cv = __pc.canvas();
             const at = p => PlanetRenderer.projectPoint('globe', p.lat, p.lon, cv.width, cv.height);
             const lab = __pc.gmLabel();
+            const showLab = __pc.showLabel();
             return {
                 rowShown: __pc.row().style.display !== 'none',
+                showShown: !!showLab && showLab.style.display !== 'none',
+                showOn: !!showLab && showLab.querySelector('input').checked,
                 gmShown: lab.style.display !== 'none',
                 gmOff: !lab.querySelector('input').checked,
+                gmEnabled: !lab.querySelector('input').disabled,
                 note: __pc.row().textContent,
                 open: open.map(p => { const q = at(p); return __pc.diffAt(clean, 0, 0, q.x + 0.5, q.y + 0.5, 2); }),
                 q: at(gm),
             };
         }, [gmPlace, openPlaces]);
-        check('globe: the places row and GM toggle show, toggle off at open', g1.rowShown && g1.gmShown && g1.gmOff, g1);
+        check('globe: the places row, Show places (on) and GM toggle (off) show at open',
+              g1.rowShown && g1.showShown && g1.showOn && g1.gmShown && g1.gmOff && g1.gmEnabled, g1);
         check('globe: the note counts the hidden GM-only place', /2 GM-only places hidden/.test(g1.note), g1.note);
         check('globe: a marker at every open place', g1.open.every(n => n >= 4), g1.open);
         // The GM-only place sits within 0.3° of three open ones, so "no marker
@@ -297,13 +307,28 @@ const INVERSE = function installInverse() {
         await page.click('#world-image-panel label:has-text("Show GM-only places")');
         const g3 = await page.evaluate(([q, before]) => __pc.boxDiff(before, __pc.box(q.x + 0.5, q.y + 0.5, 3)), [g1.q, gmOffBox]);
         check('globe: turning it off again restores the canvas exactly', g3 === 0, g3);
+        // Untick Show places on the globe: all markers disappear, GM toggle disables,
+        // and Open Map still opens with Show places reset to on.
+        await page.click('#world-image-panel label:has-text("Show places")');
+        const gShowOff = await page.evaluate(() => ({
+            sameAsClean: __pc.hash(__pc.canvas()) === __pc.hash(__pc.cleanGlobe(__inp)),
+            gmDisabled: __pc.gmLabel().querySelector('input').disabled,
+            note: __pc.row().querySelector('span').textContent,
+        }));
+        check('globe: unticking Show places clears all markers and disables GM toggle',
+              gShowOff.sameAsClean && gShowOff.gmDisabled && gShowOff.note === '', gShowOff);
         const SHOTS = process.env.WP12_SHOTS;
         if (SHOTS) await page.locator('#world-image-panel canvas').screenshot({ path: path.join(SHOTS, 'wp12_globe.png') });
 
         // ── 4. The World Map, every projection, by real clicks ──
         await page.click('#world-image-panel button:has-text("Open Map")');
-        const gmOffAgain = await page.evaluate(() => !__pc.gmLabel().querySelector('input').checked);
-        check('World Map: the GM toggle is off again when the map opens', gmOffAgain);
+        const openState = await page.evaluate(() => ({
+            showOn: __pc.showLabel().querySelector('input').checked,
+            gmOff: !__pc.gmLabel().querySelector('input').checked,
+            gmEnabled: !__pc.gmLabel().querySelector('input').disabled,
+        }));
+        check('World Map: Show places resets on and GM toggle resets off when the map opens',
+              openState.showOn && openState.gmOff && openState.gmEnabled, openState);
         for (const proj of PROJS) {
             const label = proj[0].toUpperCase() + proj.slice(1);
             if (proj !== 'sinusoidal') await page.click(`#world-image-panel button:has-text("${label}")`);
@@ -366,6 +391,34 @@ const INVERSE = function installInverse() {
         }, gmPlace);
         const d2 = await download();
         check('Download Map (GM on) is the canvas on screen with the GM-only place', d2.same && (gmNow >= 4 || gmNow === -1), { d2, gmNow });
+        // Unticking Show places (even while GM-only is ticked) clears all places
+        // on screen and in Download Map, and disables the GM-only checkbox.
+        await page.click('#world-image-panel label:has-text("Show places")');
+        const d3 = await download();
+        const showOffMap = await page.evaluate(() => ({
+            gmDisabled: __pc.gmLabel().querySelector('input').disabled,
+            note: __pc.row().querySelector('span').textContent,
+        }));
+        check('Download Map (Show places off) is clean with no places, and disables GM toggle',
+              d3.same && !d3.differsFromClean && showOffMap.gmDisabled && showOffMap.note === '', { d3, showOffMap });
+        // Switching projection while Show places is off keeps places hidden.
+        await page.click('#world-image-panel button:has-text("Mercator")');
+        const mercClean = await page.evaluate(() => {
+            const f = __pc.cleanFlat(__inp, 'mercator');
+            const cv = __pc.canvas(), oy = cv.height - 400;
+            const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+            const g = c.getContext('2d');
+            g.drawImage(cv, 0, 0);
+            g.clearRect(0, oy, 800, 400);
+            g.drawImage(f, 0, oy);
+            return __pc.hash(cv) === __pc.hash(c);
+        });
+        check('World Map: switching projection while Show places is off keeps markers hidden', mercClean);
+        // Switch back to Diamond and re-tick Show places for section 6.
+        await page.click('#world-image-panel button:has-text("Diamond")');
+        await page.click('#world-image-panel label:has-text("Show places")');
+        const restored = await page.evaluate(() => !__pc.gmLabel().querySelector('input').disabled);
+        check('World Map: re-ticking Show places re-enables the GM toggle', restored);
 
         // ── 6. Redraw after the regional map closes ──
         await page.click('#world-image-panel button:has-text("Regional Maps")');

@@ -1319,6 +1319,13 @@ const TerrainField = (() => {
     // `world` = { worldData, planetReliefM, localReliefM }. The world type at
     // each point comes from TerrainRender.worldTypeAtPoint, as the sheet's does.
     // It may also be passed as the 4th argument in place of sampleN.
+    //
+    // HARNESS ONLY since v0.20.0: the regional map no longer suggests sites
+    // (rework ruling 1), so nothing in the app calls this. It is KEPT, unchanged,
+    // because regional_baseline.js, field_sites_check.js, field_v3_check.js,
+    // field_lakes_check.js, lake_calibration.html and test_regional_terrain.html
+    // pick their windows with it, and regional_baseline.js must still compare
+    // v2 IDENTICAL. Do not change it without re-recording those baselines.
     const SITE_SNOW_MARGIN = 1.0;
     function findSites(ctx, seaLevel, count, sampleN, world) {
         if (sampleN && typeof sampleN === 'object') { world = sampleN; sampleN = undefined; }

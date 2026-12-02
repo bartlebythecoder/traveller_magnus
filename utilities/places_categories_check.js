@@ -148,6 +148,13 @@ const HELPERS = function installHelpers() {
         });
         check('found two pinned mainworlds', target.length === 2, target);
         const [T, T2] = target;
+        // Since the v0.20.0 rework the file's pins arrive as places. This
+        // check counts places from an empty start, so clear the converted ones
+        // on both worlds (pinsConverted keeps them from coming back).
+        await page.evaluate(ts => ts.forEach(t => {
+            const st = hexStates.get(t.hexId);
+            if (st.places) { delete st.places[t.name]; if (!Object.keys(st.places).length) delete st.places; }
+        }), target);
 
         const before = await page.evaluate(t => {
             window.__inp = __pc.bodyInputs(t.hexId);

@@ -883,6 +883,16 @@ function applyLoadedMapData(parsedData) {
         }
     }
 
+    // Pins are retired (v0.20.0): an older file's pins become places here.
+    // terrainPins itself is left on each hex state (CLAUDE.md rule 6). The
+    // syncAllHexes() below writes the converted states to the autosave.
+    if (window.WorldPlaces && typeof WorldPlaces.convertAllPins === 'function') {
+        const conv = WorldPlaces.convertAllPins();
+        if (conv.length && typeof writeLogLine === 'function') {
+            writeLogLine(`JSON Load: Converted pinned sites to places in ${conv.length} hex(es).`);
+        }
+    }
+
     applyLoadedSettings(parsedData.settings);
     if (typeof window.invalidateMapLabelCaches === 'function') window.invalidateMapLabelCaches();
 

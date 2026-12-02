@@ -9,13 +9,18 @@
 //      bodies of different world types, plus each body's regional sheet, are
 //      byte-identical before and after the places go on.
 //   3. Exports: HTML and Obsidian, Referee and Players, for the subsectors that
-//      hold the places, are byte-identical before and after (same members, same
-//      bytes), and no member name or text holds any place name, any old name
-//      of an edited place, or the custom category's label.
+//      hold the places. Since the v0.20.0 regional map rework every place gets
+//      a regional sheet (GM-only ones at Referee only), so: nothing is removed;
+//      the only members added are those sheets, exactly one per place the
+//      export may show; the only members changed are pages and sheets (no
+//      world image, system sheet or orrery moves); no old name of an edited or
+//      deleted place and no custom category label appears anywhere; and no
+//      GM-only place's name appears anywhere in a players' export.
 //   4. `places` is not in HEX_VIEW_STATE_KEYS, and stripHexViewState keeps it.
 //   5. Round trips: the single-file save, the IndexedDB autosave across a
 //      reload, the saved file loaded in a fresh browser, and the chunked writer
-//      and reader all give back exactly the places and pins that were made.
+//      and reader all give back exactly the places and pins that were made
+//      (the baseline's six pins become places on load and stay in the file).
 //   6. Old saves (solo_6.json v0.18.3, solo_6_2026_05_31.json v0.13.3) load
 //      with no errors and no places, accept a new place, and keep it through a
 //      save and load.
@@ -324,8 +329,14 @@ async function exportAll(page, wantDefaults) {
         await installCapture(page);
         await load(page, MAP);
         const pins0 = await page.evaluate(() => __pc.allPins());
-        check('baseline loads with 5 pinned hexes and no places',
-              Object.keys(pins0).length === 5 && !Object.keys(await page.evaluate(() => __pc.allPlaces())).length);
+        // Since the v0.20.0 rework the six pins become Point of Interest places
+        // as the file loads; the pins stay on the hex state untouched.
+        const converted0 = await page.evaluate(() => __pc.allPlaces());
+        const convertedNames = new Set(Object.values(converted0).flatMap(b => Object.values(b).flat()).map(p => p.name));
+        const convertedList = Object.values(converted0).flatMap(b => Object.values(b).flat());
+        check('baseline loads with 5 pinned hexes, its 6 pins converted to poi places',
+              Object.keys(pins0).length === 5 && convertedList.length === 6 && convertedList.every(p => p.cat === 'poi'),
+              { pinned: Object.keys(pins0), converted: convertedList.map(p => [p.name, p.cat]) });
 
         // ── 4. HEX_VIEW_STATE_KEYS ──
         const vk = await page.evaluate(() => {
@@ -366,7 +377,12 @@ async function exportAll(page, wantDefaults) {
             return null;
         });
         check('found a pinned mainworld for the UI steps', !!target, target);
-        const places = () => page.evaluate(t => WorldPlaces.list(t.hexId, t.name), target);
+        // The target's converted pins are already places; the UI counts below
+        // are on top of them.
+        const places = () => page.evaluate(t => WorldPlaces.list(t.hexId, t.name)
+            .filter(p => !(t.converted || []).includes(p.id)), target);
+        target.converted = await page.evaluate(t => WorldPlaces.list(t.hexId, t.name).map(p => p.id), target);
+        check('the target mainworld starts with its converted pins as places', target.converted.length > 0, target);
         async function waitRendered() {
             await page.waitForFunction(() => {
                 const p = __pc.panel();
@@ -471,8 +487,8 @@ async function exportAll(page, wantDefaults) {
         const madePlaces = await page.evaluate(() => __pc.allPlaces());
         const madeCats = await page.evaluate(() => JSON.parse(JSON.stringify(window.placeCategories)));
         const finalNames = Object.values(madePlaces).flatMap(b => Object.values(b).flat()).map(p => p.name);
-        check('every name the UI typed is on the map or was renamed/deleted away',
-              finalNames.every(n => everNamed.has(n)), finalNames);
+        check('every name on the map was typed by the UI (or is a converted pin\'s)',
+              finalNames.every(n => everNamed.has(n) || convertedNames.has(n)), finalNames);
 
         // ── 2. The render proof ──
         const rendersAfter = await page.evaluate(rb => rb.map(({ p }) => __pc.renders(__pc.bodyInputs(p.hexId, p.name, p.mw))), rendersBefore);
@@ -485,27 +501,71 @@ async function exportAll(page, wantDefaults) {
 
         // ── 3. Exports with places on the map ──
         const expAfter = await exportAll(page, false);
-        const names = [...everNamed];
-        const memberDiffs = [], nameHits = [];
-        let members = 0, textMembers = 0;
+        // Names that must appear in NO export: every name a place had before it
+        // was renamed or deleted, and the custom category's label (every place
+        // here is named, so no sheet falls back to it).
+        const gone = [...everNamed].filter(n => !finalNames.includes(n));
+        // Names that must appear in no PLAYERS' export: GM-only places.
+        const allMade = Object.values(madePlaces).flatMap(b => Object.values(b).flat());
+        const gmNames = allMade.filter(p => p.gmOnly).map(p => p.name);
+        // The sheets each export should hold: one per place the export may
+        // show, on a body whose image it exports ("Skip airless" is on).
+        const wantSheets = await page.evaluate(subs => {
+            const out = { gm: [], player: [] };
+            for (const [h, st] of hexStates) {
+                if (!st || !st.places || !subs.some(([s, c]) => h.startsWith(`${s}-${c}-`))) continue;
+                const n = SystemViewer.normalizeSystem(st);
+                for (const w of (n && n.worlds) || []) for (const b of [w].concat(w.moons || [])) {
+                    if (!ExportCore.canRenderImage(b) || ExportCore.isAirless(b)) continue;
+                    for (const ver of ['gm', 'player']) {
+                        // A players' export withholds images below (e).
+                        if (ver === 'player' && !DisclosureModel.atLeast(DisclosureModel.get(h), 'e')) continue;
+                        for (const sh of ExportCore.placeSheetsFor(h, b.name, ver === 'gm'))
+                            out[ver].push({ h, label: sh.label.replace(/[/\\:*?"<>|]/g, '-') });
+                    }
+                }
+            }
+            return out;
+        }, SUBS);
+        const isSheetOf = (m, label) => /\.png$/i.test(m) && m.includes(' - ' + label + ' (');
+        const allLabels = [...new Set([...wantSheets.gm, ...wantSheets.player].map(s => s.label))];
+        const problems = [], nameHits = [], changedOther = [];
+        let members = 0, textMembers = 0, added = 0, changedSheets = 0, changedPages = 0;
         for (const key of Object.keys(expBefore).filter(k => !k.endsWith(' error'))) {
             const a = expBefore[key], b = expAfter[key];
-            if (!b) { memberDiffs.push(key + ': no export after'); continue; }
-            const all = new Set([...a.keys(), ...b.keys()]);
-            for (const m of all) {
+            if (!b) { problems.push(key + ': no export after'); continue; }
+            const [, ver, ss] = key.split('/');
+            const want = wantSheets[ver].filter(s => s.h.startsWith(ss + '-'));
+            for (const m of a.keys()) if (!b.has(m)) problems.push(`${key} ${m}: removed`);
+            for (const s of want) {
+                const hit = [...b.keys()].filter(m => isSheetOf(m, s.label));
+                if (hit.length !== 1) problems.push(`${key} "${s.label}": ${hit.length} sheets`);
+            }
+            for (const m of b.keys()) {
                 members++;
-                if (!a.has(m) || !b.has(m) || fnv(a.get(m)) !== fnv(b.get(m))) memberDiffs.push(`${key} ${m}`);
-                for (const n of names) if (m.includes(n) || m.includes(encodeURIComponent(n))) nameHits.push(`${key} member name ${m}: ${n}`);
-                if (!b.has(m) || /\.(png|jpe?g|gif)$/i.test(m)) continue;
+                const sheet = allLabels.some(l => isSheetOf(m, l));
+                if (!a.has(m)) {
+                    added++;
+                    if (!sheet || !want.some(s => isSheetOf(m, s.label))) problems.push(`${key} ${m}: added, not a sheet this export should hold`);
+                } else if (fnv(a.get(m)) !== fnv(b.get(m))) {
+                    if (sheet) changedSheets++;
+                    else if (/\.(html|md)$/i.test(m)) changedPages++;
+                    else changedOther.push(`${key} ${m}`);
+                }
+                const bad = ver === 'player' ? gone.concat(gmNames) : gone;
+                for (const n of bad) if (m.includes(n) || m.includes(encodeURIComponent(n))) nameHits.push(`${key} member name ${m}: ${n}`);
+                if (/\.(png|jpe?g|gif)$/i.test(m)) continue;
                 textMembers++;
                 const t = b.get(m).toString('utf8');
-                for (const n of names) if (t.includes(n)) nameHits.push(`${key} ${m}: ${n}`);
+                for (const n of bad) if (t.includes(n)) nameHits.push(`${key} ${m}: ${n}`);
             }
         }
-        check(`exports after: every member byte-identical to before (${members} members over ${Object.keys(expAfter).length} ZIPs)`,
-              members > 0 && !memberDiffs.length, memberDiffs.slice(0, 10));
-        check(`exports after: no place name or category label in ${textMembers} text members or any member name`,
-              textMembers > 0 && !nameHits.length, nameHits.slice(0, 10));
+        check(`exports after: nothing removed, and exactly one sheet per place each export may show (${added} added over ${Object.keys(expAfter).length} ZIPs)`,
+              members > 0 && added > 0 && !problems.length, problems.slice(0, 10));
+        check(`exports after: only pages and sheets changed (${changedPages} pages, ${changedSheets} sheets); no world image, system sheet or orrery`,
+              changedPages > 0 && !changedOther.length, changedOther.slice(0, 10));
+        check(`exports after: no old or deleted place name or category label anywhere, and no GM-only place name in a players' export (${textMembers} text members)`,
+              textMembers > 0 && gmNames.length === 2 && !nameHits.length, { gmNames, gone, hits: nameHits.slice(0, 10) });
         console.log('exports after: done');
 
         // ── 5a. Single-file save ──
@@ -513,7 +573,7 @@ async function exportAll(page, wantDefaults) {
         if (KEEP) { fs.copyFileSync(single, KEEP); console.log('kept the save as ' + KEEP); }
         const sj = JSON.parse(fs.readFileSync(single, 'utf8'));
         check('single file: places exactly as made', canon(placesOfFile(sj)) === canon(madePlaces));
-        check('single file: pins exactly as loaded (still views)', canon(pinsOfFile(sj)) === canon(pins0));
+        check('single file: pins exactly as loaded (kept untouched after conversion)', canon(pinsOfFile(sj)) === canon(pins0));
         check('single file: placeCategories as made', canon(sj.placeCategories) === canon(madeCats), sj.placeCategories);
 
         // ── 5b. IndexedDB autosave across a reload ──

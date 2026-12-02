@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // HEX_EDITOR.JS - World Details & Accordion UI Logic
 // ============================================================================
 
@@ -2032,15 +2032,25 @@ window.handleT5ZoneChange = function (el) {
 // panel keys them: TerrainPanel.open() files them under worldData.name.
 //
 // `layout()` gives the image area inside the canvas: { proj, x, y, w, h }.
-// Returns { row, refresh } — `row` is the GM toggle and note (hidden when the
-// body has no places); call refresh(true) after every render to take a clean
-// copy, refresh(false) to redraw the markers over that copy.
+// Returns { row, refresh } — `row` holds the Show places / Show GM-only places
+// toggles and note (hidden when the body has no places); call refresh(true)
+// after every render to take a clean copy, refresh(false) to redraw the
+// markers over that copy.
 function _worldPlacesLayer(panel, canvas, hexId, bodyName, layout) {
     const row = document.createElement('div');
     Object.assign(row.style, {
         display: 'none', gap: '14px', alignItems: 'center', marginTop: '8px',
         color: '#8ab8b5', fontSize: '11px',
     });
+    const showLabel = document.createElement('label');
+    Object.assign(showLabel.style, { display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' });
+    // Show places: on every time the panel opens and never saved; unticking
+    // hides all markers on screen and in Download Map.
+    const showBox = document.createElement('input');
+    showBox.type = 'checkbox';
+    showBox.checked = true;
+    showLabel.append(showBox, document.createTextNode('Show places'));
+
     const gmLabel = document.createElement('label');
     Object.assign(gmLabel.style, { display: 'none', alignItems: 'center', gap: '5px', cursor: 'pointer' });
     // Show GM-only places: off every time the panel opens and never saved,
@@ -2050,7 +2060,7 @@ function _worldPlacesLayer(panel, canvas, hexId, bodyName, layout) {
     gmBox.checked = false;
     gmLabel.append(gmBox, document.createTextNode('Show GM-only places'));
     const note = document.createElement('span');
-    row.append(gmLabel, note);
+    row.append(showLabel, gmLabel, note);
 
     let clean = null;
     const glyph = icon => (icon || '●') + '︎';
@@ -2070,7 +2080,8 @@ function _worldPlacesLayer(panel, canvas, hexId, bodyName, layout) {
         }
         const all = (window.WorldPlaces && hexId) ? WorldPlaces.list(hexId, bodyName) : [];
         const gmCount = all.filter(p => p.gmOnly).length;
-        const shown = gmBox.checked ? all : all.filter(p => !p.gmOnly);
+        const showPlaces = showBox.checked;
+        const shown = showPlaces ? (gmBox.checked ? all : all.filter(p => !p.gmOnly)) : [];
         const L = layout();
         let offMap = 0;
         // At 0.45°/px several places often share a few pixels, and their names
@@ -2119,12 +2130,18 @@ function _worldPlacesLayer(panel, canvas, hexId, bodyName, layout) {
 
         row.style.display = all.length ? 'flex' : 'none';
         gmLabel.style.display = gmCount ? 'flex' : 'none';
+        gmBox.disabled = !showPlaces;
+        gmLabel.style.opacity = showPlaces ? '' : '0.45';
+        gmLabel.style.cursor = showPlaces ? 'pointer' : 'default';
         const bits = [];
-        if (gmCount && !gmBox.checked) bits.push(gmCount + ' GM-only ' + (gmCount === 1 ? 'place' : 'places') + ' hidden');
-        if (offMap) bits.push(offMap + ' ' + (offMap === 1 ? 'place' : 'places') + ' outside this projection');
+        if (showPlaces) {
+            if (gmCount && !gmBox.checked) bits.push(gmCount + ' GM-only ' + (gmCount === 1 ? 'place' : 'places') + ' hidden');
+            if (offMap) bits.push(offMap + ' ' + (offMap === 1 ? 'place' : 'places') + ' outside this projection');
+        }
         note.textContent = bits.join(' · ');
     }
 
+    showBox.addEventListener('change', () => refresh(false));
     gmBox.addEventListener('change', () => refresh(false));
     // The regional map opens over this panel and can add, move or delete
     // places. Redraw whenever something on top of it closes.
@@ -3959,8 +3976,24 @@ function saveHexEditorChanges() {
             return;
         }
 
+        // ── Life profile — four hex digits → string plus the four numbers ─────
+        // Writing only the string left biomass/biocomplexity/biodiversity/
+        // compatibility saying the old life (Navigator Generator Issue #9).
+        // Input that is not four hex digits is refused and the field reverts.
+        if (field === 'lifeProfile') {
+            if (!MgT2EWorldEngine.applyLifeProfile(body, el.value)) {
+                el.value = body.lifeProfile != null ? body.lifeProfile : '';
+                return;
+            }
+            el.value = body.lifeProfile;
+            markManual(body, field);
+            hexStates.set(editingHexId, stateObj);
+            el.classList.add('is-manual');
+            return;
+        }
+
         // ── Text fields ───────────────────────────────────────────────────────
-        const _mgtTextFields = ['composition','lifeProfile'];
+        const _mgtTextFields = ['composition'];
         if (_mgtTextFields.includes(field)) {
             body[field] = el.value.trim();
             markManual(body, field);

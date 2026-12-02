@@ -119,6 +119,16 @@ const HELPERS = function installHelpers() {
             return null;
         });
         check('found a pinned mainworld', !!target, target);
+        // Since the v0.20.0 rework the file's pins arrive as places, and the
+        // panel opens on the first visible place, else 0°/0°. This check was
+        // written for an empty world, so it clears the converted places
+        // (pinsConverted keeps them from coming back) and uses 0°/0°, where
+        // the panel now opens, as its reference window.
+        await page.evaluate(t => {
+            const st = hexStates.get(t.hexId);
+            if (st.places) { delete st.places[t.name]; if (!Object.keys(st.places).length) delete st.places; }
+        }, target);
+        target.pin = { lat: 0, lon: 0 };
         // Two spots well away from the pin's survey window, so the survey map
         // itself carries no marker and any change to the sheet is the inset.
         const wrap = v => ((v + 540) % 360) - 180;
@@ -196,6 +206,12 @@ const HELPERS = function installHelpers() {
         // ── 2. Locator opens from the mini globe; Add place is shared ──
         await openLocator();
         check('clicking the mini globe opens the locator', await locOpen());
+        // Rework rulings 1, 8 and 9 (Sean, 2026-11-29).
+        check('locator has Close and no Cancel', await page.evaluate(() =>
+            !!__pc.btn(__pc.locator(), 'Close') && !__pc.btn(__pc.locator(), 'Cancel')));
+        check('panel has no Render button and no Sites list', await page.evaluate(() =>
+            !__pc.btn(__pc.panel(), 'Render') && !__pc.btn(__pc.panel(), 'Pin')
+            && ![...__pc.panel().querySelectorAll('div')].some(d => d.children.length === 0 && d.textContent === 'SITES')));
         const big0 = await bigHash();
         await page.evaluate(() => __pc.btn(__pc.locator(), 'Add place').click());
         check('locator Add place turns the panel toggle on too', await page.evaluate(() =>
@@ -271,12 +287,29 @@ const HELPERS = function installHelpers() {
         // must equal the one drawn before any place existed: the inset comes
         // from `globe`, and only `mini` gets markers.
         await page.evaluate(() => __pc.gmBox(__pc.panel()).click());
+        // The Sites list (and its Go) is gone since the v0.20.0 rework, so the
+        // way back to exactly the reference point is a temporary place there:
+        // its Go, then delete it, which redraws without it in the same window.
         await page.evaluate(t => {
-            const b = [...__pc.panel().querySelectorAll('button')].find(b => b.textContent === 'Go' && b.title !== 'Centre the map on this place');
-            b.click();
+            const tmp = WorldPlaces.add(t.hexId, t.name, { cat: 'poi', name: 'ZZ Return Point', lat: t.pin.lat, lon: t.pin.lon });
+            window.__tmpPlace = tmp.place.id;
+            const lab = [...__pc.panel().querySelectorAll('label')].find(l => /Show GM-only places/.test(l.textContent));
+            lab.querySelector('input').dispatchEvent(new Event('change'));   // refresh the list
         }, target);
+        await page.evaluate(() => {
+            const row = [...__pc.panel().querySelectorAll('button')].filter(b => b.textContent === '✎')
+                .map(b => b.parentElement).find(r => /ZZ Return Point/.test(r.textContent));
+            [...row.querySelectorAll('button')].find(b => b.textContent === 'Go').click();
+        });
         await page.waitForTimeout(200);
         await waitRendered();
+        await page.evaluate(() => {
+            const row = [...__pc.panel().querySelectorAll('button')].filter(b => b.textContent === '✎')
+                .map(b => b.parentElement).find(r => /ZZ Return Point/.test(r.textContent));
+            [...row.querySelectorAll('button')].find(b => b.textContent === '×').click();   // confirm auto-accepted
+        });
+        await page.waitForTimeout(200);
+        check('temporary return point removed', (await places()).every(p => p.name !== 'ZZ Return Point'));
         check('sheet at the pin identical with places on the world (inset is marker-free)',
               await sheetHash() === sheet0);
         check('mini globe at the pin does show markers', await miniHash() !== mini0);

@@ -1,18 +1,19 @@
 // ---------------------------------------------------------------------------
-// RTT MAINWORLD PINS IN EXPORTS (2026-11-29)
+// RTT MAINWORLD PLACES IN EXPORTS (2026-11-29; places since the v0.20.0 rework)
 //
 // The hex editor opens a mainworld's images under the hex's map record name
 // ((mgt2eData || t5Data || rttData || ctData).name). For RTT that is the
 // SYSTEM name ("Bertelli") while the body is "Bertelli I", so an RTT
-// mainworld's pins are filed under the system name and the exporters, which
-// look up by body name, never found them. ExportCore._pinOwner() now falls
-// back to that name for the mainworld only.
+// mainworld's pins (and now its places) are filed under the system name and
+// the exporters, which look up by body name, never found them.
+// ExportCore._ownerOf() falls back to that name for the mainworld only.
 //
-// Generates RTT, MgT2E, T5 and CT systems in subsector 1-A, pins each
-// edition's mainworld under the exact key the regional panel uses (the name
-// is caught from the real mainworld image button's Open Map), pins one
-// ordinary RTT body under its own name, then makes real HTML and Obsidian
-// Referee exports and looks for every pinned sheet. Also checks that the
+// Pins are retired (v0.20.0 regional map rework): the exporters make one
+// sheet per PLACE. Generates RTT, MgT2E, T5 and CT systems in subsector 1-A,
+// adds a place to each edition's mainworld under the exact key the regional
+// panel uses (the name is caught from the real mainworld image button's Open
+// Map), adds one to an ordinary RTT body under its own name, then makes real
+// HTML and Obsidian Referee exports and looks for every place's sheet. Also checks that the
 // exported RTT sheet is rendered under the name the in-app sheet uses, since
 // feature names are seeded from it.
 //
@@ -73,9 +74,9 @@ function readZip(buf) {
             await page.waitForTimeout(5000);
         }
 
-        // Pin mainworlds exactly as the regional panel would: its key is
-        // bodyKey(masterSeed, hexLabel, bodyNameOf(worldData.name)), and
-        // worldData is what the mainworld button hands to Open Map.
+        // Places on mainworlds exactly as the regional panel files them: under
+        // bodyNameOf(worldData.name), where worldData is what the mainworld
+        // button hands to Open Map.
         const pinned = await page.evaluate(() => {
             const want = { rtt: 1, rttMoon: 1, mgt2e: 1, t5: 1, ct: 1 };
             const out = {};
@@ -109,12 +110,11 @@ function readZip(buf) {
                 }
                 if (!cap) continue;
                 const panelName = TerrainPins.bodyNameOf(cap.name);
-                const label = 'Pin ' + slot;
-                const r = TerrainPins.setPin(TerrainPins.bodyKey(masterSeed, h, panelName), 0,
-                    { lat: 8, lon: 25, widthKm: 150, label });
+                const label = 'Place ' + slot;
+                const r = WorldPlaces.add(h, panelName, { lat: 8, lon: 25, cat: 'poi', name: label });
                 out[slot] = { h, ed, lunar, panelName, bodyName: mw.name, label, ok: r.ok };
             }
-            // One ordinary RTT body, pinned under its own name (unchanged path).
+            // One ordinary RTT body, its place under its own name (unchanged path).
             const rh = out.rtt && out.rtt.h;
             if (rh) {
                 const n = SystemViewer.normalizeSystem(hexStates.get(rh));
@@ -122,31 +122,30 @@ function readZip(buf) {
                 for (const w of n.worlds || []) { bodies.push(w); for (const m of w.moons || []) bodies.push(m); }
                 const other = bodies.find(w => w.type !== 'Mainworld' && w.name && ExportCore.canRenderImage(w) && !ExportCore.isAirless(w));
                 if (other) {
-                    const r = TerrainPins.setPin(TerrainPins.bodyKey(masterSeed, rh, TerrainPins.bodyNameOf(other.name)), 0,
-                        { lat: -12, lon: 60, widthKm: 150, label: 'Pin rttOther' });
-                    out.rttOther = { h: rh, ed: 'rtt', panelName: other.name, bodyName: other.name, label: 'Pin rttOther', ok: r.ok };
+                    const r = WorldPlaces.add(rh, TerrainPins.bodyNameOf(other.name), { lat: -12, lon: 60, cat: 'poi', name: 'Place rttOther' });
+                    out.rttOther = { h: rh, ed: 'rtt', panelName: other.name, bodyName: other.name, label: 'Place rttOther', ok: r.ok };
                 }
             }
             return out;
         });
-        check('an RTT mainworld was pinned under the panel\'s (system) name, which differs from its body name',
+        check('an RTT mainworld\'s place was filed under the panel\'s (system) name, which differs from its body name',
             pinned.rtt && pinned.rtt.ok && pinned.rtt.panelName !== pinned.rtt.bodyName, pinned.rtt);
         for (const k of ['mgt2e', 't5', 'ct']) {
-            check(`a ${k} mainworld was pinned (its panel name is its body name)`,
+            check(`a ${k} mainworld has a place (its panel name is its body name)`,
                 pinned[k] && pinned[k].ok && pinned[k].panelName === pinned[k].bodyName, pinned[k]);
         }
-        check('an ordinary RTT body was pinned under its own name', pinned.rttOther && pinned.rttOther.ok, pinned.rttOther);
+        check('an ordinary RTT body has a place under its own name', pinned.rttOther && pinned.rttOther.ok, pinned.rttOther);
         if (!pinned.rttMoon) console.log('note: no RTT lunar mainworld with an image in this subsector; that case is not exercised');
-        else check('an RTT lunar mainworld was pinned under the system name', pinned.rttMoon.ok && pinned.rttMoon.panelName !== pinned.rttMoon.bodyName, pinned.rttMoon);
+        else check('an RTT lunar mainworld\'s place was filed under the system name', pinned.rttMoon.ok && pinned.rttMoon.panelName !== pinned.rttMoon.bodyName, pinned.rttMoon);
 
-        // ExportCore sees every pin, under the body name the exporters pass.
+        // ExportCore sees every place, under the body name the exporters pass.
         const sees = await page.evaluate(p => {
             const o = {};
-            for (const [k, v] of Object.entries(p)) o[k] = ExportCore.pinnedSitesFor(v.h, v.bodyName).map(s => s.label);
+            for (const [k, v] of Object.entries(p)) o[k] = ExportCore.placeSheetsFor(v.h, v.bodyName, true).map(s => s.label);
             return o;
         }, pinned);
         for (const [k, v] of Object.entries(pinned)) {
-            check(`pinnedSitesFor(${k}) finds its pin by body name`, sees[k].length === 1 && sees[k][0] === v.label, sees[k]);
+            check(`placeSheetsFor(${k}) finds its place by body name`, sees[k].length === 1 && sees[k][0] === v.label, sees[k]);
         }
 
         // The exported RTT sheet is rendered under the in-app name: feature
@@ -156,14 +155,14 @@ function readZip(buf) {
             const n = SystemViewer.normalizeSystem(st);
             const w = (n.worlds || []).find(x => x.name === v.bodyName);
             if (!w) return { skipped: 'the RTT mainworld picked is a moon' };
-            const pin = ExportCore.pinnedSitesFor(v.h, v.bodyName)[0];
+            const pin = ExportCore.placeSheetsFor(v.h, v.bodyName, true)[0].place;
             const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
             const viaBody = b64(await ExportCore.renderRegionalSheet(w, v.h, v.bodyName, pin, 'w0'));
-            // With the pins moved off, nothing resolves: the explicit names render as given.
-            const saved = st.terrainPins; st.terrainPins = {};
+            // With the places (and any pins) moved off, nothing resolves: the explicit names render as given.
+            const saved = st.places, savedPins = st.terrainPins; st.places = {}; st.terrainPins = {};
             const asPanel = b64(await ExportCore.renderRegionalSheet(w, v.h, v.panelName, pin, 'w0'));
             const asBody = b64(await ExportCore.renderRegionalSheet(w, v.h, v.bodyName, pin, 'w0'));
-            st.terrainPins = saved;
+            st.places = saved; st.terrainPins = savedPins;
             return { sameAsPanel: viaBody === asPanel, differsFromBody: viaBody !== asBody };
         }, pinned.rtt);
         check('the exported RTT sheet is rendered under the in-app name (and the name changes the sheet)',
@@ -203,7 +202,7 @@ function readZip(buf) {
             const names = [...zip.keys()];
             for (const [k, v] of Object.entries(pinned)) {
                 const hit = names.filter(n => /\.png$/i.test(n) && n.includes(' - ' + v.label + ' ('));
-                check(`${fmt}: the ${k} pin "${v.label}" has its regional sheet in the export`, hit.length === 1, hit.length ? hit : names.filter(n => n.includes(v.h.split('-')[2])).slice(0, 6));
+                check(`${fmt}: the ${k} place "${v.label}" has its regional sheet in the export`, hit.length === 1, hit.length ? hit : names.filter(n => n.includes(v.h.split('-')[2])).slice(0, 6));
             }
         }
 

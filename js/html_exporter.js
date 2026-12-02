@@ -1078,16 +1078,17 @@ tbody tr:nth-child(even) { background:var(--panel);
                         files.push({ name: `${sub}/images/${fn}`, data: img });
                         worldImages.set(`w${wi}`, fn);
                     }
-                    // Regional survey sheets for PINNED sites only. Inside this
-                    // same gate on purpose: a sheet is the world image at finer
-                    // scale, so it must be withheld from a fogged world in
-                    // exactly the same circumstances — and being an image, not
-                    // generating it is the only way to withhold it.
-                    const pins = EC.pinnedSitesFor(hexId, w.name);
-                    for (const pin of pins) {
-                        const sheet = await EC.renderRegionalSheet(w, hexId, w.name, pin, `w${wi}`);
+                    // A regional survey sheet for every PLACE (v0.20.0; GM-only
+                    // ones in a Referee export only). Inside this same gate on
+                    // purpose: a sheet is the world image at finer scale, so it
+                    // must be withheld from a fogged world in exactly the same
+                    // circumstances — and being an image, not generating it is
+                    // the only way to withhold it.
+                    for (const sh of EC.placeSheetsFor(hexId, w.name, !_playerMode)) {
+                        const sheet = await EC.renderRegionalSheet(w, hexId, w.name, sh.place, `w${wi}`,
+                                                                   { places: sh.places });
                         if (!sheet) continue;
-                        const lbl = EC.sheetLabel(pin);
+                        const lbl = sh.label;
                         const sfn = EC.bodyFilename(systemName,
                             `${EC.worldDisplayName(w, wi, oLV)} - ${lbl}`, hexCode, 'png');
                         files.push({ name: `${sub}/images/${sfn}`, data: sheet });
@@ -1107,18 +1108,19 @@ tbody tr:nth-child(even) { background:var(--panel);
                             files.push({ name: `${sub}/images/${fn}`, data: img });
                             worldImages.set(`w${wi}m${mi}`, fn);
                         }
-                        // Sheets for sites pinned on a MOON. The image panel is
+                        // Sheets for places on a MOON. The image panel is
                         // body-agnostic — openBodyImagePanel offers Regional Maps
-                        // for any body — so a moon can hold pins, and before
-                        // 2026-09-21 they saved and were silently never exported.
-                        // Matters most for a LUNAR MAINWORLD, which is exactly the
-                        // moon a reader wants a survey of. Kept inside the moon
-                        // image's own gate, for the reason the worlds loop gives.
-                        const mPins = EC.pinnedSitesFor(hexId, m.name);
-                        for (const pin of mPins) {
-                            const sheet = await EC.renderRegionalSheet(m, hexId, m.name, pin, `w${wi}-m${mi}`);
+                        // for any body — so a moon can hold places (and once
+                        // held pins, which before 2026-09-21 saved and were
+                        // silently never exported). Matters most for a LUNAR
+                        // MAINWORLD, which is exactly the moon a reader wants a
+                        // survey of. Kept inside the moon image's own gate, for
+                        // the reason the worlds loop gives.
+                        for (const sh of EC.placeSheetsFor(hexId, m.name, !_playerMode)) {
+                            const sheet = await EC.renderRegionalSheet(m, hexId, m.name, sh.place, `w${wi}-m${mi}`,
+                                                                       { places: sh.places });
                             if (!sheet) continue;
-                            const lbl = EC.sheetLabel(pin);
+                            const lbl = sh.label;
                             const sfn = EC.bodyFilename(systemName,
                                 `${EC.worldDisplayName(w, wi, oLV)} - ${EC.moonDisplayName(m, mi, oLV)} - ${lbl}`,
                                 hexCode, 'png');

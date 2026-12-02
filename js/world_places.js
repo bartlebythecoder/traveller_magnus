@@ -4,11 +4,12 @@
 // WORLD_PLACES.JS — Named, categorised places on a world (v0.20.0, WP1)
 //
 // A PLACE is a named point of a given category (a starport, a city, a ruin, a
-// peak) at a lat/lon on one body. It is NOT a view: the framed regional maps in
-// terrain_pins.js are views, and the two are kept apart on purpose (spec D1,
-// directives/world_places_spec.md). A view may later be opened AT a place via
-// the optional `viewSlot`, but neither needs the other, and deleting one never
-// touches the other.
+// peak) at a lat/lon on one body. Since the v0.20.0 regional map rework places
+// also REPLACE pins (manifest §0.0.D): an older save's pins become places as
+// it loads (convertPins below), the regional map moves between places, and
+// every place gets a regional sheet in the exports. The old link from a place
+// to a pin slot, `viewSlot`, was dropped (ruling 6); a stored one is simply an
+// unknown field, kept on update like any other.
 //
 // MANUAL ONLY (spec D5). Nothing in this application creates or suggests a
 // place. Every record here was put there by the user.
@@ -287,8 +288,6 @@ const WorldPlaces = (() => {
         if (note) place.note = note;
         if (f.capital && CAPITAL_CATS.has(cat)) place.capital = true;
         if (f.gmOnly) place.gmOnly = true;
-        const slot = _cleanSlot(f.viewSlot);
-        if (slot != null) place.viewSlot = slot;
         place.seed         = f.seed || _currentSeed();
         place.fieldVersion = f.fieldVersion || _currentFieldVersion();
         place.createdAt    = f.createdAt || new Date().toISOString().slice(0, 10);
@@ -300,7 +299,7 @@ const WorldPlaces = (() => {
     // Returns { ok, place, reason }. Only the fields named in `patch` change;
     // fields this version does not know are kept. Moving a place (a new lat or
     // lon) re-anchors it on today's ground, so its seed and field version are
-    // refreshed and any stale flag clears. A `viewSlot` of null unlinks it.
+    // refreshed and any stale flag clears.
     function update(hexId, body, id, patch) {
         const st = _hexState(hexId);
         const bodyName = _bodyName(body);
@@ -327,10 +326,6 @@ const WorldPlaces = (() => {
         }
         if (has('gmOnly')) { if (q.gmOnly) p.gmOnly = true; else delete p.gmOnly; }
         if (has('capital')) { if (q.capital) p.capital = true; else delete p.capital; }
-        if (has('viewSlot')) {
-            const slot = _cleanSlot(q.viewSlot);
-            if (slot != null) p.viewSlot = slot; else delete p.viewSlot;
-        }
         // Capital belongs only to a city or town, whichever field changed.
         if (p.capital && !CAPITAL_CATS.has(p.cat)) delete p.capital;
 
@@ -340,7 +335,8 @@ const WorldPlaces = (() => {
         return { ok: true, place: _copy(p) };
     }
 
-    // Returns { ok, reason }. Leaves any view the place was linked to alone.
+    // Returns { ok, reason }. A converted pin's place stays deleted: the
+    // hex state's pinsConverted marker, not the place, records the conversion.
     function remove(hexId, body, id) {
         const st = _hexState(hexId);
         const bodyName = _bodyName(body);
@@ -350,18 +346,6 @@ const WorldPlaces = (() => {
         if (next.length === raw.length) return { ok: false, reason: 'That place no longer exists.' };
         _writeList(hexId, st, bodyName, next);
         return { ok: true };
-    }
-
-    // Unlinks every place on a body from a view slot, for when that view is
-    // cleared. The places themselves stay (spec §2).
-    function unlinkView(hexId, body, slot) {
-        const s = _cleanSlot(slot);
-        if (s == null) return 0;
-        let n = 0;
-        for (const p of list(hexId, body)) {
-            if (p.viewSlot === s) { update(hexId, body, p.id, { viewSlot: null }); n++; }
-        }
-        return n;
     }
 
     // The same test TerrainPins.mergeSites() makes for a pin: a place recorded
@@ -540,14 +524,167 @@ const WorldPlaces = (() => {
         return { ok: true, usage };
     }
 
+    // ── Pins become places (v0.20.0 regional map rework, Sean 2026-11-29) ───
+    //
+    // Pins are retired; places replace them (manifest §0.0.D, rulings 5 and
+    // 6). An older save's pins are turned into places as the file loads:
+    //   * each keeps its lat/lon, and its label as the name, or "Site N"
+    //     (slot + 1) when it had none — the name the export already used
+    //     (ExportCore.sheetLabel), so the exported sheets keep their names;
+    //   * category `poi` (Sean, 2026-11-29);
+    //   * the pin's seed and field version are carried over only if it had
+    //     them, so a pin that was stale stays flagged, and one with unknown
+    //     provenance stays unflagged, exactly as mergeSites() treated it;
+    //   * slot order is kept, after any places the body already had.
+    // state.terrainPins is NEVER touched (CLAUDE.md rule 6): it stays on the
+    // hex state, on load and on every later save.
+    //
+    // THE MARKER. state.pinsConverted = { "<body name>": [slot, ...] } records
+    // each pin that has been converted. It lives on the hex state, not on the
+    // place, so a converted place the user deletes is NOT re-created at the
+    // next load. Like places, it must never join HEX_VIEW_STATE_KEYS.
+    //
+    // Same body key as the pin. That keeps an RTT mainworld's pins, filed
+    // under the system name, under the name the panel files its places by.
+    //
+    // Returns the number of places made. Never throws on junk.
+    function convertPins(st) {
+        if (!st || typeof st !== 'object') return 0;
+        const pins = st.terrainPins;
+        if (!pins || typeof pins !== 'object' || Array.isArray(pins)) return 0;
+        let made = 0;
+        for (const bodyName of Object.keys(pins)) {
+            const slots = pins[bodyName];
+            if (!slots || typeof slots !== 'object' || Array.isArray(slots)) continue;
+            const doneRaw = st.pinsConverted && typeof st.pinsConverted === 'object'
+                         && !Array.isArray(st.pinsConverted) ? st.pinsConverted[bodyName] : null;
+            const done = new Set(Array.isArray(doneRaw) ? doneRaw.map(Number) : []);
+            const order = Object.keys(slots)
+                .map(k => _cleanSlot(k)).filter(s => s != null)
+                .sort((a, b) => a - b);
+            const fresh = [];
+            for (const slot of order) {
+                if (done.has(slot)) continue;
+                const pin = slots[String(slot)];
+                if (!pin || typeof pin !== 'object') continue;
+                // The exporter skipped a pin without numeric coordinates
+                // (pinnedSitesFor), so it never had a sheet; skip it here too.
+                if (typeof pin.lat !== 'number' || typeof pin.lon !== 'number') continue;
+                const lat = _cleanLat(pin.lat), lon = _cleanLon(pin.lon);
+                if (lat == null || lon == null) continue;
+                const existing = (_rawList(st, bodyName) || []).concat(fresh);
+                const place = {
+                    id:   _newId(existing),
+                    cat:  'poi',
+                    name: _cleanText(pin.label, NAME_MAX) || ('Site ' + (slot + 1)),
+                    lat, lon,
+                };
+                if (typeof pin.seed === 'string' && pin.seed) place.seed = pin.seed;
+                if (pin.fieldVersion != null) place.fieldVersion = pin.fieldVersion;
+                place.createdAt = (typeof pin.pinnedAt === 'string' && pin.pinnedAt)
+                    ? pin.pinnedAt : new Date().toISOString().slice(0, 10);
+                fresh.push(place);
+                done.add(slot);
+            }
+            if (!fresh.length) continue;
+            if (!st.places || typeof st.places !== 'object' || Array.isArray(st.places)) st.places = {};
+            st.places[bodyName] = (_rawList(st, bodyName) || []).concat(fresh);
+            if (!st.pinsConverted || typeof st.pinsConverted !== 'object' || Array.isArray(st.pinsConverted)) {
+                st.pinsConverted = {};
+            }
+            st.pinsConverted[bodyName] = Array.from(done).sort((a, b) => a - b);
+            made += fresh.length;
+        }
+        return made;
+    }
+
+    // ── Markers on a regional sheet (v0.20.0 regional map rework) ────────────
+    //
+    // ONE drawing of a place marker on a regional sheet, shared by the panel
+    // (terrain_panel.js drawPlaces) and the exporters (ExportCore
+    // renderRegionalSheet, ruling 7), so an exported sheet shows its markers
+    // exactly as the screen did. Drawn on top of a finished sheet, never inside
+    // the renderer.
+    //   g        2D context to draw on
+    //   places   the places to draw (the caller has already applied the GM filter)
+    //   o.proj     TerrainField.projector(field): toScreen(lat, lon) -> field px
+    //   o.toCanvas (fieldX, fieldY) -> canvas px
+    //   o.clip     { x, y, w, h }: the map plate on the canvas; nothing is drawn outside it
+    //   o.light    White Background (printMode)
+    // Returns how many markers fell inside the plate.
+    const MARKER_ICON_FONT  = '20px "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "DejaVu Sans", sans-serif';
+    const MARKER_LABEL_FONT = 'bold 15px "Share Tech Mono", "Courier New", monospace';
+    // A few symbols (the anchor among them) default to colour-emoji
+    // presentation, which ignores fillStyle; U+FE0E asks for the text form.
+    const _glyph = icon => (icon || '●') + '︎';
+
+    function drawSheetMarkers(g, places, o) {
+        if (!g || !Array.isArray(places) || !places.length || !o || !o.proj || !o.toCanvas || !o.clip) return 0;
+        const clip = o.clip, light = !!o.light;
+        const halo = light ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.85)';
+        const ink  = light ? '#111' : '#f0f4f4';
+        let n = 0;
+        g.save();
+        g.beginPath(); g.rect(clip.x, clip.y, clip.w, clip.h); g.clip();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.textBaseline = 'middle';
+        for (const p of places) {
+            if (!p || typeof p !== 'object') continue;
+            const lat = +p.lat, lon = +p.lon;
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+            const s = o.proj.toScreen(lat, lon);
+            if (!s.front) continue;
+            const c = o.toCanvas(s.x, s.y);
+            if (c.x < clip.x - 40 || c.y < clip.y - 40 ||
+                c.x > clip.x + clip.w + 40 || c.y > clip.y + clip.h + 40) continue;
+            if (c.x >= clip.x && c.y >= clip.y && c.x <= clip.x + clip.w && c.y <= clip.y + clip.h) n++;
+            const cat = categoryOf(p.cat);
+            if (p.capital) {
+                g.beginPath(); g.arc(c.x, c.y, 13, 0, Math.PI * 2);
+                g.strokeStyle = halo; g.lineWidth = 4.5; g.stroke();
+                g.strokeStyle = cat.color; g.lineWidth = 2; g.stroke();
+            }
+            g.font = MARKER_ICON_FONT; g.textAlign = 'center';
+            g.lineJoin = 'round';
+            g.strokeStyle = light ? 'rgba(0,0,0,0.8)' : 'rgba(0,0,0,0.9)';
+            g.lineWidth = 4;
+            g.strokeText(_glyph(cat.icon), c.x, c.y);
+            g.fillStyle = cat.color;
+            g.fillText(_glyph(cat.icon), c.x, c.y);
+            const label = (p.name && String(p.name).trim()) || cat.label;
+            g.font = MARKER_LABEL_FONT;
+            const tw = g.measureText(label).width;
+            const flipLeft = c.x + 15 + tw > clip.x + clip.w - 4;
+            g.textAlign = flipLeft ? 'right' : 'left';
+            const tx = flipLeft ? c.x - 15 : c.x + 15;
+            g.strokeStyle = halo; g.lineWidth = 3.5;
+            g.strokeText(label, tx, c.y);
+            g.fillStyle = ink;
+            g.fillText(label, tx, c.y);
+        }
+        g.restore();
+        return n;
+    }
+
+    // Converts every hex in hexStates. Returns the ids of the hexes changed,
+    // so a loader can write just those back to the autosave.
+    function convertAllPins() {
+        const changed = [];
+        try {
+            if (typeof hexStates === 'undefined' || !hexStates || !hexStates.forEach) return changed;
+            hexStates.forEach((st, hexId) => { if (convertPins(st)) changed.push(hexId); });
+        } catch (e) { console.warn('[places] pin conversion failed:', e); }
+        return changed;
+    }
+
     return {
         CORE_CATEGORIES: CORE.map(c => Object.freeze(Object.assign({}, c))),
         GROUPS: GROUPS.map(g => Object.freeze(Object.assign({}, g))),
         CAPITAL_CATS: Array.from(CAPITAL_CATS),
         NAME_MAX, CAT_LABEL_MAX, CAT_ICON_MAX, CAT_DEFAULT_ICON, CAT_DEFAULT_COLOR,
         isCoreKey, categoryOf,
-        list, get, bodiesWithPlaces, add, update, remove, unlinkView,
-        staleness,
+        list, get, bodiesWithPlaces, add, update, remove,
+        staleness, convertPins, convertAllPins, drawSheetMarkers,
         customCategories, usageCount, addCategory, updateCategory, removeCategory,
     };
 })();

@@ -212,9 +212,63 @@ function mulberry32(a) {
     }
 }
 
+// Purges our own OTU TravellerMap cache keys from localStorage (`otu_cache_*`,
+// `otu_meta_*`) so a 35-sector Imperium import cannot permanently saturate the
+// browser's ~5 MB origin quota. When expiredOnly is true, only entries older
+// than 24 h (or corrupt JSON) are removed; when false, all OTU cache entries
+// are evicted to reclaim space on QuotaExceededError.
+function purgeOtuLocalStorageCache(expiredOnly) {
+    const TTL = 24 * 60 * 60 * 1000;
+    let removed = 0;
+    try {
+        const toRemove = [];
+        const now = Date.now();
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k || (!k.startsWith('otu_cache_') && !k.startsWith('otu_meta_'))) continue;
+            if (!expiredOnly) { toRemove.push(k); continue; }
+            try {
+                const entry = JSON.parse(localStorage.getItem(k));
+                if (!entry || !entry.timestamp || (now - entry.timestamp > TTL)) toRemove.push(k);
+            } catch (e) {
+                toRemove.push(k);
+            }
+        }
+        for (const k of toRemove) {
+            localStorage.removeItem(k);
+            removed++;
+        }
+    } catch (e) { /* storage blocked */ }
+    return removed;
+}
+
+// Writes a preference to localStorage without ever aborting a map load or
+// settings change if the browser's storage quota is full or storage is blocked.
+function safeLocalStorageSet(key, value) {
+    try {
+        localStorage.setItem(key, value);
+        return true;
+    } catch (e) {
+        if (purgeOtuLocalStorageCache(false) > 0) {
+            try {
+                localStorage.setItem(key, value);
+                return true;
+            } catch (e2) {
+                console.warn(`[Storage] Could not save "${key}": ${e2.message}`);
+                return false;
+            }
+        }
+        console.warn(`[Storage] Could not save "${key}": ${e.message}`);
+        return false;
+    }
+}
+
+// Clean up any expired (>24 h) OTU cache entries on startup.
+purgeOtuLocalStorageCache(true);
+
 function setRandomSeed(seedString) {
     masterSeed = seedString || "TravellerMagnus";
-    localStorage.setItem('traveller_gen_seed', masterSeed);
+    safeLocalStorageSet('traveller_gen_seed', masterSeed);
     rng = mulberry32(hashString(masterSeed));
     usedNames.clear(); // Important: reset used names on seed change
     console.log(`Master Seed set to: "${masterSeed}" (RNG and Names Reset)`);

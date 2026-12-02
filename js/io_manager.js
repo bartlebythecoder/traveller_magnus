@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // IO_MANAGER.JS - File Saving, Loading, and Sector Exports
 // ============================================================================
 
@@ -562,19 +562,19 @@ function applyLoadedSettings(settings) {
     window.borderFillEnabled = borderFillEnabled;
     const borderFillEl = document.getElementById('toggle-border-fill');
     if (borderFillEl) borderFillEl.checked = borderFillEnabled;
-    localStorage.setItem('traveller_border_fill', String(borderFillEnabled));
+    safeLocalStorageSet('traveller_border_fill', String(borderFillEnabled));
 
     const borderNamesEnabled = s.borderNamesEnabled ?? false;
     window.borderNamesEnabled = borderNamesEnabled;
     const borderNamesEl = document.getElementById('toggle-border-names');
     if (borderNamesEl) borderNamesEl.checked = borderNamesEnabled;
-    localStorage.setItem('traveller_border_names', String(borderNamesEnabled));
+    safeLocalStorageSet('traveller_border_names', String(borderNamesEnabled));
 
     const regionNamesEnabled = s.regionNamesEnabled ?? false;
     window.regionNamesEnabled = regionNamesEnabled;
     const regionNamesEl = document.getElementById('toggle-region-names');
     if (regionNamesEl) regionNamesEl.checked = regionNamesEnabled;
-    localStorage.setItem('traveller_region_names', String(regionNamesEnabled));
+    safeLocalStorageSet('traveller_region_names', String(regionNamesEnabled));
 
     // Missing key = ON, for saves made before v0.18.3 (Sean, 2026-11-14) --
     // unlike terrainClimateCodes below. Only an explicit saved false turns it off.
@@ -582,7 +582,7 @@ function applyLoadedSettings(settings) {
     window.ringedGasGiantSatellites = ringedGG;
     const ringedGGEl = document.getElementById('toggle-ringed-gg');
     if (ringedGGEl) ringedGGEl.checked = ringedGG;
-    localStorage.setItem('traveller_ringed_gg_satellites', String(ringedGG));
+    safeLocalStorageSet('traveller_ringed_gg_satellites', String(ringedGG));
 
     // Map legend (v0.18.3): only an explicit saved true turns it on, so maps
     // saved before it existed open without one.
@@ -596,13 +596,13 @@ function applyLoadedSettings(settings) {
     window.rttShowIndustry = rttShowIndustry;
     const rttIndustryEl = document.getElementById('toggle-rtt-industry');
     if (rttIndustryEl) rttIndustryEl.checked = rttShowIndustry;
-    localStorage.setItem('traveller_rtt_show_industry', String(rttShowIndustry));
+    safeLocalStorageSet('traveller_rtt_show_industry', String(rttShowIndustry));
 
     const borderMinSystems = s.borderMinSystems ?? 20;
     window.borderMinSystems = borderMinSystems;
     const borderMinEl = document.getElementById('input-border-min-systems');
     if (borderMinEl) borderMinEl.value = borderMinSystems;
-    localStorage.setItem('traveller_border_min_systems', String(borderMinSystems));
+    safeLocalStorageSet('traveller_border_min_systems', String(borderMinSystems));
 
     // --- Planet rendering ---
     // No localStorage mirror for this one, unlike its neighbours: the terrain
@@ -640,7 +640,7 @@ function applyLoadedSettings(settings) {
     if (continentDefEl) continentDefEl.value = continentDef;
     const continentDefVal = document.getElementById('continent-def-val');
     if (continentDefVal) continentDefVal.textContent = continentDef.toFixed(2);
-    localStorage.setItem('traveller_planet_continent_def', String(continentDef));
+    safeLocalStorageSet('traveller_planet_continent_def', String(continentDef));
 
     const coastlineComp = s.planetCoastlineComplexity ?? 0.45;
     window.planetCoastlineComplexity = coastlineComp;
@@ -648,68 +648,68 @@ function applyLoadedSettings(settings) {
     if (coastlineCompEl) coastlineCompEl.value = coastlineComp;
     const coastlineCompVal = document.getElementById('coastline-comp-val');
     if (coastlineCompVal) coastlineCompVal.textContent = coastlineComp.toFixed(2);
-    localStorage.setItem('traveller_planet_coastline_comp', String(coastlineComp));
+    safeLocalStorageSet('traveller_planet_coastline_comp', String(coastlineComp));
 
     // --- Generation settings ---
     const popMax = s.generationPopMax ?? 20;
     window.generationPopMax = popMax;
     const popMaxEl = document.getElementById('input-pop-max');
     if (popMaxEl) popMaxEl.value = popMax;
-    localStorage.setItem('traveller_gen_pop_max', String(popMax));
+    safeLocalStorageSet('traveller_gen_pop_max', String(popMax));
 
     const popMod = s.generationPopMod ?? 0;
     window.generationPopMod = popMod;
     const popModEl = document.getElementById('input-pop-mod');
     if (popModEl) popModEl.value = popMod;
-    localStorage.setItem('traveller_gen_pop_mod', String(popMod));
+    safeLocalStorageSet('traveller_gen_pop_mod', String(popMod));
 
     const tlMax = s.generationTlMax ?? 20;
     window.generationTlMax = tlMax;
     const tlMaxEl = document.getElementById('input-tl-max');
     if (tlMaxEl) tlMaxEl.value = tlMax;
-    localStorage.setItem('traveller_gen_tl_max', String(tlMax));
+    safeLocalStorageSet('traveller_gen_tl_max', String(tlMax));
 
     const tlMod = s.generationTlMod ?? 0;
     window.generationTlMod = tlMod;
     const tlModEl = document.getElementById('input-tl-mod');
     if (tlModEl) tlModEl.value = tlMod;
-    localStorage.setItem('traveller_gen_tl_mod', String(tlMod));
+    safeLocalStorageSet('traveller_gen_tl_mod', String(tlMod));
 
     const useRealisticStellar = s.generationUseRealisticStellar ?? false;
     window.generationUseRealisticStellar = useRealisticStellar;
     const realisticStellarEl = document.getElementById('input-use-realistic-stellar');
     if (realisticStellarEl) realisticStellarEl.checked = useRealisticStellar;
-    localStorage.setItem('traveller_gen_use_realistic_stellar', String(useRealisticStellar));
+    safeLocalStorageSet('traveller_gen_use_realistic_stellar', String(useRealisticStellar));
 
     const useTlFloor = s.generationUseTlFloor ?? false;
     window.generationUseTlFloor = useTlFloor;
     const tlFloorEl = document.getElementById('input-use-tl-floor');
     if (tlFloorEl) tlFloorEl.checked = useTlFloor;
-    localStorage.setItem('traveller_gen_use_tl_floor', String(useTlFloor));
+    safeLocalStorageSet('traveller_gen_use_tl_floor', String(useTlFloor));
 
     const rttSettlement = s.generationRttSettlement ?? 2;
     window.generationRttSettlement = rttSettlement;
     const rttSettlementEl = document.getElementById('input-rtt-settlement');
     if (rttSettlementEl) rttSettlementEl.value = rttSettlement;
-    localStorage.setItem('traveller_gen_rtt_settlement', String(rttSettlement));
+    safeLocalStorageSet('traveller_gen_rtt_settlement', String(rttSettlement));
 
     const rttTL = s.generationRttTL ?? 15;
     window.generationRttTL = rttTL;
     const rttTlEl = document.getElementById('input-rtt-tl');
     if (rttTlEl) rttTlEl.value = rttTL;
-    localStorage.setItem('traveller_gen_rtt_tl', String(rttTL));
+    safeLocalStorageSet('traveller_gen_rtt_tl', String(rttTL));
 
     const starportMax = s.generationStarportMax || 'A';
     window.generationStarportMax = starportMax;
     const starportMaxEl = document.getElementById('input-starport-max');
     if (starportMaxEl) starportMaxEl.value = starportMax;
-    localStorage.setItem('traveller_gen_starport_max', starportMax);
+    safeLocalStorageSet('traveller_gen_starport_max', starportMax);
 
     const starportMod = s.generationStarportMod ?? 0;
     window.generationStarportMod = starportMod;
     const starportModEl = document.getElementById('input-starport-mod');
     if (starportModEl) starportModEl.value = starportMod;
-    localStorage.setItem('traveller_gen_starport_mod', String(starportMod));
+    safeLocalStorageSet('traveller_gen_starport_mod', String(starportMod));
 }
 
 function applyLoadedMapData(parsedData) {

@@ -31,7 +31,7 @@ in this document, not a neutral act.
 
 ---
 **Version:** **v0.20.0 ready to ship** (2026-12-02; `APP_VERSION` set, splash banner "New: Place
-Starports on Regional Maps", `changelog.md` and `README.md` dated `2026-12-02` with items 1–13
+Starports on Regional Maps", `changelog.md` and `README.md` dated `2026-12-02` with items 1–14
 identical, `faq.md` updated with new §15 World Places; Sean shipping manually). Its subject is
 **World Places release 1** (§0.0.D, `directives/world_places_spec.md`). Last releases:
 **v0.19.0.2** (2026-11-28: terrain field version 3, corrected regional terrain), **v0.19.0.1** (2026-11-24: Expand
@@ -92,7 +92,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
 
 **v0.20.0 is built and documented, ready for Sean to ship manually** (2026-12-02: `APP_VERSION`
 set, splash banner "New: Place Starports on Regional Maps", `changelog.md` and `README.md` dated
-`2026-12-02` with items 1–13 identical, `faq.md` updated for v0.20.0). **Its subject is World
+`2026-12-02` with items 1–14 identical, `faq.md` updated for v0.20.0). **Its subject is World
 Places**: release 1 and the **regional map rework** (steps 1–5 plus typed coordinates on the
 locator) are all built and checked. Everything under "Rulings" in this section is
 **decided; do not re-derive or re-litigate it.** Sean commits by hand — ask him what is
@@ -223,6 +223,12 @@ gate for any terrain change. What exists now:
   `changelog.md` and `README.md` (synced to `2026-12-02`, identical) and updated `faq.md` (new
   §15 *World Places*, old §15–§20 renumbered to §16–§21, updated §5/§6/§13/§14/§18, all 47
   internal anchors verified).
+* **Safe `localStorage` writes & OTU cache purge (2026-12-02): DONE.** `safeLocalStorageSet` and
+  `purgeOtuLocalStorageCache` in `js/core.js` (used by `core.js`, `io_manager.js`, `ui_menus.js`):
+  purges expired (>24 h) `otu_cache_*` / `otu_meta_*` entries on startup, evicts live OTU cache
+  and retries once on `QuotaExceededError`, and never aborts a map load or setting toggle when
+  `localStorage` is full (never touches other apps' keys on shared GitHub Pages origins). Added
+  as v0.20.0 item 14 in `changelog.md` and `README.md`.
 
 From a brainstorm on the regional map interface. Sean finds it cumbersome; more observations
 may follow. **These rulings replace spec D1 ("places are separate from views") and spec §8

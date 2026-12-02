@@ -81,6 +81,10 @@
             }
             // Absent for anyone upgrading from before v0.18.1.4 -> none named.
             window.subsectorNames = normalizeSubsectorNames(appState.subsectorNames);
+            // Absent for anyone upgrading from before v0.20.0 -> no custom categories.
+            window.placeCategories = normalizePlaceCategories(appState.placeCategories);
+            // Absent for anyone upgrading from before v0.20.0 -> keep the browser's seed.
+            applySavedMasterSeed(appState.masterSeed);
 
             // Restore routeDefinitions, or migrate from legacy segments if missing
             if (Array.isArray(appState.routeDefinitions) && appState.routeDefinitions.length > 0) {
@@ -132,6 +136,18 @@
 
             if (hexCount > 0) {
                 console.log(`[DB] Loaded ${hexCount} hex(es) from IndexedDB (gridWidth=${gridWidth}, gridHeight=${gridHeight}).`);
+            }
+
+            // Pins are retired (v0.20.0): an autosave from before then still
+            // holds pins, which become places here, as in a file load. The
+            // changed hexes are written back so the new place ids stay put
+            // across reloads. terrainPins is left on each state (rule 6).
+            if (window.WorldPlaces && typeof WorldPlaces.convertAllPins === 'function') {
+                const conv = WorldPlaces.convertAllPins();
+                if (conv.length) {
+                    console.log(`[DB] Converted pinned sites to places in ${conv.length} hex(es).`);
+                    saveHexes(conv);
+                }
             }
             return hexCount > 0;
 
@@ -189,23 +205,19 @@
     // -------------------------------------------------------------------------
     // Full sync: replace every hex record with the current in-memory hexStates.
     // Used after JSON load, undo/redo, and Universe import.
+    //
+    // The clear and the writes share ONE transaction, so the sync is
+    // all-or-nothing. They used to be two: a reload or close between them (the
+    // browser drops an unfinished transaction) left the autosave EMPTY, and the
+    // map came back with 0 hexes. Now an interrupted sync keeps the previous
+    // autosave whole. Check: utilities/autosave_race_check.js.
     // -------------------------------------------------------------------------
     async function syncAllHexes() {
         try {
-            const db = await _openDB();
-
-            // Clear all existing hex records in one transaction
-            await new Promise((resolve, reject) => {
-                const tx  = db.transaction(STORE_HEX, 'readwrite');
-                const req = tx.objectStore(STORE_HEX).clear();
-                tx.oncomplete = resolve;
-                req.onerror   = reject;
-            });
-
-            // Write the current in-memory state
-            const db2   = await _openDB();
-            const tx    = db2.transaction(STORE_HEX, 'readwrite');
+            const db    = await _openDB();
+            const tx    = db.transaction(STORE_HEX, 'readwrite');
             const store = tx.objectStore(STORE_HEX);
+            store.clear();
             for (const [hexId, state] of hexStates) {
                 store.put(stripHexViewState(state), hexId);
             }
@@ -413,6 +425,32 @@
     }
 
     // -------------------------------------------------------------------------
+    // Persist custom place categories (window.placeCategories, a map-level list).
+    // -------------------------------------------------------------------------
+    async function savePlaceCategories() {
+        try {
+            const db = await _openDB();
+            const tx = db.transaction(STORE_APP, 'readwrite');
+            tx.objectStore(STORE_APP).put(window.placeCategories || [], 'placeCategories');
+        } catch (err) {
+            console.warn('[DB] savePlaceCategories failed:', err);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Persist the master seed (v0.20.0, WP11). setRandomSeed() calls this.
+    // -------------------------------------------------------------------------
+    async function saveMasterSeed() {
+        try {
+            const db = await _openDB();
+            const tx = db.transaction(STORE_APP, 'readwrite');
+            tx.objectStore(STORE_APP).put(masterSeed, 'masterSeed');
+        } catch (err) {
+            console.warn('[DB] saveMasterSeed failed:', err);
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Wipe the entire database.
     // Called by Clear Canvas and before the bulk OTU imports (Universe /
     // Neighbourhood). The bulk imports pass keepTsvCache so the sector
@@ -450,6 +488,8 @@
         saveRegionPaths,
         saveSectorNames,
         saveSubsectorNames,
+        savePlaceCategories,
+        saveMasterSeed,
         clearDB,
         getTsvCache,
         putTsvCache

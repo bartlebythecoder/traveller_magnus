@@ -514,6 +514,7 @@
         hexStates.clear();
         window.sectorNames        = {};
         window.subsectorNames     = {};
+        window.placeCategories    = [];
         window.sectorRoutes       = [];
         window.routeDefinitions   = (typeof getDefaultRouteDefinitions === 'function') ? getDefaultRouteDefinitions() : [];
         window.undoStack          = [];

@@ -22,12 +22,13 @@ For a deep dive on routes specifically, see the [Route Manager Help Manual](help
 12. [How do I create automated routes?](#12-how-do-i-create-automated-routes)
 13. [How do I get world images?](#13-how-do-i-get-world-images)
 14. [How do I get regional surface maps?](#14-how-do-i-get-regional-surface-maps)
-15. [How do I draw borders and regions?](#15-how-do-i-draw-borders-and-regions)
-16. [How do I filter and colour the map?](#16-how-do-i-filter-and-colour-the-map)
-17. [How do I make a players' version?](#17-how-do-i-make-a-players-version)
-18. [How do I change how the map looks?](#18-how-do-i-change-how-the-map-looks)
-19. [What happens to my trade codes when I expand a system?](#19-what-happens-to-my-trade-codes-when-i-expand-a-system)
-20. [Where can I send feedback?](#20-where-can-i-send-feedback)
+15. [How do I add starports, cities and other places to a world?](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
+16. [How do I draw borders and regions?](#16-how-do-i-draw-borders-and-regions)
+17. [How do I filter and colour the map?](#17-how-do-i-filter-and-colour-the-map)
+18. [How do I make a players' version?](#18-how-do-i-make-a-players-version)
+19. [How do I change how the map looks?](#19-how-do-i-change-how-the-map-looks)
+20. [What happens to my trade codes when I expand a system?](#20-what-happens-to-my-trade-codes-when-i-expand-a-system)
+21. [Where can I send feedback?](#21-where-can-i-send-feedback)
 
 ---
 
@@ -60,7 +61,7 @@ Run the stages yourself, which lets you stop and inspect (or hand-edit) between 
    giants, and moons around that mainworld. It replaces any system already in the hex,
    whichever edition built it (a warning lists them first), but keeps the mainworld. CT, MgT2E
    and T5 also ask how to treat the mainworld's existing trade codes (see
-   [question 19](#19-what-happens-to-my-trade-codes-when-i-expand-a-system)). (The fourth entry, **RTT (Re-run Biographer Only)**,
+   [question 20](#20-what-happens-to-my-trade-codes-when-i-expand-a-system)). (The fourth entry, **RTT (Re-run Biographer Only)**,
    is different: on a system RTT has already built, it re-rolls each body's physical biography
    and social stats while leaving the stars and orbits alone. RTT systems themselves come from
    the **BOTTOM UP** commands.)
@@ -243,7 +244,7 @@ data**, the sector-level record from TravellerMap. You can get the rest of the s
   moons, rings and belts as the Traveller wiki published them.
 - **Everything else:** select the world and run one of the **EXPAND SYSTEM** commands. This
   *generates* a new system that fits the imported UWP and, by default, its trade codes (see
-  [question 19](#19-what-happens-to-my-trade-codes-when-i-expand-a-system)). It doesn't download
+  [question 20](#20-what-happens-to-my-trade-codes-when-i-expand-a-system)). It doesn't download
   or look up anything.
 
 ### Wiki-published systems (planets & moons)
@@ -302,8 +303,11 @@ switching machines loses it.
 ### Manual (JSON file)
 
 **Settings → Map Files → Save Map JSON** writes the entire map — every hex, all generated system
-detail, routes, borders, regions, filter rules, aesthetics, and settings — to a file on your
-hard drive. **Load Map JSON** reads it back.
+detail, places and custom place categories, routes, borders, regions, filter rules, aesthetics,
+the **Generation Seed**, and settings — to a file on your hard drive. **Load Map JSON** reads it
+back and puts the saved **Generation Seed** back in Settings, so names, world images, and places
+come out the same in any browser or machine. (Maps saved before v0.20.0 still open under whatever
+seed you already have.)
 
 This is the real backup, and the only thing that survives a browser reset or moves between
 machines. Save often, and always save right after a long import or a big generation run.
@@ -329,7 +333,7 @@ Yes, in several formats depending on what the recipient needs.
 
 | Format | Where | What it carries | Good for |
 |---|---|---|---|
-| **Map JSON** | Settings → Map Files → Save Map JSON | Everything — all hexes, full system detail, routes, borders, regions, filters, settings | Sharing with another user of this app. Nothing is lost. |
+| **Map JSON** | Settings → Map Files → Save Map JSON | Everything — all hexes, full system detail, places and custom categories, routes, borders, regions, filters, generation seed, settings | Sharing with another user of this app. Nothing is lost. |
 | **Sector (.tsv)** | Settings → Import / Export → Export Sector (.tsv) | One sector's world records: UWP, bases, trade codes, zones, allegiance, stellar data, and the Ix / Ex / Cx extensions | TravellerMap, and virtually every other Traveller tool. Universal, but system detail below the mainworld is not represented. |
 | **Metadata (.xml)** | Settings → Import / Export → Export Metadata (.xml) | Routes, borders, and regions in TravellerMap's metadata format | Publishing your route network or political boundaries for use with TravellerMap. |
 | **Wiki (ZIP)** | Settings → Import / Export → Export Wiki | Either an **Obsidian** vault (one cross-linked Markdown file per star, world, and moon) or an **HTML website** (one page per system), plus a subsector index and map | Handing a subsector to players, or to anyone without the app. Obsidian reads as plain Markdown; the HTML version opens in any browser. |
@@ -339,11 +343,12 @@ Yes, in several formats depending on what the recipient needs.
 - **Format**: *Obsidian Wiki (Markdown)* or *HTML Website*. For HTML, extract every subsector of
   a sector into the same folder so the links between them work.
 - **Version**: *Referee* (everything) or *Players* (fog of war; see
-  [question 17](#17-how-do-i-make-a-players-version))
+  [question 18](#18-how-do-i-make-a-players-version))
 - **Sector** and **Subsector**
 - **Include world images**, with a **World Image Projection** choice (see
   [question 13](#13-how-do-i-get-world-images)) and **Skip airless worlds** (atmosphere 0,
-  hydrographics 0), which is on by default
+  hydrographics 0), which is on by default. Worlds with [places](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
+  also get one regional survey sheet per place.
 - **System Images**: the *System sheet* (default; see
   [question 9](#9-how-do-i-see-system-maps-and-details)), the *Orrery*, *both*, or *None*
 - **Subsector details in subfolders** (Obsidian only; HTML always uses subfolders)
@@ -394,7 +399,7 @@ Type your changes and click **Save**. **Cancel** discards them.
 Values you type by hand are respected: the app tracks which fields you edited and won't overwrite
 them the next time that system is regenerated or re-expanded. Trade codes are the one field you
 decide on each time you expand; see
-[question 19](#19-what-happens-to-my-trade-codes-when-i-expand-a-system).
+[question 20](#20-what-happens-to-my-trade-codes-when-i-expand-a-system).
 
 Below the fields, a set of accordion sections shows the read-only generated detail for that
 system — physical data, socioeconomics, and the full body-by-body system inventory, one section
@@ -635,7 +640,15 @@ to choose from:
 Switch freely between them — the terrain is identical, only the projection changes. The map is
 captioned with the world's name, hex ID, and UWP.
 
-**Download Map** saves the current view as a JPEG named after the world.
+If the world has [places](#15-how-do-i-add-starports-cities-and-other-places-to-a-world), they
+appear on both the globe view and all four flat projections. **Show places** (ticked by default)
+toggles them on and off, and **Show GM-only places** (unticked by default) reveals GM-only
+places. Where several places share the same spot, names are left off to avoid clutter, and a note
+warns you if Mercator or Diamond cannot show a place near the poles or edges.
+
+**Download Map** saves the current view as a JPEG named after the world, matching what you see on
+screen — with or without places, and with GM-only places included only while **Show GM-only
+places** is ticked.
 
 ### Bulk export
 
@@ -684,14 +697,22 @@ the **System** accordion and its flat map carries the same button.
 
 ### Moving around
 
+A regional sheet opens on the world's **first visible (non-GM-only) place**, or at `0°, 0°` when
+there is none. From there you can move around in three ways:
+
 - **Drag the sheet** to pan. The terrain is anchored to the world, so the ground under the cursor is
   the same ground wherever you drag it — panning reframes the view, it does not generate a new
   landscape.
 - **Click the small world map** under **LOCATION** to open the full-world locator. This is a large
-  map of the whole planet showing a 30° graticule, your five site slots, and the current survey
-  window as a red reticle. Latitude and longitude are read out at the bottom right as you move the
-  cursor. Click to place the survey window there and close the locator; **Esc** or **Cancel** backs
-  out without moving anything.
+  map of the whole planet showing a 30° graticule, your places, and the current survey window as a
+  red reticle. Latitude and longitude are read out at the bottom right as you move the cursor.
+  Click anywhere on the map to place the survey window there and close the locator — or type a
+  **Lat °N** (`-90` to `90`) and **Lon °E** (`-180` to `180`) in the bottom bar and click **Go**
+  (or press **Enter**) to jump to exact coordinates. **Esc** or **Close** backs out without moving
+  anything.
+- **Click Go** beside any entry in the **PLACES** list (see
+  [question 15](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)) to jump straight to
+  that place.
 
 The small map is a preview, not a picker. At 200 pixels for 360° of longitude, one of its pixels is
 roughly the width of the entire survey window — which is why clicking it opens the large map rather
@@ -699,19 +720,6 @@ than jumping straight to a location.
 
 There is no zoom, deliberately. Landform size and steepness are properties of the planet rather than
 of the framing, so magnifying the window changed almost nothing you could see.
-
-### Sites and pins
-
-**SITES** lists five slots. An unpinned slot holds an automatically chosen location — the five most
-dramatic stretches of dry land on the world, kept at least 25° apart, as a starting shortlist of
-places worth surveying.
-
-- **Go** jumps the sheet to that slot.
-- **Pin** overwrites the slot with wherever the sheet is now, and names it.
-- **×** clears a pin and hands the slot back to its automatic location.
-
-Five pins per body is the limit. **Pins are saved inside the map**, so they travel with a saved
-`.json` file, ride the automatic browser save, and survive moving to another machine.
 
 ### What the controls do
 
@@ -733,8 +741,11 @@ Because it could not do anything, and the box says which reason applies:
 
 ### Where are the cities, roads and starports?
 
-Deliberately absent. A regional map shows landscape and physical features only, and names only
-natural ones. Anything built is a job for a finer, site-scale tier that does not exist yet.
+Nothing built is generated automatically — a regional map draws natural landscape and names
+physical landforms only. To put **starports, cities, bases, ruins and other sites** onto a world,
+add them as **Places** (see
+[question 15](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)). Roads and street
+grids are not drawn.
 
 ### Classic vs Tectonic
 
@@ -757,8 +768,9 @@ model it was saved with, and a new map starts on Tectonic.
 
 It makes regional maps match the world image you opened them from, so coastlines, seas and land
 line up. New maps have it on. Maps saved before v0.19.0.2 open with it off, so their regional maps
-stay as they were. Tick it unless you have pinned sites on an older map that you want to keep
-looking the same. World images are not affected.
+stay as they were. Tick it unless you have places (or converted pins) on an older map that you want
+to keep looking the same — toggling it rebuilds the regional terrain underneath them and flags
+existing places with **⚠**. World images are not affected.
 
 ### Do trade or climate codes change a world image?
 
@@ -774,7 +786,7 @@ A **Tz** world (a planet tidally locked to its star) with an atmosphere is split
 desert **Baked Lands** on the side facing the star (its old seabeds become dry basins), ice-bound
 **Frozen Lands** on the far side (its seas become ice fields), and a **Twilight** ring 1,000 km wide
 between them that keeps its normal seas, coasts and land. The Baked side is the lit western half of
-the world image, and there are no polar caps. Regional maps follow the pin: one on the Baked side is
+the world image, and there are no polar caps. Regional maps follow the location: one on the Baked side is
 a desert survey, one on the Frozen side an ice survey. **Lk** (locked) moons are not split — T5 gives
 satellites no Twilight Zone. Other editions
 already draw from their own temperatures, so the box does not change their climates.
@@ -788,23 +800,28 @@ never uses trade or climate codes.
 
 ### Do regional maps appear in exports?
 
-Yes, for **pinned sites only**; an unpinned slot exports nothing. **Export Wiki**, in both its
-Obsidian and HTML formats, adds a **Regional Surveys** section to any world that has pins, with
-one full sheet per pin.
+Yes — **Export Wiki**, in both its Obsidian and HTML formats, adds a **Regional Surveys** section
+to any world whose image is exported and that has
+[places](#15-how-do-i-add-starports-cities-and-other-places-to-a-world), with one full survey sheet
+per place. Each sheet is named after its place and shows that place's marker along with every other
+visible place that falls inside the window.
 
-Sheets follow the **Include world images** toggle, and obey fog of war on exactly the same terms: a
-sheet is the world image at a finer scale, so a world hidden from the reader does not get one.
+Sheets follow the **Include world images** toggle and obey fog of war on the same terms. In a
+**Players** export, **GM-only places** get no survey sheet and are left off every other sheet.
 
 ### Saving a single sheet
 
-**Download PNG** saves the sheet as displayed, named after the world and its coordinates.
+**Download PNG** saves the sheet as displayed, named after the world and its coordinates — with
+visible places included, and GM-only places left out unless **Show GM-only places** is ticked.
 
-### One of my sites has turned amber
+### One of my places has turned amber (⚠)
 
-That pin was made under a different map seed. A pin stores a latitude and longitude, not a picture,
-and the surface is rebuilt from the seed every time you view it — so under a new seed the
-coordinates are still valid but the ground beneath them is not the ground you pinned. The pin is
-flagged rather than hidden; hover it for the details, then re-pin or clear it.
+The terrain underneath that place has changed since it was set down — either the map's **Generation
+Seed** changed, or **Corrected regional terrain** was toggled. A place stores a latitude and
+longitude rather than a picture, and the surface is rebuilt from the seed every time you view it, so
+the coordinates are still valid while the ground beneath them no longer looks the same. Hover the
+place in the list for the exact reason, then edit it to move it (saving new coordinates re-anchors
+it; renaming alone keeps the warning) or delete it.
 
 ### Is any of this from a rulebook?
 
@@ -814,7 +831,67 @@ temperature all steer the result, and the sheet's data block quotes them.
 
 ---
 
-## 15. How do I draw borders and regions?
+## 15. How do I add starports, cities and other places to a world?
+
+Open any world's **Regional Maps** panel (see
+[question 14](#14-how-do-i-get-regional-surface-maps)) and use the **PLACES** section on the right.
+You can add as many named places as you like to any planet or moon with a surface — all of them are
+saved inside the map (`.json` and browser autosave) and show up on the regional sheet, the small
+globe, the full-world locator, the globe hemispheres, and all four flat world maps.
+
+### Adding places
+
+- **On the regional sheet:** click **Add place**, then click the exact spot on the terrain where
+  the place sits.
+- **Across the whole world at once:** open the full-world locator (click the small globe under
+  **LOCATION**), click **Add place**, and click anywhere on the planet. The locator stays open
+  behind the dialog so you can drop several rough places in one visit, then use **Go** later to
+  refine their exact spot on the regional sheet.
+
+Each place has:
+
+- **Category** — 19 built-in categories across settlements, starports, military/research bases,
+  ruins, and natural landmarks (such as Starport, City, Naval Base, Ruin, or Peak), plus any
+  custom categories you create
+- **Name** and optional **Note**
+- **Capital** — available for cities and towns; draws a ring around the marker
+- **GM only** — hides the place from players (see below)
+- **Latitude °N** and **Longitude °E** — pre-filled from where you clicked, and editable by hand
+
+### Managing places
+
+The **PLACES** list shows every visible place on the world, with a category filter dropdown above
+it. Each row has three buttons:
+
+- **Go** — centres the regional sheet on that place
+- **✎** — edits the place's details or coordinates
+- **×** — deletes it (with a confirmation)
+
+### Custom categories
+
+Click **Custom categories…** (under **Add place**, or the **…** button beside Category when adding
+or editing a place) to create your own categories with a **Name**, **Icon**, and **Colour**. Custom
+categories are shared across every world on the map and saved with it. A category that any place
+still uses cannot be deleted until those places are moved to another category or removed.
+
+### GM-only places
+
+Tick **GM only** on a place to mark it as referee-only. **Show GM-only places** resets to **off**
+every time you open a regional sheet or world image, so secret sites stay off screen and out of
+**Download PNG** / **Download Map** until you deliberately turn it on. In **Export Wiki →
+Version: Players**, GM-only places get no survey sheet and are left off every other sheet.
+
+### What happened to my pinned sites from an older map?
+
+Maps saved before v0.20.0 with pinned survey sites open automatically with each pin turned into a
+**Point of Interest** place at the same latitude and longitude, keeping its name (or `Site 1`,
+`Site 2`, and so on when it had none). You can rename, recategorise, or delete a converted place
+like any other — a deleted one stays deleted on reload — while the file keeps the original pin data
+untouched for older versions of the app.
+
+---
+
+## 16. How do I draw borders and regions?
 
 There are two kinds of map overlay, and both work the same way: select hexes, then assign them.
 
@@ -870,7 +947,7 @@ A name too small to read at the current zoom isn't drawn, so zoom in to grab it.
 
 ---
 
-## 16. How do I filter and colour the map?
+## 17. How do I filter and colour the map?
 
 Press **F** (or right-click → **MANAGERS → Filter Manager**) to open the **Filter Manager**.
 
@@ -904,7 +981,7 @@ filter description.
 
 ---
 
-## 17. How do I make a players' version?
+## 18. How do I make a players' version?
 
 Give each system a **disclosure level**, then export with **Version: Players**. The export then
 holds exactly what the players' characters know, and nothing more.
@@ -946,12 +1023,13 @@ HTML formats. Systems set to *Unknown* are left out entirely. Everything else, i
 subsector map and the system images, is drawn at that system's own level. The system's name
 appears from **System Layout**, but its individual worlds keep generic labels ("World 2") until
 **Full UWP**. The full System Sheet appears only at **Full UWP** (the orrery
-is used below that), and **referee notes are never included**. Look through the result before you
+is used below that), **referee notes are never included**, and **GM-only places** get no regional
+survey sheet and are left off every other sheet. Look through the result before you
 hand it out.
 
 ---
 
-## 18. How do I change how the map looks?
+## 19. How do I change how the map looks?
 
 **Settings → Visual Options** covers the map display:
 
@@ -959,7 +1037,7 @@ hand it out.
 |---|---|
 | **Hide systems without planets** | Hides star-only systems so only systems with worlds are drawn |
 | **Show Subsector Borders** | The subsector grid lines |
-| **Fill Border Territories** / **Show Border Names** | How borders are drawn (see [question 15](#15-how-do-i-draw-borders-and-regions)) |
+| **Fill Border Territories** / **Show Border Names** | How borders are drawn (see [question 16](#16-how-do-i-draw-borders-and-regions)) |
 | **Show Region Names** | Labels the regions |
 | **White Background Mode** | Draws the map on a white background instead of the dark one |
 | **Show Sector Names** / **Edit Sector Names** | Labels each sector, and lets you rename them on a grid laid out like the map |
@@ -1005,7 +1083,7 @@ exports.
 
 ---
 
-## 19. What happens to my trade codes when I expand a system?
+## 20. What happens to my trade codes when I expand a system?
 
 Every **EXPAND SYSTEM** in CT, MgT2E and T5 asks how to handle the mainworld's trade codes before
 it builds anything. So does MgT2E **EXPAND SOCIOECONOMIC** on a hex that has no system yet. There
@@ -1032,7 +1110,7 @@ it. This only affects the generated system. To get a world's *published* planets
 
 ---
 
-## 20. Where can I send feedback?
+## 21. Where can I send feedback?
 
 Bug reports, questions and suggestions are welcome. You can find me on the forums:
 

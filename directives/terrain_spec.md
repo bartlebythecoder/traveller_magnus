@@ -1,10 +1,10 @@
 # TERRAIN SYSTEM — Feature Spec (world images & regional surface maps)
 
 **Target version:** v0.18.0 — **IMPLEMENTED 2026-09-20**, verified in-browser.
-**Status of this document:** written 2026-09-21, after the fact. Every prior series has a
-directive; the terrain work had only a session log in `project_manifest.md` §0.0.A. This file
-replaces that log as the **contract**. §0.0.A keeps only the handful of traps that are about
-not losing a session.
+**Status of this document:** written 2026-09-21, after the fact; field version 3 (v0.19.0.2)
+and the saved master seed (v0.20.0) added 2026-11-29. **This file is the terrain contract.**
+`project_manifest.md` §0.0.A is only a pointer here; the v0.19.0.2 rulings behind version 3
+are in the manifest's §0.0.D.
 **Scope:** `js/terrain_*.js` and `js/planet_renderer.js`, plus the terrain hooks in
 `js/export_core.js`, `js/html_exporter.js`, `js/obsidian_exporter.js`, `js/io_manager.js`,
 `js/ui_menus.js` and `js/hex_editor.js`.
@@ -85,20 +85,47 @@ sector the moment a user upgrades — same UWP, same name, different planet.
 | Version | What | Status |
 |---|---|---|
 | **1 — Classic** | The shipped pre-v0.18 terrain | **FROZEN. MUST NEVER CHANGE.** |
-| **2 — Tectonic** | Plate tectonics; what a NEW sector starts on | Where every improvement goes (§4) |
+| **2 — Tectonic** | Plate tectonics; what a new sector started on from v0.18.0 to v0.19.0.1 | **FROZEN. Its regional output, as well as its globes, MUST NEVER CHANGE** — the same rule as version 1 |
+| **3 — Tectonic, corrected** (v0.19.0.2) | Version 2 with three regional fixes; what a **NEW sector starts on** | The current model |
 
 Settings → World Image Generation → **Terrain Model → Classic** drops a sector back to
 version 1. (A **Use Classic World Images** tick-box until v0.19.0.2.)
+
+**Version 3 is version 2 with three changes, all on the regional sheet:**
+* **The regional field is seeded like the globe.** `TerrainField.smoothSeedFor()` returns
+  `contSeed | 0` on 3 and the old `warpSeed ^ 0x9e37` on 2, and both `terrain_field.js` and
+  `planet_renderer.js` call the one `TerrainTectonics.continentHeight`.
+* **Lakes hold their shores.** On 3, `_hydrology()` gives each lake's neighbours a `shoreFloor`,
+  so incision never cuts a rim below the lake's surface, then re-levels as a safety net.
+* **`findSites` drops candidates in the polar cap or above the snow line**, using `siteExcess()`
+  and the shortfall fill of v0.19.0.2 ruling 3a.
+
+**Globes, flat maps, the System Sheet and the orrery are identical on 2 and 3.**
+
+* **The control:** **Corrected regional terrain** (`#input-corrected-regional`, under Use Classic
+  World Images, hidden while Classic is ticked). Ticked = 3, unticked = 2. It is the upgrade for
+  a version-2 map and the rollback for a new one, and there is no new saved field. A v2 map
+  loads as 2, with the box unticked.
+* **Classic remembers the map's Tectonic version** (`lastTectonicVersion` in `ui_menus.js`), so
+  a Classic round trip never upgrades a v2 map.
+* **Pins record `fieldVersion`** (optional). A mismatch shows the amber stale state; a pin with
+  no version is never stale.
+* **The harnesses force a version** by setting `window.terrainFieldVersion`.
 
 ### 3.1 Two defaults, deliberately different numbers — do not reconcile them
 
 | Site | Value | Means |
 |---|---|---|
-| `TERRAIN_MODEL_DEFAULT`, `js/ui_menus.js:4324` | **2** | The model a NEW sector starts on |
-| `s.terrainFieldVersion ?? 1`, `js/io_manager.js:537` (written back at `:110`) | **1** | A LOADED file with no key predates the flag, so its worlds were drawn on the Classic field |
+| `TERRAIN_MODEL_DEFAULT`, `js/ui_menus.js:4729` | **3** (2 from v0.18.0 to v0.19.0.1) | The model a NEW sector starts on |
+| `s.terrainFieldVersion ?? 1`, `js/io_manager.js:620` (written back at `:114`) | **1** | A LOADED file with no key predates the flag, so its worlds were drawn on the Classic field |
 
 **Raising the load fallback to match the control is forbidden.** It would silently redraw every
 world in every sector saved before v0.18 — precisely the outcome the flag exists to prevent.
+
+**`syncTerrainModelControl()` is display only.** It must never write the version, because
+`io_manager.js` calls it straight after reading a file. Until v0.19.0.2 it set
+`checked ? 1 : TERRAIN_MODEL_DEFAULT`, which would have upgraded every v2 map on load once the
+default became 3. **Only the boxes' own `change` handlers set the version.**
 
 **`verify_field_v1.html` will NOT catch that mistake.** The harness pins
 `window.terrainFieldVersion = 1` itself and never loads `ui_menus.js` or `io_manager.js`, so it
@@ -114,13 +141,14 @@ the reason the v2 branch was built and proven inert before anything went behind 
 
 ---
 
-## 4. RULE 2 — every improvement goes behind version 2
+## 4. RULE 2 — every improvement goes behind a new version
 
 **Classic is frozen; Tectonic is where terrain improves.** This makes Classic vs Tectonic a
 larger visual jump than terrain shape alone, and that is accepted: it is the price of never
-disturbing an existing sector.
+disturbing an existing sector. **Version 2 is now frozen as well** (§3): v0.19.0.2's regional
+fixes went behind version 3 rather than into version 2.
 
-Currently behind v2: **plate tectonics**, **vegetation**, **`cold_desert`**,
+Behind v2 (and so also in v3): **plate tectonics**, **vegetation**, **`cold_desert`**,
 **`remapHeight`'s interpolated form**, and **climate codes** (v0.18.2).
 
 * **Climate codes are a SECOND opt-in inside v2.** `window.terrainClimateCodes`, the per-map
@@ -277,12 +305,13 @@ Sparse, keyed by slot index; a slot holds `{lat, lon, widthKm, label, pinnedAt}`
   state — hundreds of MB on a large canvas — so pinning schedules its own
   `dbManager.saveHexes([hexId])` instead. **Consequence to accept: an undo of a LATER action
   drops the pin**, which is how this app treats every edit that takes no snapshot.
-* **`masterSeed` is not in the save envelope at all** — it lives in `localStorage` as
-  `traveller_gen_seed`. A file opened under a different seed shows different terrain, and its
-  pins point at ground that has changed. `mergeSites(derived, pinMap, count, currentSeed)`
+* **The master seed is saved in the map file since v0.20.0 (WP11).** A loaded file's seed
+  replaces the browser's (`localStorage` `traveller_gen_seed`); an older file carries no seed and
+  opens under the browser's. A file opened under a different seed shows different terrain, and
+  its pins point at ground that has changed. `mergeSites(derived, pinMap, count, currentSeed)`
   returns such a pin with **`staleSeed: true`** and **still shows it** — a pin that silently
   vanished is the worse failure. A pin with no recorded seed predates the field and is never
-  flagged. Reversible later by storing the seed on the pin.
+  flagged. The same goes for `fieldVersion` / `staleField` (§3).
 * `test_regional_terrain.html` falls back to localStorage because it loads the module without
   `core.js`, so there is no `hexStates`. **The app never takes that path.**
 
@@ -496,6 +525,13 @@ All three open **directly in a browser. No server.**
 
 **A FAIL on `verify_field_v1` means version 1 has been disturbed and every existing sector's
 world images will look different after an upgrade.**
+
+**Versions 2 and 3 have their own guards** (Playwright, from the repo root, `--disable-gpu`):
+`utilities/regional_baseline.js --compare` (version 2 byte-identical, from the committed
+`sectors/regional_v2_baseline.json`), `field_v3_check.js`, `field_lakes_check.js`,
+`field_sites_check.js`, `field_version_load.js`, `field_export_check.js`, and
+`lake_calibration.html?fv=3`. **The exact commands, and which take several minutes, are in
+`project_manifest.md` §0.0.D** ("Run these after every change").
 
 ### 14.1 BEFORE BELIEVING A FAIL, RE-RUN WITH `--disable-gpu`
 

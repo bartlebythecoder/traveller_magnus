@@ -1383,31 +1383,116 @@ const ExportCore = (() => {
         return out;
     }
 
-    // ── Regional survey sheets (v0.18) ───────────────────────────────────────
+    // ── Regional survey sheets (v0.18; places since v0.20.0) ─────────────────
     //
-    // Only PINNED sites are exported. A pin is a deliberate human choice, so the
+    // One sheet per PLACE (regional map rework, rulings 3, 4 and 7, Sean
+    // 2026-11-29). Pins are retired: an older save's pins became places when it
+    // loaded (WorldPlaces.convertPins), named as their sheets always were, so
+    // those sheets keep their names. Places are made only by hand, so the
     // volume is bounded by intent rather than by sector size — a sector with no
-    // pins costs nothing at all. Each sheet is a full terrain render of roughly
+    // places costs nothing at all. Each sheet is a full terrain render of roughly
     // two seconds, so emitting one per world automatically would put a 400-world
-    // sector at about a quarter of an hour and 160 MB.
+    // sector at about a quarter of an hour and 160 MB. IF PLACES ARE EVER MADE
+    // AUTOMATICALLY, REVIEW RULING 3 (manifest §0.0.D).
+    //
+    // A GM-only place gets a sheet only in a Referee export, and is drawn on
+    // other places' sheets only there (ruling 4). A players' export at level
+    // (g) is still a players' export.
     //
     // FOG OF WAR. Callers MUST gate these exactly as they gate the world image.
     // A sheet shows the same physical facts at finer scale, and like any image it
     // is opaque to filterBlocks() — which only ever sees blocks. The only way to
     // withhold one is to not generate it.
 
-    // Pins for one body, read from the hex state where terrain_pins.js keeps
-    // them. Returns [] for anything missing, so a caller never has to check.
+    // Normalise through TerrainPins so a nameless body is looked up under the
+    // same 'Unnamed' the panel filed it as.
+    function _bodyNameOf(bodyName) {
+        return window.TerrainPins
+            ? TerrainPins.bodyNameOf(bodyName)
+            : ((typeof bodyName === 'string' ? bodyName.trim() : '') || 'Unnamed');
+    }
+
+    // The name a body's places (and, before v0.20.0, its pins) are filed
+    // under. Usually its own name. The one exception is the mainworld:
+    // hex_editor's openWorldImagePanel() opens it under the hex's map record
+    // name (mgt2eData || t5Data || rttData || ctData).name, and for RTT that is
+    // the SYSTEM name ("Bertelli") while the body is "Bertelli I", so its pins
+    // and places sit under the system name and were never found here
+    // (2026-11-29, Sean chose this read-side fallback over renaming saved
+    // data). A converted pin keeps its pin's key, so both resolve alike. The
+    // regional sheet's feature names are seeded from this name too, so
+    // renderRegionalSheet uses it as well: the exported sheet must be the
+    // sheet the user saw. `fields` names the hex-state maps to look in.
+    function _ownerOf(hexId, bodyName, fields) {
+        const nm = _bodyNameOf(bodyName);
+        try {
+            const st = hexStates.get(hexId);
+            const maps = (fields || []).map(function (k) { return st && st[k]; })
+                .filter(function (m) { return m && typeof m === 'object' && !Array.isArray(m); });
+            if (!maps.length || maps.some(function (m) { return m[nm]; })) return nm;
+            const src = st.mgt2eData || st.t5Data || st.rttData || st.ctData;
+            const alt = src && _bodyNameOf(src.name);
+            if (!alt || alt === nm || !maps.some(function (m) { return m[alt]; })) return nm;
+            // Only the mainworld is opened under that name, and the system may
+            // have another body that really is called it, so check.
+            const n = SystemViewer.normalizeSystem(st);
+            for (const w of (n && n.worlds) || []) {
+                if (w.type === 'Mainworld') return _bodyNameOf(w.name) === nm ? alt : nm;
+                for (const m of w.moons || []) {
+                    if (m.type === 'Mainworld') return _bodyNameOf(m.name) === nm ? alt : nm;
+                }
+            }
+        } catch (e) { /* fall through to the body's own name */ }
+        return nm;
+    }
+    function _pinOwner(hexId, bodyName)   { return _ownerOf(hexId, bodyName, ['terrainPins']); }
+    function _placeOwner(hexId, bodyName) { return _ownerOf(hexId, bodyName, ['places']); }
+    // The sheet's name: wherever the body's places or pins are filed.
+    function _sheetOwner(hexId, bodyName) { return _ownerOf(hexId, bodyName, ['places', 'terrainPins']); }
+
+    // The places an export may show on one body: in saved order, with numeric
+    // lat/lon, GM-only ones only when `gm` (a Referee export). [] for anything
+    // missing, so a caller never has to check.
+    function exportPlacesFor(hexId, bodyName, gm) {
+        try {
+            if (!window.WorldPlaces) return [];
+            return WorldPlaces.list(hexId, _placeOwner(hexId, bodyName)).filter(function (p) {
+                return (gm || !p.gmOnly)
+                    && typeof p.lat === 'number' && Number.isFinite(p.lat)
+                    && typeof p.lon === 'number' && Number.isFinite(p.lon);
+            });
+        } catch (e) { return []; }
+    }
+
+    // One sheet per exportable place: [{ place, label, places }], where
+    // `places` is everything the sheet may draw (the same GM filter). The label
+    // names the file and the caption: the place's name, else its category's
+    // label. Two places with the same label on one body would write the same
+    // file, so a repeat gets " (2)", " (3)"..., compared as the filename
+    // will be (sanitised, any case: Windows and macOS ignore case).
+    function placeSheetsFor(hexId, bodyName, gm) {
+        const places = exportPlacesFor(hexId, bodyName, gm);
+        const used = new Set();
+        const key = function (s) { return sanitize(s).toLowerCase(); };
+        return places.map(function (p) {
+            const base = ((p.name && String(p.name).trim()) || WorldPlaces.categoryOf(p.cat).label);
+            let label = base;
+            for (let n = 2; used.has(key(label)); n++) label = base + ' (' + n + ')';
+            used.add(key(label));
+            return { place: p, label: label, places: places };
+        });
+    }
+
+    // HARNESS ONLY since v0.20.0: the exporters export places, not pins. Kept
+    // for regional_baseline.js and field_export_check.js, which still render
+    // the baseline map's pins directly. Pins for one body, read from the hex
+    // state where terrain_pins.js kept them. [] for anything missing.
     function pinnedSitesFor(hexId, bodyName) {
         try {
             if (typeof hexStates === 'undefined' || !hexStates || !hexStates.get) return [];
             const st = hexStates.get(hexId);
             const all = st && st.terrainPins;
-            // Normalise through TerrainPins so a nameless body is looked up
-            // under the same 'Unnamed' the panel filed it as.
-            const nm = window.TerrainPins
-                ? TerrainPins.bodyNameOf(bodyName)
-                : ((typeof bodyName === 'string' ? bodyName.trim() : '') || 'Unnamed');
+            const nm = _pinOwner(hexId, bodyName);
             const m = all && all[nm];
             if (!m) return [];
             return Object.keys(m)
@@ -1432,12 +1517,20 @@ const ExportCore = (() => {
     // the same two calls the in-app panel makes — so an exported sheet is the
     // sheet the user saw. Returns PNG bytes, or null if the terrain modules are
     // absent, so the export degrades rather than throwing.
-    async function renderRegionalSheet(worldData, hexId, bodyName, pin, seedFallback) {
+    //
+    // `pin` is the window's centre: { lat, lon } (a place or a pin). Markers
+    // are drawn only when `opts.places` is given (ruling 7: the sheet's own
+    // place and every other one inside it; the caller applies the GM filter),
+    // with the panel's own drawing, WorldPlaces.drawSheetMarkers(), on top of
+    // the composed sheet. Without it the bytes are the bare sheet, which is
+    // what regional_baseline.js compares, so the terrain is still proved
+    // unchanged.
+    async function renderRegionalSheet(worldData, hexId, bodyName, pin, seedFallback, opts) {
         if (!canRenderSheet() || !canRenderImage(worldData)) return null;
         if (typeof PlanetRenderer === 'undefined') return null;
         try {
             const rd = _rendererData(worldData);
-            const name = window.TerrainPins ? TerrainPins.bodyNameOf(bodyName) : bodyName;
+            const name = _sheetOwner(hexId, bodyName);
             const seed = PlanetRenderer.imageSeed(hexId, worldData, seedFallback);
             const ms = (typeof masterSeed !== 'undefined') ? masterSeed : 'default';
             const S = TerrainFrame.sheetSetup(rd, seed, ms);
@@ -1474,6 +1567,21 @@ const ExportCore = (() => {
                 light: !!window.printMode,
             });
 
+            // compose() draws the plate 1:1 at the padding offset, as the
+            // panel's paintResult() records it.
+            const marks = opts && Array.isArray(opts.places) ? opts.places : null;
+            if (marks && marks.length && window.WorldPlaces && WorldPlaces.drawSheetMarkers) {
+                const pw = r.plate.width, ph = r.plate.height;
+                const x0 = TerrainFrame.PAD_X, y0 = TerrainFrame.PAD_Y;
+                const fx = pw / r.f.W, fy = ph / r.f.H;
+                WorldPlaces.drawSheetMarkers(canvas.getContext('2d'), marks, {
+                    proj: TerrainField.projector(r.f),
+                    toCanvas: function (sx, sy) { return { x: x0 + sx * fx, y: y0 + sy * fy }; },
+                    clip: { x: x0, y: y0, w: pw, h: ph },
+                    light: !!window.printMode,
+                });
+            }
+
             return await new Promise(function (resolve) {
                 canvas.toBlob(function (blob) {
                     if (!blob) { resolve(null); return; }
@@ -1486,7 +1594,9 @@ const ExportCore = (() => {
         }
     }
 
-    // A pin's label, for filenames and captions.
+    // HARNESS ONLY since v0.20.0 (see pinnedSitesFor). A pin's label, as its
+    // sheet was named; WorldPlaces.convertPins gives a converted place the
+    // same name, which is why the exported sheets keep their filenames.
     function sheetLabel(pin) {
         const l = (pin && pin.label ? String(pin.label) : '').trim();
         return l || ('Site ' + (((pin && pin.slot) | 0) + 1));
@@ -1508,6 +1618,7 @@ const ExportCore = (() => {
         // same planet, and that only holds while one function builds the input.
         rendererData: _rendererData,
         pinnedSitesFor, canRenderSheet, renderRegionalSheet, sheetLabel,
+        exportPlacesFor, placeSheetsFor,
         // block model
         GAP, h, f, fc, txt, tbl,
         // shared content

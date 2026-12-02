@@ -5,15 +5,20 @@
 // through the real Load input, then drives the real Export dialog (HTML
 // Website, Referee, the dialog's own defaults otherwise) for subsectors 1-A and
 // 1-B, which hold the baseline's six pins, and reads the pinned regional sheets
-// out of the ZIP. Then:
-//   1. v2 as loaded: every pinned sheet's PNG is byte-identical to the one
-//      utilities/regional_v2_baseline_hashes.json recorded before any v3 code.
+// out of the ZIP. Since the v0.20.0 regional map rework the pins become places
+// on load and each exported sheet carries its place markers, so the terrain is
+// proved on the BARE sheet and the export against the same sheet marked. Then:
+//   1. v2 as loaded: every pinned site's bare sheet is byte-identical to the
+//      one utilities/regional_v2_baseline_hashes.json recorded before any v3
+//      code, and each exported sheet is exactly renderRegionalSheet with the
+//      exporter's places (so all six differ from the bare baseline).
 //   2. Corrected regional terrain ticked (v3): all six sheets are exported, each
-//      is exactly what ExportCore.renderRegionalSheet draws on v3, and they are
-//      not the v2 sheets.
+//      is exactly what ExportCore.renderRegionalSheet draws on v3 with its
+//      places, and they are not the v2 sheets.
 //   3. Saved through the Save button and loaded back: still v3, and the export
 //      is byte-identical to step 2.
-//   4. Corrected unticked again (v2): byte-identical to the baseline again.
+//   4. Corrected unticked again (v2): the export is byte-identical to step 1's
+//      and the bare sheets to the baseline again.
 //   5. A full-size older save with no terrainFieldVersion key (solo_6.json with
 //      the key removed, standing in for a pre-v0.18 save) loads as 1, Classic
 //      ticked, Corrected hidden, with no page errors.
@@ -109,7 +114,12 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     });
 
     // What renderRegionalSheet draws now, per pin, by the baseline's keys.
-    const directHashes = () => page.evaluate(async () => {
+    // marked = false: the BARE sheet at the pin (no markers), which is what the
+    // baseline recorded, so it proves the terrain itself has not moved.
+    // marked = true: exactly what the exporter draws since the v0.20.0 rework:
+    // the pin's converted place (same name, same lat/lon) as the window's
+    // centre, with every place the Referee export may show drawn on it.
+    const directHashes = marked => page.evaluate(async marked => {
         const rb = window.__rb, out = {};
         for (const [hexId, st] of [...hexStates.entries()].sort()) {
             if (!st || !st.terrainPins) continue;
@@ -119,13 +129,22 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
                 const w = worlds[wi];
                 const bodies = [[w, `w${wi}`]].concat((w.moons || []).map((m, mi) => [m, `w${wi}-m${mi}`]));
                 for (const [b, fb] of bodies)
-                    for (const pin of ExportCore.pinnedSitesFor(hexId, b.name))
-                        out[`${hexId} ${b.name} #${pin.slot}`] =
-                            rb.hashBytes(await ExportCore.renderRegionalSheet(b, hexId, b.name, pin, fb));
+                    for (const pin of ExportCore.pinnedSitesFor(hexId, b.name)) {
+                        const key = `${hexId} ${b.name} #${pin.slot}`;
+                        if (!marked) {
+                            out[key] = rb.hashBytes(await ExportCore.renderRegionalSheet(b, hexId, b.name, pin, fb));
+                            continue;
+                        }
+                        const sh = ExportCore.placeSheetsFor(hexId, b.name, true)
+                            .find(x => x.label === ExportCore.sheetLabel(pin));
+                        out[key] = sh
+                            ? rb.hashBytes(await ExportCore.renderRegionalSheet(b, hexId, b.name, sh.place, fb, { places: sh.places }))
+                            : 'NO CONVERTED PLACE';
+                    }
             }
         }
         return out;
-    });
+    }, marked);
 
     // One export through the real dialog. Returns { hashes: {pinKey: hash}, problems }.
     async function exportAll(tag, labels) {
@@ -199,8 +218,17 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     let e = await exportAll('v2 as loaded', labels);
     check('v2 export: all six sheets exported and shown on a page', e.problems.length === 0
           && Object.keys(e.hashes).length === 6, e.problems);
-    let d = sameAs(baseline, e.hashes);
-    check('v2 export: every pinned sheet byte-identical to the pre-v3 baseline', d.length === 0, d);
+    // Since the v0.20.0 rework the exported sheet carries place markers, so
+    // the baseline is compared with the BARE sheet, and the export with the
+    // same sheet marked as the exporter marks it.
+    let d = sameAs(baseline, await directHashes(false));
+    check('v2: every pinned site\'s bare sheet byte-identical to the pre-v3 baseline', d.length === 0, d);
+    const direct2 = await directHashes(true);
+    d = sameAs(direct2, e.hashes);
+    check('v2 export: each sheet is exactly renderRegionalSheet with its places on v2', d.length === 0, d);
+    const marked = Object.keys(e.hashes).filter(k => e.hashes[k] !== baseline[k]);
+    check(`v2 export: every sheet carries its place markers (${marked.length} of 6 differ from the bare baseline)`,
+          marked.length === 6, Object.keys(e.hashes).filter(k => !marked.includes(k)));
     const v2Export = e.hashes;
     console.log('step 1 done');
 
@@ -208,12 +236,12 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     await toggleCorrected(true);
     s = await state();
     check('ticking Corrected sets 3', s.fv === 3 && s.corrected, s);
-    const direct3 = await directHashes();
+    const direct3 = await directHashes(true);
     e = await exportAll('v3', labels);
     check('v3 export: all six sheets exported and shown on a page', e.problems.length === 0
           && Object.keys(e.hashes).length === 6, e.problems);
     d = sameAs(direct3, e.hashes);
-    check('v3 export: each sheet is exactly renderRegionalSheet on v3', d.length === 0, d);
+    check('v3 export: each sheet is exactly renderRegionalSheet with its places on v3', d.length === 0, d);
     const changed = Object.keys(e.hashes).filter(k => e.hashes[k] !== v2Export[k]);
     check(`v3 export: sheets differ from v2 (${changed.length} of 6 changed)`, changed.length === 6,
           Object.keys(e.hashes).filter(k => !changed.includes(k)));
@@ -247,9 +275,11 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     s = await state();
     check('unticking Corrected sets 2', s.fv === 2 && !s.corrected, s);
     e = await exportAll('v2 again', labels);
-    d = sameAs(baseline, e.hashes);
-    check('v2 again: every pinned sheet byte-identical to the baseline',
+    d = sameAs(v2Export, e.hashes);
+    check('v2 again: every sheet byte-identical to the step 1 v2 export',
           e.problems.length === 0 && d.length === 0, { problems: e.problems, d });
+    d = sameAs(baseline, await directHashes(false));
+    check('v2 again: every bare sheet byte-identical to the baseline', d.length === 0, d);
     console.log('step 4 done');
 
     // ── 5. A full-size save with no field-version key ───────────────────────

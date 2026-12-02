@@ -2697,17 +2697,50 @@
             tResult('Habitability Score', w.habitability);
         };
 
+        // A hand-set life profile survives regeneration. The body is still processed
+        // in full (every roll is made, so the RNG stream for the rest of the hex is
+        // unchanged, and resource rating, sophonts and habitability come from the
+        // rolled numbers: Sean, 2026-11-29, derived stats stay display-only). Then the
+        // typed profile and its four numbers are put back, which also undoes the
+        // "0000" the early-return paths write.
+        const runBody = (b, parentBody, isMoonBody) => {
+            const manualLife = isManual(b, 'lifeProfile') ? b.lifeProfile : null;
+            processBody(b, parentBody, isMoonBody);
+            if (manualLife != null) {
+                applyLifeProfile(b, manualLife);
+                tResult('Life Profile (manual)', b.lifeProfile);
+            }
+        };
+
         for (let i = 0; i < targetWorlds.length; i++) {
             let w = targetWorlds[i];
-            processBody(w, null, false);
+            runBody(w, null, false);
             if (w.moons) {
                 for (let j = 0; j < w.moons.length; j++) {
-                    processBody(w.moons[j], w, true);
+                    runBody(w.moons[j], w, true);
                 }
             }
         }
 
         return sys;
+    }
+
+    /**
+     * Writes a life profile string and its four numbers onto a body.
+     * The profile is four hex digits: biomass, biocomplexity, biodiversity,
+     * compatibility (the same encoding generateBiospherics writes).
+     * Returns false, changing nothing, when the string is not four hex digits.
+     */
+    function applyLifeProfile(body, profile) {
+        if (!body || typeof profile !== 'string') return false;
+        const s = profile.trim().toUpperCase().replace(/\s/g, '');
+        if (!/^[0-9A-F]{4}$/.test(s)) return false;
+        body.lifeProfile   = s;
+        body.biomass       = parseInt(s[0], 16);
+        body.biocomplexity = parseInt(s[1], 16);
+        body.biodiversity  = parseInt(s[2], 16);
+        body.compatibility = parseInt(s[3], 16);
+        return true;
     }
 
     /**
@@ -2749,5 +2782,6 @@
     exports.generateAtmospherics = generateAtmospherics;
     exports.generateRotationalDynamics = generateRotationalDynamics;
     exports.generateBiospherics = generateBiospherics;
+    exports.applyLifeProfile = applyLifeProfile;
     exports.evaluateMainworldCandidates = evaluateMainworldCandidates;
 }));

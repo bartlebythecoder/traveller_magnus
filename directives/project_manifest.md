@@ -30,9 +30,11 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.19.0.2 open** (2026-11-26; `APP_VERSION` set, changelog/README entry "In
-Progress" with its three items; all 10 steps done, not yet released). Its subject is **terrain field version 3: corrected regional
-terrain** — §0.0.D. Last releases: **v0.19.0.1** (2026-11-24: Expand
+**Version:** **v0.20.0 ready to ship** (2026-12-02; `APP_VERSION` set, splash banner "New: Place
+Starports on Regional Maps", `changelog.md` and `README.md` dated `2026-12-02` with items 1–14
+identical, `faq.md` updated with new §15 World Places; Sean shipping manually). Its subject is
+**World Places release 1** (§0.0.D, `directives/world_places_spec.md`). Last releases:
+**v0.19.0.2** (2026-11-28: terrain field version 3, corrected regional terrain), **v0.19.0.1** (2026-11-24: Expand
 trade-code options, Expand replaces the whole system, System Editor fixes) and **v0.19.0**
 (2026-11-19: wiki-published systems, MgT2E System Editor fixes and rings). Earlier: v0.18.3
 (2026-11-14) map legends; v0.18.2 (2026-11-10) climate-coded world images, T5 Tz
@@ -46,17 +48,21 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-11-26)
+## 0.0 COLD START — read this first (updated 2026-12-02)
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
-1. **§0.0.D below** — the handoff: **v0.19.0.2's field-version-3 rulings and next steps**, the
-   open items, and the rulings that still bind (v0.19.0/v0.19.0.1, v0.18.3, v0.18.2 and Sean's
-   T5 rulings). Then **§0.0.A's "The terrain field version"** — v0.19.0.2 changes the field.
+1. **§0.0.D below** — the handoff: **v0.20.0's regional map rework (places replace pins: all five steps
+   built and checked 2026-11-30; see "Built so far" at the top of that entry)** and World Places release 1 (spec: `directives/world_places_spec.md`), the open
+   items, and the rulings that still bind (v0.19.0.2's field version 3, v0.19.0/v0.19.0.1,
+   v0.18.3, v0.18.2 and Sean's T5 rulings). Then **`terrain_spec.md` §3 (the field
+   version) and §8 (pins)**: the rework retires pins, so read how they are stored before
+   converting them.
 2. **§0.0.C / `directives/system_sheet_spec.md`** — before touching the System Sheet or the
    exporters' system images.
 3. **§0.0.B** — the design rulings and traps behind the sheet that still bind.
-4. **§0.0.A / `directives/terrain_spec.md`** before touching anything that draws a world.
+4. **`directives/terrain_spec.md`** (§0.0.A points into it) before touching anything that
+   draws a world.
 5. **§0–§4 at the end** before touching the System Editor or bringing RTT/AoW online in it.
 
 **ASK QUESTIONS ONE AT A TIME, IN THEIR OWN MESSAGE OR THE QUESTION TOOL.** Sean, 2026-09-23:
@@ -71,7 +77,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
 1. **The terrain field version flag is the most dangerous thing in this codebase.** World
    images are never stored — they are recomputed from the seed on every view — so changing the
    field silently redraws every world in every sector anyone has ever saved. **Version 1 is
-   frozen for good.** Read §0.0.A's "The terrain field version" before editing anything under
+   frozen for good.** Read `terrain_spec.md` §3 (the field version) before editing anything under
    `js/terrain_*` or `js/planet_renderer.js`, and run `utilities/verify_field_v1.html`
    afterwards. (Changing a renderer INPUT — as the CT temperature ruling did — changes what a
    world looks like without touching the field. It needs Sean's ruling, not a version bump.)
@@ -82,21 +88,19 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.19.0.2 in progress (updated 2026-11-26). START HERE.
+### 0.0.D HANDOFF — v0.20.0 ready to ship (updated 2026-12-02). START HERE.
 
-**v0.19.0.2 is open** (2026-11-26: `APP_VERSION` set, changelog/README entry "In Progress" with
-no items; the splash banner is unchanged, Sean's choice). **Its subject is terrain field
-version 3: corrected regional terrain.** Everything below under "Rulings" is **decided; do
-not re-derive or re-litigate it.** Sean commits by hand — ask him what is committed.
+**v0.20.0 is built and documented, ready for Sean to ship manually** (2026-12-02: `APP_VERSION`
+set, splash banner "New: Place Starports on Regional Maps", `changelog.md` and `README.md` dated
+`2026-12-02` with items 1–14 identical, `faq.md` updated for v0.20.0). **Its subject is World
+Places**: release 1 and the **regional map rework** (steps 1–5 plus typed coordinates on the
+locator) are all built and checked. Everything under "Rulings" in this section is
+**decided; do not re-derive or re-litigate it.** Sean commits by hand — ask him what is
+committed.
 
-**WHERE IT STANDS (2026-11-26, session 3):** steps **1–9 of 10 are DONE and verified**
-(the baseline, the `sync()` load fix, the shared continent height and v3 seed, lakes holding
-their shores, the site filters with ruling 3a's fill, the checkbox and pins' field version,
-their #3 and #4, the full checks with an export through the real dialog, the changelog and
-§0.0.A; step 10, telling Sean about SS6 Navigator's `PATCHES`, is done too). **All 10 steps
-are done. Left: the release itself**, when Sean calls it: date the entry with the
-`new_version` skill or `directives/update_version.md`.
-Each finished step below records what was built, where, and how it was proved. What exists now:
+**v0.19.0.2 is RELEASED (2026-11-28).** Its field-version-3 rulings further down still bind:
+anything that touches the terrain must keep them, and the checks listed next are still the
+gate for any terrain change. What exists now:
 * **v3 is live:** `TERRAIN_MODEL_DEFAULT` is **3**, so new maps start on v3. v2 maps load as 2,
   with **Corrected regional terrain** unticked. The harnesses still force a version by setting
   `window.terrainFieldVersion`.
@@ -107,18 +111,251 @@ Each finished step below records what was built, where, and how it was proved. W
   * `node utilities/field_lakes_check.js` (4 checks)
   * `node utilities/field_version_load.js` (22 checks)
   * `node utilities/field_sites_check.js` (10 checks, ~5 min)
-  * `node utilities/field_export_check.js` (16 checks, ~8 min; step 8)
+  * `node utilities/field_export_check.js` (16 checks, ~8 min)
   * `utilities/lake_calibration.html` with no parameter and with `?fv=3`
   * `utilities/verify_field_v1.html`
-* **Waiting on Sean:**
-  * **(b)** Is there a genuine pre-v0.18 save? Step 8 went ahead without one (Sean said to
-    proceed): it uses full-size `solo_6.json` with its `terrainFieldVersion` key removed, plus
-    the cut-down no-key fixture. `solo_6.json` itself is a v0.18.3 save (step 2), and CLAUDE.md
-    rule 6 still calls it v0.13.3. If a real older save turns up, load it once.
 * **Noticed, not a v3 item:** worlds with hydrographics under 0.5 still get 5% ocean, because
   `sheetSetup` floors sea level at 0.05. It is the same on v2 and v3. Raise it only if Sean asks.
-* **For step 5:** a world with hydrographics A (Socorro, Alibunar A-II in the baseline) has **no
-  derived sites at all**, so "frozen worlds still get five" applies only to worlds with dry land.
+
+* **Navigator Generator Issue #9 FIXED (2026-11-29): hand-set MgT2E life profile.** Typing
+  `lifeProfile` in the Hex Editor's MgT2E tree wrote only the string; the four numbers
+  (`biomass`, `biocomplexity`, `biodiversity`, `compatibility`) kept the old life, and the
+  gas-giant / belt / size-0 / inhospitable early returns in `generateBiospherics` overwrote a
+  manual profile with `"0000"`. Now `MgT2EWorldEngine.applyLifeProfile(body, str)` (four hex
+  digits, else refused) sets the string and the numbers; the editor uses it, and
+  `generateBiospherics` re-applies a manual profile after each body is processed. **Ruling (Sean,
+  2026-11-29): derived stats stay display-only** - resource rating, sophont check and
+  habitability come from the rolled numbers, and every roll is still made, so the RNG stream is
+  unchanged. Check: `node utilities/life_profile_check.js` (16 checks, ~1 min; shown to fail with
+  the fix off). **Not fixed (deliberately, option C):** after a reload, `mgtSocio`/`mgt2eData` are
+  separate copies of the mainworld, and inline MgT2E-tree edits of *any* field reach only
+  `mgtSystem`; Tutin's stale `"3139"` copies there are that issue. Raise it only if Sean asks.
+
+#### v0.20.0 — REGIONAL MAP REWORK: PLACES REPLACE PINS (rulings, Sean, 2026-11-29) — BUILT 2026-11-30
+
+**Built so far (2026-11-29):**
+* **Step 1, pins become places on load (ruling 5): DONE.** `WorldPlaces.convertPins(state)` /
+  `convertAllPins()` in `js/world_places.js`, called by `applyLoadedMapData` (`io_manager.js`,
+  both formats, before the IndexedDB sync) and by `loadFromDB` (`db_manager.js`, which writes the
+  changed hexes back so the random ids stay put across reloads). **The marker is
+  `state.pinsConverted = { "<body name>": [slot, ...] }` on the hex state**, not on the place,
+  so deleting a converted place (even all of them) never re-creates it. A pin without numeric
+  lat/lon is skipped (the exporter never gave it a sheet). Seed and field version are copied
+  only if the pin had them, so staleness is exactly what `mergeSites()` showed. Same body key
+  as the pin, so RTT mainworld pins stay under the system name the panel files places by.
+  Check: `node utilities/pin_conversion_check.js` (22 checks, server, ~1 min; shown to fail,
+  5 of 22, with the marker skip off). `places_save_check.js` still 22/22.
+* **Step 2, the regional map panel (rulings 1, 8, 9): DONE.** `terrain_panel.js` no longer has
+  the Sites list (`refreshSites`, `lastSites`, the five slots and their markers on the
+  locator, `pinKey`) or the Render button; the locator's Cancel is Close. **What moves the map**
+  needed no new control: the Places list's Go, a click on the full-world locator, and a drag.
+  **Ruling (Sean, 2026-11-29): the panel opens on the first VISIBLE place in saved order, else
+  0°/0°.** A hidden GM-only place never decides the view; a converted save opens on its old first
+  pin, where it always did. The panel no longer calls `TerrainPins` except `bodyNameOf`.
+  Checks: `pin_conversion_check.js` now 25 (adds the opening rule; shown to fail with the GM
+  filter off; it waits 3 s before each page close, past the 2 s debounced autosave sync a load
+  schedules, after one flaky run). `places_panel_check` 29, `places_world_check` 32 (adds "locator
+  has Close and no Cancel" and "no Render, no Sites", shown to fail with both put back),
+  `places_categories_check` 37, `places_worldmap_check` 39. **The panel checks now clear their
+  target world's converted places after loading** and use 0°/0° (where the panel then opens) as
+  the reference window; `places_world_check` gets back there with a temporary place's Go.
+  `places_worldmap_check` expects the sample's Denjoy to hold 6 places + 2 converted pins.
+* **Step 3, the exporters (rulings 3, 4, 7): BUILT 2026-11-30.** Both exporters loop
+  `ExportCore.placeSheetsFor(hexId, body, gm)` (one `{ place, label, places }` per place, saved
+  order, numeric lat/lon only) inside the world image's own fog gate, with `gm = !_playerMode`:
+  **a players' export at level (g) is still a players' export**, so a GM-only place has no sheet
+  there and is not drawn on other sheets. Label = place name, else its category label; a repeat
+  on one body (compared sanitised, any case) gets " (2)", " (3)". `renderRegionalSheet(...,
+  opts)` draws markers only when `opts.places` is given, so its bare bytes (what
+  `regional_baseline.js` hashes) are unchanged. **The marker drawing is one function,
+  `WorldPlaces.drawSheetMarkers()`**, now also used by the panel's `drawPlaces`, so an exported
+  sheet's markers are the screen's. The RTT fallback is `_ownerOf(hexId, body, fields)`:
+  places by `['places']`, the sheet's name by `['places', 'terrainPins']`; a converted pin keeps
+  its pin's key, so both resolve alike. `pinnedSitesFor`/`sheetLabel` stay exported, **harness
+  only** (`regional_baseline.js`, `field_export_check.js`). Changelog: items 4 and 8 reworded,
+  items 10–12 added (pins become places, the simpler panel, a sheet per place); README copy
+  identical.
+  Check: `node utilities/places_export_check.js` (19 checks, no server, **~5 min**; real HTML
+  Referee/Players and Obsidian Players exports of the sample with 1-A cut down to its 5 place
+  hexes; a converted pin's bare sheet is byte-identical to the old pin's sheet). 19/19 on
+  2026-11-30; **shown to fail** (15/19, exactly the four Players checks) with the exporters
+  passing `gm = true`. Also 2026-11-30: `rtt_pin_export_check.js` (moved from pins to places)
+  28/28 (~5 min), and after the `drawPlaces` change `places_panel_check` 29/29 and
+  `places_world_check` 32/32 (~40 s each).
+* **Step 4, the harnesses: DONE 2026-11-30.**
+  * **`TerrainField.findSites` is KEPT, harness-only** (engineering call, commented in place): no
+    app code calls it since ruling 1, but `regional_baseline.js`, `field_sites_check.js`,
+    `field_v3_check.js`, `field_lakes_check.js`, `lake_calibration.html` and
+    `test_regional_terrain.html` pick windows with it; keeping it unchanged keeps v2 IDENTICAL
+    with no re-recording. `test_regional_terrain.html` loads only the terrain modules and
+    `TerrainPins` (which still exports its whole API), so it needed nothing: loads and renders
+    with no errors.
+  * **`field_export_check.js`** now proves the terrain on the BARE sheet (`directHashes(false)`
+    vs the pre-v3 baseline) and the export against `renderRegionalSheet` with the exporter's
+    places (`directHashes(true)`: the pin's converted place as centre). 19/19 (~8 min alone).
+  * **`places_release_check.js`**: the baseline now loads with its 6 pins as `poi` places; the
+    UI counts are on top of the target's converted places; the export section asserts nothing
+    removed, exactly one added sheet per place each export may show (players: GM-only excluded,
+    disclosure ≥ (e)), only pages and sheets changed (no world image, system sheet or orrery),
+    no renamed/deleted name or category label anywhere, no GM-only name in a players' export.
+    42/42; **shown to fail** (40/42, exactly those two export checks) with the exporters passing
+    `gm = true`. Runs ~10 min alone, but took 38 min in parallel with two others and 59 min
+    alone on 2026-11-30: budget for an hour.
+  * `regional_baseline.js --compare`: **IDENTICAL** after steps 3-4 (~4 min).
+* **Step 5, dropping `viewSlot` (ruling 6): DONE 2026-11-30.** `WorldPlaces.add` never writes
+  it, `update` no longer handles it, `unlinkView` is gone (nothing called it). A stored
+  `viewSlot` (none in any repo save) is an unknown field, kept on update like any other.
+  `_cleanSlot` stays for `convertPins`. Spec §4 and its banner updated. Checked in the app
+  (add with `viewSlot` writes none; an old one survives an update), then `places_save_check`
+  22, `places_panel_check` 29, `places_world_check` 32, `places_categories_check` 37,
+  `pin_conversion_check` 25.
+  **Known flake:** `pin_conversion_check`'s two "Old autosave" checks failed once (places `{}`
+  on startup) when run straight after `places_save_check`, then passed 25/25 twice alone. That
+  is the second flaky run of its fixed 3 s autosave waits; if it recurs, wait for the IndexedDB
+  state instead of a fixed time.
+* **The rework is BUILT (steps 1-5).** Nothing left on it unless Sean's interface review
+  adds more.
+* **Locator coordinate entry & v0.20.0 docs (2026-12-02): DONE.** Added **Lat °N** (`-90..90`),
+  **Lon °E** (`-180..180`), and **Go** (plus `Enter` submit and inline range validation) to the
+  bottom bar of `openLocator()` in `js/terrain_panel.js`, pre-filled with the current survey
+  window's coordinates (`flexWrap: 'wrap'` for narrow windows). Verified in live Playwright
+  (8/8, confirmed 0/3 when switched off) and `places_world_check.js` (32/32). Added item 13 to
+  `changelog.md` and `README.md` (synced to `2026-12-02`, identical) and updated `faq.md` (new
+  §15 *World Places*, old §15–§20 renumbered to §16–§21, updated §5/§6/§13/§14/§18, all 47
+  internal anchors verified).
+* **Safe `localStorage` writes & OTU cache purge (2026-12-02): DONE.** `safeLocalStorageSet` and
+  `purgeOtuLocalStorageCache` in `js/core.js` (used by `core.js`, `io_manager.js`, `ui_menus.js`):
+  purges expired (>24 h) `otu_cache_*` / `otu_meta_*` entries on startup, evicts live OTU cache
+  and retries once on `QuotaExceededError`, and never aborts a map load or setting toggle when
+  `localStorage` is full (never touches other apps' keys on shared GitHub Pages origins). Added
+  as v0.20.0 item 14 in `changelog.md` and `README.md`.
+
+From a brainstorm on the regional map interface. Sean finds it cumbersome; more observations
+may follow. **These rulings replace spec D1 ("places are separate from views") and spec §8
+("release 1 exports no places").** All of it is built (see "Built so far" above).
+
+**Rulings — do not reopen:**
+1. **Drop the engine's five suggested sites.** Sean mostly ignores them. They are never saved
+   or exported.
+2. **Remove pins. Places replace them.** The window is a fixed width (`VIEW_WIDTH_KM`, and a
+   pin's stored `widthKm` is already ignored), so a pin holds only lat/lon, label, seed and
+   field version, and a place already holds all of that. Removing pins loses only the exported
+   regional sheets, which ruling 3 restores.
+3. **Every place gets a regional sheet in the HTML and Obsidian exports.** Places are made only
+   by hand, so the count surprises nobody. **If places are ever made automatically, review
+   this ruling.**
+4. **A GM-only place gets a sheet in GM-level exports only**, never in player exports.
+5. **Older saves' pins become places when the file is loaded** (CLAUDE.md rule 6, "Removing a
+   feature doesn't remove its saved data"). Each keeps its lat/lon and its label, takes "Site N"
+   (slot + 1) when it had none, the name the export already used (`ExportCore.sheetLabel`), and
+   keeps slot order, so the exported sheets stay as they were. **`terrainPins` stays on the hex
+   state untouched**, on load and on every later save. A converted place needs a marker so that
+   one the user deletes is not re-created at the next load.
+6. **Places have not been released** (only Sean has them, in testing), so their format can still
+   change: drop `viewSlot` (the link to a pin slot). Sean's test saves need not be protected.
+   Pins shipped in v0.18, so they are what backward compatibility protects.
+7. **An exported sheet shows its place's marker and name, and every other place inside it**,
+   with GM-only places only at GM level. Converted pins therefore gain a marker, which is the
+   one visible change to an older save's export.
+   **A converted pin's category is `poi` (Point of interest)** (Sean, 2026-11-29): a core key
+   both apps already know, so Navigator needs no change; the user can recategorise it.
+8. **Remove the regional map's Render button.** Every control already re-renders on change, so
+   it only redraws the view on screen.
+9. **The full-world window's Cancel button becomes Close**, in both modes (moving the map and
+   adding places). Each place is saved as its dialog closes, so "Cancel" undid nothing.
+
+**For the build (engineering notes, no ruling needed unless marked):**
+* **To retire:** the Sites list in `terrain_panel.js` (`refreshSites`, the five slots with Go /
+  Pin / Clear), `TerrainPins.setPin`/`mergeSites` from the panel, the exporters' pin loop
+  (`html_exporter.js` ~1086/1117, `obsidian_exporter.js` ~716/753 via
+  `ExportCore.pinnedSitesFor`), `viewSlot` and `WorldPlaces.unlinkView`. `terrain_pins.js`
+  may still be needed to read old pins for the conversion.
+* **`findSites` feeds the harnesses:** `regional_baseline.js` records the five sites and renders
+  sheets at sites 1–2, and `field_sites_check.js` tests the v3 site filters. Decide whether
+  `TerrainField.findSites` stays as a harness-only function or the harnesses move to fixed
+  points, before deleting it. v2 must still compare IDENTICAL.
+* **Exported sheets now draw place markers.** Today the panel draws them on its own canvas
+  after `paintResult()`, and `TerrainFrame.renderSheet` never sees them, so the exporters
+  need the same marker layer, with the GM filter tied to the export level.
+* **RTT mainworld names:** the panel files an RTT mainworld's places under the system name,
+  and the exporters look bodies up by body name. `ExportCore._pinOwner` covers that for pins
+  today; places need the same fallback, or an RTT mainworld's sheets vanish from the export.
+* **No v0.18-era save with pins is in the repo.** `regional_v2_baseline.json` (v0.19.0.2,
+  6 pins) is the only pinned file, so it is the conversion's proof unless Sean finds an older one.
+* **Changelog v0.20.0 item 4** says the release puts no places in the exports; reword it when
+  this ships.
+* **Interface still open:** with the Sites list gone, what moves the map around a world
+  (probably the Places list's Go). It comes under Sean's wider interface review.
+* `utilities/test_regional_terrain.html` mentions Render; check whether it clicks it.
+* The fog of war questions spec §8 parked (places in the HTML pages, Obsidian notes, the
+  system sheet) are **not** decided by ruling 3, which covers regional sheets only.
+
+#### v0.20.0 — WORLD PLACES RELEASE 1 (built and verified 2026-11-28/29)
+
+Many named, categorised point places per world, saved in the `.json` and read by SS6 Navigator.
+**`directives/world_places_spec.md` holds the decisions, the data shape (§4) and the plan
+WP1–WP10 (§11)**, except where the rework above replaces them. The changelog has items 1–8
+under v0.20.0, still "In Progress", with an identical README copy.
+
+**As built (magnus WP1–WP6, WP11, WP12), and the choices that still bind:**
+* **`js/world_places.js`** (`window.WorldPlaces`), loaded after `terrain_pins.js`. Keyed by
+  `(hexId, body name)` through `TerrainPins.bodyNameOf()`; ids are unique only within a body,
+  so `get` takes the body. Ids use `Math.random`, never the seeded `rng`. `capital` is kept
+  only on a `city` or `town`. Moving a place refreshes its seed and field version, so its stale
+  flag clears; only a real lat/lon change re-anchors it. Unknown fields are kept on update, junk
+  records are skipped by readers, and an empty `places` is deleted from the hex state.
+* **`placeCategories`** is a map-level save field on the `subsectorNames` pattern
+  (`normalizePlaceCategories()` in `core.js`; keys must start `c_`). Wired into `io_manager.js`
+  and `db_manager.js`; the fresh bulk import resets it, the neighbourhood import keeps it. Every
+  edit calls `dbManager.savePlaceCategories()`. **A category's key is made once from its name
+  and never changes**, so a rename never orphans places. Delete is refused while places use it.
+* **Regional map (`terrain_panel.js`):** markers are drawn by the panel onto its own canvas
+  after `paintResult()`, from a clean copy of the sheet (`cleanSheet`), with one
+  `plateMapping()` for drawing and clicking. The edit dialog re-reads the stored record (the
+  list row's copy was stale once). **Markers never touch `globe`**, which `compose()` bakes
+  into the sheet's inset.
+* **Escape traps:** the place dialog and the locator both listen in the capture phase on
+  `document`, so `stopPropagation()` in one cannot stop the other; a `placeDialogOpen` flag
+  makes the locator ignore Escape while the dialog is up. The category manager listens on
+  `window` in the capture phase, which runs first.
+* **World Map and world image (WP12):** markers are drawn by `hex_editor.js`
+  (`_worldPlacesLayer()`) on top of the finished canvas, **never inside `PlanetRenderer`**,
+  which the exporters share. `PlanetRenderer.projectPoint()` is the forward form of each
+  projection's inverse. **Ruling (Sean, 2026-11-29): Download Map saves what is on screen,
+  places included**; each panel's **Show GM-only places** toggle is off each time it opens and
+  never saved. **Ruling (Sean, 2026-12-01): a "Show places" checkbox appears on both the world
+  image and the World Map whenever the body has at least one place**, on each time a panel opens
+  and never saved; unticking it hides all places on screen and in Download Map, and disables
+  (greys out) **Show GM-only places** until re-ticked.
+* **Master seed in the file (WP11). Ruling (Sean, 2026-11-29): a loaded file's seed replaces
+  the browser's; a file without one keeps the browser's.** Clear Canvas and the OTU imports
+  leave it alone.
+* **Autosave reload race, fixed:** `syncAllHexes()` clears and rewrites the hex store in ONE
+  IndexedDB transaction, so an interrupted sync keeps the previous autosave whole.
+* **RTT mainworld name, fixed by an exporter fallback** (Sean chose it over renaming saved
+  data): `ExportCore._pinOwner(hexId, body)` returns the hex's map-record name for a mainworld
+  whose pins are filed there. **Navigator will need the same fallback if it ever reads RTT.**
+* **Harness trap:** a chunked save part holds `hexStates` as `[hexId, state]` pairs.
+
+**Checks** (from the repo root; "server" = `python -m http.server 8765`):
+`places_save_check.js` (22, server), `places_panel_check.js` (29), `places_world_check.js` (29),
+`places_categories_check.js` (37, server), `places_release_check.js` (40, server, ~10 min:
+render proof, exports, round trips, both solo_6 saves), `seed_save_check.js` (21),
+`autosave_race_check.js` (7), `places_worldmap_check.js` (43), `rtt_pin_export_check.js` (28,
+pins before the rework; now places, count unchanged), `places_export_check.js` (19, ~5 min).
+Several assert that exports hold no places and that pins stay views; **the rework changes
+both, so update those checks with it.**
+
+**Sample save: `sectors/places_release1_sample.json`** (v0.20.0, the baseline map with 11
+places on 6 bodies in MgT2E systems, 2 GM-only, 1 capital, one custom category
+`c_glimmerwyrd_monolith`). Made with `places_release_check.js --keep <file>`, which rewrites
+the random place ids. Navigator's WP10 loads it.
+
+**SS6 Navigator:** WP7 (parse) and WP8 (model and styles) are done. **WP9 is next, done in a
+Navigator session, never from magnus** (Sean, 2026-11-28); Sean hands that session
+`directives/world_places_navigator_handoff.md`, which holds the as-built detail and traps.
+Navigator's `Place.ViewSlot` is nullable, so dropping `viewSlot` (rework ruling 6) breaks
+nothing there; tell the next Navigator session.
 
 #### v0.19.0.2 — TERRAIN FIELD VERSION 3 (rulings, Sean, 2026-11-26) — ALL 10 STEPS DONE
 
@@ -126,7 +363,7 @@ Each finished step below records what was built, where, and how it was proved. W
 issues while porting the terrain. Its list is
 `../ss6_navigator/Assets/_Project/Docs/GENERATOR_ISSUES.md` (checked against v0.19.0.1). On
 2026-11-26 each issue was checked here against the code by reading it; what follows is confirmed.
-Read §0.0.A's "The terrain field version" before starting.
+Read `terrain_spec.md` §3 (the field version) before starting.
 
 **The three bugs version 3 fixes:**
 1. **Regional sheets are seeded differently from the globe (their #1).** On field version 2,
@@ -233,288 +470,48 @@ uses an integer CDF rank, the regional field interpolates) **stays as it is**: v
 * Every existing `>= 2` gate (hydrology in `terrain_panel.js` / `export_core.js`, climate
   codes, the rivers note) already admits 3 — check each anyway.
 
-**Next steps:**
-1. [x] **Before changing any code, build a v2 baseline map in the current app** (Sean: "you will
-   make one yourself"): Tectonic, several wet temperate worlds, a few pins. Save it; record its
-   regional sheet hashes, site lists and globe hashes. **DONE 2026-11-26, before any v3 code:**
-   * **Map:** `sectors/regional_v2_baseline.json`: made by the app itself (MgT2E bottom-up
-     macro on subsectors 1-A and 1-B, **master seed `RegionalBaseline`**, field version 2), saved
-     through the real Save button. 72 systems, 6 pins: Denjoy (mainworld, slots 0 and 3), Nyuzen
-     (mainworld, slot 2), Josev VI (planet), Igdir B-I-a (moon), Alibunar A-II (ice). **Never
-     regenerate it**: `--build` refuses to overwrite it.
-   * **Hashes:** `utilities/regional_v2_baseline_hashes.json`, from
-     **`utilities/regional_baseline.js`** (Playwright, `--disable-gpu`, ~4 min). It loads the
-     map through the real Load input and records 36 bodies (all 20 wet temperate worlds with
-     hydro 5+ at 270–305 K, plus two of each other world type): CDF, sea level, the five sites at
-     full precision, the locator, the globe and mercator pixels, and sheets at sites 1–2 (elev,
-     lake levels, flow, plate pixels, lake-cell count). It also records the exporter's PNG for all
-     6 pinned sheets, with the clock frozen so the printed date can't move the hash. The panel's
-     inputs are **captured from the real UI** (VIEW WORLD IMAGE or the mainworld image → Open
-     Map), not rebuilt. Use `--compare <hashes>` (exit 1 on any difference), `--field-version N`
-     for v3 runs, and `--only globes`.
-   * **Already visible in the baseline:** Denjoy (288 K) has its first site at 70°S, which is
-     their #5. Socorro and Alibunar A-II (hydro A) have **no sites at all** because the whole
-     world is below sea level. Keep that in mind for the step-5 "frozen worlds still get five"
-     check: it applies only to worlds that have dry land.
-2. [x] Fix the `sync()` trap; prove a v2 file loads as 2 and a file with no key as 1.
-   **DONE 2026-11-26.** `sync()` in `ui_menus.js` is now **display only**: it shows
-   `window.terrainFieldVersion` and never writes it. Only the box's own `change` handler sets the
-   version (`checked ? 1 : TERRAIN_MODEL_DEFAULT`). `io_manager.js` is unchanged (fallback still
-   1). Proof: **`utilities/field_version_load.js`** (12 checks through the real Load input, with
-   loads chained so a carried-over value would show) covers a new map → 2, the baseline → 2, no
-   key → 1, v1 → 1, **v3 → 3**, toggling both ways, and the save writes the toggled value. With
-   the old `sync()` switched back on, both v3 loads fail (→ 2). **Correction for step 8:**
-   `sectors/solo_6.json` is **no longer a v0.13.3 save**: it was re-saved at v0.18.3 and carries
-   `terrainFieldVersion: 2`, so it loads as 2, correctly. The no-key path is covered by a
-   cut-down fixture instead. CLAUDE.md's rule 6 example still calls it v0.13.3. Ask Sean whether
-   a genuine pre-v0.18 save exists for step 8.
-3. [ ] Shared continent-height function; v3 uses the globe's seed. Prove: v2 regional output
-   byte-identical to the baseline; on v3, `remapHeight(continentHeight(...), cdf)` equals the
-   globe's height at sample points (Tutin 0°N 4°E → sea); globes identical on 2 and 3;
-   `utilities/verify_field_v1.html` still passes (re-run with `--disable-gpu` before believing
-   a FAIL).
-   **DONE 2026-11-26.** As built:
-   * **The one definition:** **`TerrainTectonics.continentHeight(plates, fbm, grid, wx, wy, wz,
-     maskWeight, warpStrength, smoothSeed)`**. Both `planet_renderer._continentHeightV2` and
-     `terrain_field.continentHeight` call it, each passing its own grid fBm (identical code; v1's
-     frozen copy stays in `planet_renderer.js`) and the smooth-term seed.
-   * **The seed:** `terrain_field.smoothSeedFor()` returns the old `warpSeed ^ 0x9e37` for v2 and
-     `contSeed | 0` (the globe's `_v2Seed`) for v3. v3 throws if no seed is passed.
-     `continentHeight` takes the seed as a new 10th argument, and **`TerrainField.baseHeight(ctx,
-     wx, wy, wz)`** is now the only way callers read it: buildRegional, findSites, the locator, the
-     CDF, `terrain_names.js` and `terrain_rivers.js`.
-   * **`planet_renderer.js` *was* touched**, contrary to the note above, in two ways. Its v2 body
-     now calls the shared function, and a read-only **`PlanetRenderer.heightAt(hexId, wx, wy, wz,
-     cache)`** probe was added for the checks. It draws nothing, and every render resets the
-     module state it sets.
-   * **Their #3 was done here for `terrain_field.js` only:** its 6-octave `detail` is computed on
-     the v1 path only. `planet_renderer.js` still computed it until step 7.
-   * **The false "cannot drift apart" comment is gone.**
-   * **Proofs:**
-     * **v2:** `regional_baseline.js --compare` is IDENTICAL (every sheet, site, locator and all 6
-       pinned export PNGs).
-     * **v3 against the globe:** the new **`utilities/field_v3_check.js`** gives 9/9. Field equals
-       globe **exactly** at 36 bodies × 500 points, sheet base height matches **9,240/9,240
-       pixels exactly** at float32, and there is no land/sea disagreement. On v2 the same
-       comparison finds 1,348 of 18,000 points land on one and sea on the other, with a worst gap
-       of 0.72.
-     * **Tutin** (solo_6.json, master seed `TravellerMagnus`, Continental 0.35) at 0°N 4°E: v2
-       sheet 0.668 (land), globe 0.2098, v3 sheet **0.2098, sea**.
-     * **Globes:** v3 is identical to the v2 baseline (`--field-version 3 --only globes`).
-     * **v1:** `verify_field_v1.html` PASSES 30/30 (`--disable-gpu`).
-   * **Fail-proofs:**
-     * v3 on the old seed fails four v3 checks (1,348 land/sea disagreements).
-     * v2 on the globe's seed fails three v2 checks, and the baseline compare reports 1,019
-       differences.
-4. [x] Lake re-levelling on v3; prove no lake stands above its rim; v2 unchanged.
-   **DONE 2026-11-26, as ruling 5 (hold the shores).** As built in `_hydrology()`
-   (`terrain_field.js`), gated by `opts.relevelLakes`, which `buildRegional` sets from
-   `ctx.fieldVersion >= 3`:
-   * **Shore floor:** before the incision loop, each non-lake neighbour of a lake gets that
-     lake's surface as a floor (`shoreFloor`), and incision may not cut below it.
-   * **Re-levelling pass** after the loop: each lake is lowered to the lowest rim cell (a sea
-     cell counts at sea level), and a lake under 0.25 km² is dropped.
+**As built (all 11 steps done 2026-11-26/27; the history is in `changelog.md`):**
+* **The baseline map: `sectors/regional_v2_baseline.json`.** Made by the app itself (MgT2E
+  bottom-up on subsectors 1-A and 1-B, **master seed `RegionalBaseline`**, field version 2),
+  72 systems, 6 pins: Denjoy (mainworld, slots 0 and 3), Nyuzen (mainworld, slot 2), Josev VI,
+  Igdir B-I-a (moon), Alibunar A-II (ice). **Never regenerate it**; `--build` refuses to
+  overwrite it. Its hashes are `utilities/regional_v2_baseline_hashes.json`, from
+  `utilities/regional_baseline.js` (36 bodies: CDF, sea level, the five sites, locator, globe
+  and mercator pixels, sheets at sites 1–2, and the 6 pinned export PNGs with the clock frozen;
+  inputs captured from the real UI). Options: `--compare <hashes>` (exit 1 on any difference),
+  `--field-version N`, `--only globes`. Socorro and Alibunar A-II (hydro A) have no sites at
+  all, because the whole world is below sea level.
+* **One continent-height function:** `TerrainTectonics.continentHeight(...)`, called by both
+  `planet_renderer._continentHeightV2` and `terrain_field.continentHeight`.
+  `terrain_field.smoothSeedFor()` gives the old `warpSeed ^ 0x9e37` on v2 and `contSeed | 0` on
+  v3 (it throws on v3 with no seed). **`TerrainField.baseHeight(ctx, wx, wy, wz)` is the only
+  way callers read the base field.** `PlanetRenderer.heightAt()` is a read-only probe for checks.
+* **Lakes (v3):** `_hydrology()` gives each lake's neighbours a `shoreFloor` that incision may
+  not cut below, then re-levels as a safety net; gated by `opts.relevelLakes`
+  (`ctx.fieldVersion >= 3`).
+* **Sites (v3):** `findSites(ctx, seaLevel, count, [sampleN,] world)` filters only when
+  `ctx.fieldVersion >= 3` and `world` is given. One measure, `siteExcess()`. **The snow line has
+  one definition**, `TerrainRender.snowLineEqM()` / `snowLineAt()`, used by `shade()` and the
+  filter. `SITE_SNOW_MARGIN = 1.0` (the full local relief; at 0.5, 14 of 80 passing sites were
+  over 5% snow). **The rework above drops the suggested sites; see its build notes before
+  touching this.**
+* **The controls:** the **Terrain Model** radio pair in `hex_map.html`, Tectonic first with
+  **Corrected regional terrain** (`#input-corrected-regional`) under it, then Classic, which
+  **keeps the old id `#input-classic-world-images`**, so `.checked` still means Classic to
+  every harness. `lastTectonicVersion` (`ui_menus.js`) means a Classic round trip never
+  upgrades a v2 map; after a load, `io_manager` calls `syncTerrainModelControl({ loaded: true
+  })`, which resets it to the file's version.
+* **Pins** record `fieldVersion`; a mismatch is stale, and a pin with no version never is.
+* **Every `>= 2` gate admits 3**, and there is no `=== 2` anywhere.
 
-   Proofs:
-   * **`utilities/field_lakes_check.js`** (new, 4/4) uses real 960×640 hydrology sheets at sites
-     1–2 of every wet baseline body (46 sheets).
-     * v2: 2,286 lakes on 42 sheets stand above their rim, the worst by 509 m.
-     * **v3: 0.** Lake cover is 2.36% of land, against v2's 2.60% (the guard requires at least
-       80%).
-   * **`lake_calibration.html?fv=3`** (new optional parameter; with no parameter it still measures
-     v2): hydrographics 7 = **2.04%**, PASS, and cover still falls monotonically. v2 is unchanged
-     at 1.70%.
-   * **v2:** the baseline compare is IDENTICAL. `field_v3_check.js` gives 9/9.
-   * **Fail-proofs:**
-     * Shore floor off: the cover guard FAILS (0.83%), and the calibration FAILS (0.20%).
-     * Both fixes off: the rim check FAILS (2,322 lakes, 510 m).
-5. [x] Site filters on v3; prove temperate worlds' first sites are not snow or ice and frozen
-   worlds still get five; v2 unchanged.
-   **DONE 2026-11-26, as rulings 3 and 3a.** As built:
-   * **`findSites(ctx, seaLevel, count, [sampleN,] world)`** in `terrain_field.js`. `world` is
-     `{ worldData, planetReliefM, localReliefM }` (it may stand in for `sampleN` as the 4th
-     argument). The filter runs only when `ctx.fieldVersion >= 3` and `world` is given, so v1/v2
-     never see it. `terrain_panel.js refreshSites()` passes the world. No exporter calls
-     `findSites` (derived buttons are never exported).
-   * **One measure, `siteExcess()`**, metres by which a candidate fails (passes at ≤ 0):
-     **Infinity** poleward of `polarOverlay` `angleDeg − fadeDeg` for the surface type at that
-     point (`worldTypeAtPoint`, so T5 Tz sides work); **−Infinity** for any surface but
-     `standard` (only it is painted with snow); otherwise base height above sea + margin − snow
-     line.
-   * **The snow line has one definition:** `TerrainRender.snowLineEqM(worldData)` and
-     `snowLineAt(snowEqM, latRad)`, lifted out of `shade()` with the same arithmetic. Both
-     `shade()` and the filter call them.
-   * **Margin = the full `localReliefM`** (`SITE_SNOW_MARGIN = 1.0`, an engineering choice).
-     Inland the detail layer is purely additive (`elev = base + relief × (d + 0.5)`), so a
-     window's peaks stand up to one local relief above the base. At margin 1.0, 0 of 68
-     passing sites are over 5% snow; at 0.5, 14 of 80 are (worst 47%); at 0.75, 2 of 75.
-   * **The shortfall (ruling 3a):** least excess first (spread as usual) when
-     `snowLineEqM > 0`; today's spread ranking when it is 0 (255 K or colder).
-   * **`TerrainField.siteFilter(ctx, seaLevel, world)`** returns the predicate (with
-     `.snowEqM`) for checks; the app does not call it. `world.snowMarginFrac` overrides the
-     margin for measurement only (`--margin`).
-
-   Proofs:
-   * **`utilities/field_sites_check.js`** (new, 10/10, ~5 min). It takes the five sites as the
-     panel asks for them and renders every one on the 20 wet temperate baseline worlds through
-     `TerrainFrame.renderSheet` at 720 px with hydrology. Each sheet's terrain key gives its
-     snow + polar share. v3 filtered is compared with **v3 unfiltered**, not v2, because step 3
-     moved the base field.
-     * **Unfiltered:** 8 of 20 first sites are over 5% snow/ice.
-     * **Filtered:** 68 passing sites, worst 0%; 13 worlds have five passing sites.
-     * **Ruling 3a fill:** on 5 worlds short of passing sites the mean is 1% against 36%. The 4
-       with bare ground but nothing passing (Igdir, Tannokayo, Athene, Mina VI) all move to less
-       snow.
-     * **Today's ranking kept** on the one world with no bare ground (Weber IX, 244 K), and on
-       v2 passing the world changes nothing.
-   * **v2:** the baseline compare is IDENTICAL. `field_v3_check.js` 9/9. `field_lakes_check.js`
-     4/4 (v3 lake cover is now 2.55% of land because the sites moved; v2 is 2.60%).
-     `field_version_load.js` 12/12. `lake_calibration.html` PASSES on v2 (1.70%) and `?fv=3`
-     (2.04%). `verify_field_v1.html` PASSES 30/30 (`--disable-gpu`).
-   * **Fail-proofs**, each on `field_sites_check.js`:
-     * Snow filter off: 23 passing sites over 5% (worst 99%), so the check FAILS.
-     * Polar filter off: 12 passing sites over 5% (worst 100%), FAILS.
-     * Today's ranking everywhere: the per-world "moves to less snow" check FAILS. The first
-       version of the check averaged over worlds and missed this, so the per-world check was
-       added.
-     * Least-snow everywhere: the "no bare ground keeps its sites" check FAILS.
-6. [x] The checkbox, its note and toast; pins' field version.
-   **DONE 2026-11-26.** As built:
-   * **The box** `#input-corrected-regional` (row `#corrected-regional-row`, note
-     `#corrected-regional-note`) sits in `hex_map.html` under Use Classic World Images. It is
-     **hidden** (`display: none`) while Classic is ticked, and its note is ruling 2's draft,
-     word for word.
-   * **Its handler** in `ui_menus.js` (`syncCorrected` + `change`) sets 3 when ticked and 2 when
-     unticked, with the toast *"Corrected regional terrain on/off — reopen a regional map to see
-     it."* `sync()` (display only) calls `syncCorrected()`. No new saved field.
-   * **`TERRAIN_MODEL_DEFAULT = 3`.** `io_manager.js`'s no-key fallback stays **1**.
-   * **Classic remembers the map's Tectonic version** (an engineering choice).
-     `lastTectonicVersion` is the last value ≥ 2 the box showed. Unticking Classic returns to
-     it, so a v2 map is never silently upgraded to 3 by a Classic round trip. After a load,
-     `io_manager` calls `syncTerrainModelControl({ loaded: true })`, which resets it to the
-     file's version (or the default 3 for a Classic file). Without the reset, a v1 file opened
-     after a v2 map would untick to 2.
-   * **Pins** (`terrain_pins.js`): `setPin` records `fieldVersion` (the current
-     `window.terrainFieldVersion`; new optional field). `mergeSites(..., currentSeed,
-     currentFieldVersion)` returns `staleField` when the two differ. A pin with no recorded
-     version is never flagged, so the baseline's 6 pins and every older save are unaffected.
-     `terrain_panel.js` shows `staleSeed || staleField` as the one amber state (sidebar row and
-     locator dot), and the tooltip names the cause or causes.
-   * **Every `>= 2` gate admits 3** (checked): `planet_renderer.js`, `terrain_render.js
-     fieldV()`, `terrain_panel.js`, `export_core.js` hydrology, `terrain_field.js`. The rivers
-     cache key already includes `ctx.fieldVersion`. No `=== 2` anywhere.
-
-   Proofs:
-   * **`utilities/field_version_load.js`**, extended to 21 checks, all through the real Load
-     input and Save button:
-     * a new map is 3, with the box shown and ticked;
-     * each fixture loads with the right box states (Classic ticked/unticked, Corrected
-       hidden/unticked/ticked);
-     * Classic hides the box, and a Classic round trip keeps 2 on a v2 map and 3 on a v3 map;
-       a v1 file unticked gives 3;
-     * Corrected toggles 3 ↔ 2 with its toasts;
-     * pins record their version, are stale only on a mismatch, and are never stale with no
-       version (12 baseline pin checks);
-     * a save after ticking writes 3 and loads back as 3.
-   * **Browser pane:** the box renders under Classic with the note, and real clicks on Classic
-     hide and restore it.
-   * **Fail-proofs:**
-     * Classic untick to the default: the "v2 map goes back to 2" check FAILS.
-     * Stale test off: the pin check FAILS.
-     * Load reset off: the "v1 file gives 3" check FAILS. The first version of that check
-       passed by coincidence, because the previous map was also on 3, so the test now loads a
-       v2 map first.
-7. [x] Their #3 (prove v1 and v2 byte-identical) and #4. **DONE 2026-11-26.**
-   * **#3 was only half done by step 3.** `terrain_field.continentHeight` already skipped the
-     v1 detail on v2/v3, but `planet_renderer._continentHeight` still computed the v1 warp and
-     6-octave detail for every globe sample and threw it away. It now returns the shared v2/v3
-     height first when there are plates and `TerrainTectonics` is loaded. v2 without plates
-     still falls back to the v1 value, as before. `_fbm3D` is pure, so skipping it can't change
-     output.
-   * **#4:** the comment above `buildRegional` now describes the azimuthal equidistant window,
-     not the old equirectangular one.
-   * **Proofs:** `regional_baseline.js --compare` IDENTICAL (v2, all sheets, sites and 6 pinned
-     PNGs), and IDENTICAL with `--field-version 3 --only globes`; `field_v3_check.js` 9/9;
-     `verify_field_v1.html` 30/30; lake calibration v2 1.70%, v3 2.04%.
-   * **Fail-proof:** adding `0.05 · wx` to the new early return makes `--only globes` FAIL
-     (exit 1, every globe and mercator hash changes), so the compare does exercise it.
-8. [x] Full checks: the baseline map unchanged; `sectors/solo_6.json` (v0.13.3) loads as v1; a
-   new map is 3; toggle both ways; HTML export of pinned sheets on 2 and 3. Switch each fix off
-   once and confirm its check fails.
-   **DONE 2026-11-26 (session 3), on the final code.**
-   * **Every check passes:**
-     * `regional_baseline.js --compare` is IDENTICAL on v2, and IDENTICAL with
-       `--field-version 3 --only globes`.
-     * `field_v3_check.js` 9/9, `field_lakes_check.js` 4/4, `field_version_load.js` 21/21,
-       `field_sites_check.js` 10/10.
-     * `lake_calibration.html` PASSES on v2 (1.70%) and `?fv=3` (2.04%).
-     * `verify_field_v1.html` PASSES 30/30 (`--disable-gpu`).
-   * **New: `utilities/field_export_check.js`** (16/16, ~8 min). It tests the exporter by
-     exporting: it loads the baseline through the real Load input and drives the real Export
-     dialog (HTML Website, otherwise the dialog's own defaults, which it asserts: Referee,
-     world images on, skip airless on, system sheet). It exports subsectors 1-A and 1-B,
-     which hold the six pins, and reads the sheets out of the ZIP.
-     * **v2 as loaded:** all six sheets are exported and shown on a page, and each is
-       byte-identical to the pre-v3 baseline PNG.
-     * **Corrected ticked (v3):** each sheet is exactly what `renderRegionalSheet` draws on
-       v3, and all 6 of 6 differ from v2.
-     * **Saved on v3 through the Save button and loaded back:** it loads as 3, and the export
-       is byte-identical to the v3 one before saving.
-     * **Unticked again:** the export is byte-identical to the baseline.
-     * **Older save:** full-size `solo_6.json` with `terrainFieldVersion` removed loads as 1,
-       with Classic ticked, Corrected hidden and no page errors. The cut-down no-key fixture in
-       `field_version_load.js` also loads as 1. There is no genuine pre-v0.18 save; see (b).
-     * **Harness trap:** the Save button also goes through `downloadBlob`, so the check's ZIP
-       stub must restore the real one around a save. Without that, the save never downloads.
-   * **Fail-proofs, each switched off with the Edit tool, run, and switched back on:**
-     * **Exporter forced to v2** (`renderRegionalSheet`): `field_export_check.js` FAILS 14/16
-       (0 of 6 sheets change on v3).
-     * **v3 on the old seed** (`smoothSeedFor`): `field_v3_check.js` FAILS 5/9 (1,348
-       land/sea disagreements; Tutin stays land).
-     * **Shore floor off:** `field_lakes_check.js` FAILS the cover guard (0.75% of land), and
-       `lake_calibration.html?fv=3` FAILS (0.20%).
-     * **Shore floor and re-levelling both off:** the rim check FAILS (2,643 lakes, worst
-       510 m).
-     * **Site filters off** (`siteExcess` passes everything): `field_sites_check.js` FAILS 5/10
-       (36 passing sites over 5% snow/ice, worst 100%).
-     * **Old `sync()` restored** (writes the version from the box): `field_version_load.js`
-       FAILS. Every v2 load comes up as 3.
-     * **Pin staleness off:** its `field_version_load.js` check FAILS. It was run in the same
-       pass as the `sync()` switch; each fails its own named check.
-     * **Afterwards:** no switch is left in `js/` or `utilities/`, and every check was re-run
-       green.
-9. [x] Changelog + identical README copy; update §0.0.A's field-version section from "planned"
-   to as-built. **DONE 2026-11-26.** Ruling 4's three items are items 1–3 of v0.19.0.2 in
-   `changelog.md`, and `README.md` has an identical copy (diffed). The entry is still headed
-   "In Progress"; dating it is part of the release. §0.0.A's "The terrain field version" now
-   describes v3 as built: the default of 3, `sync()` being display only, the box, Classic's
-   memory, pins, and the guards.
-10. [x] Tell Sean that SS6 Navigator can now delete `PATCHES` from its
-    `Tools/regional_reference.js` and re-run it (its port already behaves like v3). That repo is
-    his to change. **Told 2026-11-26.** Nothing was changed in that repo.
-11. [x] **Terrain Model radios (Sean, 2026-11-27).** The **Use Classic World Images** box was
-    confusing: its note described the model IN USE, so an unticked box sat above "Tectonic: ..."
-    and read as "tick this to get Tectonic". Sean chose a radio pair. **DONE 2026-11-27.**
-    As built:
-    * `hex_map.html`: a `role="radiogroup"` row headed **Terrain Model**. **Tectonic** first
-      (`#input-tectonic-world-images`), then the **Corrected regional terrain** row indented
-      under it (same ids; still hidden on Classic, so ruling 2 holds), then **Classic**, which
-      **keeps the old id `#input-classic-world-images`**, so `.checked` still means Classic to
-      every harness. Each radio has its own FIXED description; `#terrain-model-note` is now the
-      static group line "Applies to every world image on this map, in every sector."
-      `describe()` is gone.
-    * `ui_menus.js`: `sync()` sets both radios; both radios share `onModelChange` (a radio
-      fires `change` only on the one selected). The version is read from the Classic radio alone
-      (`1 : lastTectonicVersion`, unchanged). The toast now names the model and fires only when
-      the model actually changes. No saved field changed.
-    * `io_manager.js`: the load path no longer touches the box itself; it just calls
-      `syncTerrainModelControl({ loaded: true })`.
-    * `field_version_load.js` (now 22 checks): its `toggle()` turns "untick Classic" into
-      "choose Tectonic"; it checks both radios on every load, both toasts, and that re-choosing
-      the current model does nothing. **Proved it can fail:** with the line selecting the
-      Tectonic radio off, 5 load checks FAIL (neither radio selected); restored, 22/22 PASS. Screenshots of both modes looked right.
-    * Changelog item 4 + identical README copy; `faq.md` (3 places) and `terrain_spec.md`
-      reworded. The Climate Codes box was left where it is (it already greys out on Classic).
+**Traps this release paid for:**
+* **The Save button also goes through `downloadBlob`**, so an export check's ZIP stub must
+  restore the real one around a save, or the save never downloads.
+* **A check that passes by coincidence:** the first "v1 file gives 3" check passed only
+  because the previous map was also on 3 (load a v2 map first), and the first sites check
+  averaged over worlds and missed a per-world failure. Make each check able to fail on its own.
+* SS6 Navigator was told it can delete `PATCHES` from its `Tools/regional_reference.js`; that
+  repo is Sean's to change.
 
 #### CARRIED FROM v0.19.0 / v0.19.0.1 (both released) — rulings that still bind
 
@@ -611,7 +608,8 @@ for canonical OTU systems as ordinary **T5** systems.
    Ctrl+click panel. Subsector names: long names shrink then ellipsis; White Background Mode.
 3. [ ] **World images ignore tidal lock outside T5** (deferred by Sean 2026-11-02). T5 Tz worlds
    got split hemispheres in v0.18.2 behind Use Climate Codes; `TIDAL_LOCK.MAP` is drawn by
-   nothing else. It changes a renderer input, so §0.0.A applies and it needs his ruling first.
+   nothing else. It changes a renderer input, so `terrain_spec.md` §3 applies and it needs his
+   ruling first.
 4. [ ] **CT, RTT and AoW repeatability is unchecked** (deferred 2026-11-02). T5 was fixed (trap
    9 below) and MgT2E is clean. Test: generate a hex, generate it again, generate 3 other hexes,
    generate it a third time; compare `JSON.stringify` with `name`/`names`/`_*` keys dropped.
@@ -683,7 +681,7 @@ rerun `utilities/map_symbols_pixels.js` against a baseline taken on the same mac
 
 **Harnesses** (`utilities/`, Playwright): `map_symbols_pixels.js` (`--named`, `--labels`),
 `map_legend_check.js` (44), `map_labels_check.js` (31). Older saves to load after any save/load
-change: `sectors/solo_6.json` (v0.13.3), `.tmp/*.json` (v0.18.1),
+change: `sectors/solo_6_2026_05_31.json` (v0.13.3), `sectors/solo_6.json` (v0.18.3), `.tmp/*.json` (v0.18.1),
 `.tmp/html_export_harness/fixture_sector.json` (no version, settings or rules).
 
 #### v0.18.2 — RULINGS THAT STILL BIND (Sean, 2026-11-09)
@@ -969,7 +967,7 @@ numbers still go through `fmtNum`.
 
 * **An image is opaque to the fog of war.** Withhold it by not generating it — v0.18.0's
   regional sheets sit inside `_show(oLV, 'e')`, and the system sheet inside `_show(level, 'g')`,
-  for this reason. See §0.0.A decision 4.
+  for this reason. See `terrain_spec.md` §7.
 * **Test an exporter by exporting.** The Obsidian export was broken for three days by one
   missing parameter while `node --check` passed. Stub `downloadBlob`, scan for `PK\x03\x04`,
   read members out of the ZIP, and **watch it fail first.** Recipe for a small export: load a
@@ -995,313 +993,41 @@ numbers still go through `fmtNum`.
 
 ### 0.0.A THE TERRAIN SYSTEM — rules you must not break (shipped v0.18.0)
 
-> **THE CONTRACT NOW LIVES IN `directives/terrain_spec.md` (written 2026-09-21). READ THAT
-> FIRST.** It states the shipped system as rules — the field-version contract and the v1
-> freeze, the `sheetSetup`/`renderSheet` pipeline, the pin storage shape, the duplicated-
-> definition register, the standing gates and the procedure for changing terrain code. Every
-> line number in it was verified against the code the day it was written. What remains below
-> is the same material in its original session-log form; where the two ever disagree, the
-> spec is the authority.
+**The contract is `directives/terrain_spec.md`. Read it before editing anything under
+`js/terrain_*` or `js/planet_renderer.js`, and run `utilities/verify_field_v1.html` afterwards**
+(re-run any FAIL with `--disable-gpu`, spec §14.1). This section used to repeat the spec in
+session-log form; that copy was removed on 2026-11-29 (cleanup item D), after every line was
+checked against the spec and the spec was brought up to date. **Where to look:**
 
-Regional surface maps shipped in v0.18.0 on 2026-09-20: zoom into a patch of a world's surface
-and render it as a survey sheet. **What follows is not an account of that release — it is the
-set of constraints it left behind.** Every item here either forbids a change, names a contract
-two callers share, or records a decision that will otherwise be re-made wrongly. The narrative
-of what was fixed on which day was removed on 2026-09-21; `changelog.md` and the code comments
-hold it.
+* **The field version contract** (versions 1, 2 and 3, the two defaults, why
+  `syncTerrainModelControl()` is display only, the 30-image guarantee): spec §3.
+* **Where an improvement may go, and a new world type's four parts:** spec §4.
+* **The duplicated definitions that must be changed in pairs:** spec §5.
+* **The sheet pipeline and why an image is withheld by not generating it:** spec §6–§7.
+* **The pin storage contract:** spec §8. The v0.20.0 rework retires pins, but an older file's
+  `terrainPins` stays on the hex state (§0.0.D, rework ruling 5).
+* **The regional map panel's constraints:** spec §9.
+* **Hydrology, lakes and water shading:** spec §10–§11.
+* **Numerical traps and the verification standard:** spec §12–§13.
+* **The standing gates and the change procedure:** spec §14–§15; the gate commands are in
+  §0.0.D. **The open lake-figure question:** spec §16.
+* **The v0.19.0.2 rulings behind version 3:** §0.0.D.
 
-**If you change anything under `js/terrain_*` or `js/planet_renderer.js`, read the terrain field
-version rules below FIRST, and run `utilities/verify_field_v1.html` after.**
+### What the routes series left behind (v0.17.2 - v0.17.5)
 
-#### What it is
+The 27 changelog entries are in `changelog.md` and `README.md`. **Three things from that series
+still bind:**
 
-Sean supplied three AI-generated reference images (a three-tier zoom of an icy world:
-whole-planet, ~150 km regional, ~20 km site). The target agreed was "same family, different
-technique" — procedural shaded relief, not photoreal. Scoping decisions Sean made, all of
-which still stand:
-
-* **No buildings, roads, ports or anything manmade.** Landscape and physical feature names
-  only. The site tier is a separate, later job.
-* **Regional tier first** (~100-150 km), not whole-world, not site.
-* **Terrain is art, not rules.** Sean confirmed under the Zero-Assumption Policy that no
-  Traveller table covers surface topography. It is invented procedurally, constrained only
-  by UWP facts (size / atmosphere / hydrographics / temperature).
-* **Five site slots per body**, derived from the seed and individually pinnable.
-
-#### Files
-
-**New, all additive:**
-
-| File | Role |
-|---|---|
-| `js/terrain_field.js` | Heightfield: base field, detail cascade, hydraulic erosion, **hydrology** (fill / route / accumulate / incise), site finding, the shared projector |
-| `js/terrain_render.js` | Normals, cast shadows, ambient occlusion, material classification, polar caps, shading |
-| `js/terrain_names.js` | Feature detection and the seeded name generator |
-| `js/terrain_pins.js` | Site slots and pinning; persists onto the hex state |
-| `js/terrain_frame.js` | Cartographic frame — graticule, scale bar, compass, terrain key, globe inset, footer |
-| `js/terrain_rivers.js` | Global drainage network, channel tracing, composited river drawing |
-| `js/terrain_tectonics.js` | Plate field for terrain **version 2** (shared by both map tiers) |
-| `js/terrain_panel.js` | The whole in-app UI, so the hook into shipped code stays one button |
-| `utilities/test_regional_terrain.html` | Standalone harness — open directly, no server |
-| `utilities/verify_field_v1.html` + `utilities/verify_field_v1_baseline.js` | **Standing gate for terrain field version 1** — open directly, no server |
-| `utilities/lake_calibration.html` | **Standing gate for the lake model** (new 2026-09-16) — open directly, no server |
-
-**Shipped files touched (deliberately minimal):**
-
-* `hex_map.html` — script tags only
-* `js/hex_editor.js` — ~20 lines: one "Regional Maps ->" button on the flat-map panel,
-  guarded by `if (window.TerrainPanel)`
-* `js/io_manager.js` — save/load `terrainFieldVersion`
-* `js/planet_renderer.js` — the terrain-field-version branch and its v2 implementation
-* `js/ui_menus.js` — the **Terrain Model** radios (Tectonic / Classic) and `TERRAIN_MODEL_DEFAULT`
-* `js/export_core.js` — `pinnedSitesFor`, `canRenderSheet`, `renderRegionalSheet`, `sheetLabel`
-  (decision 4, 2026-09-14) — the one definition both exporters call
-* `js/html_exporter.js` — the `worldSheets` map and the sheet block in a world's page
-* `js/obsidian_exporter.js` — the sheet files and the `## Regional Surveys` embed
-  (**and the missing-parameter crash fixed 2026-09-17 — see below**)
-
-#### The terrain field version — READ BEFORE TOUCHING THE FIELD
-
-World images are **never stored**; they are recomputed from the seed on every view. So any
-change to the field function silently redraws every world in every existing sector the
-moment a user upgrades — same UWP, same name, different planet.
-
-`terrainFieldVersion` exists to make that opt-in. It lives in the save envelope's `settings`
-(per sector, correctly), **absent means 1**, and there is deliberately **no localStorage
-mirror** — the model is a property of the sector, not a user preference, so a stale browser
-value must never outvote a loaded file.
-
-* **Version 1** is the shipped terrain and **MUST NEVER CHANGE.**
-* **Version 2** is plate tectonics, and was what a new sector started on from v0.18.0 to
-  v0.19.0.1. Its regional output, as well as its globes, **MUST NEVER CHANGE**, the same rule
-  as version 1. Settings -> World Image Generation -> **Terrain Model -> Classic** drops a
-  sector back to version 1. (Through v0.18 development this was a Classic/Tectonic dropdown
-  defaulting to Classic; it became a single tick-box defaulting to Tectonic before release, and
-  a Tectonic/Classic radio pair in v0.19.0.2 — item 11 in §0.0.D.)
-* **Version 3 (built v0.19.0.2, the rulings are in §0.0.D)** is what a **new sector starts
-  on**. It is version 2 with three changes. The regional field is seeded like the globe:
-  `TerrainField.smoothSeedFor()` returns `contSeed | 0` on 3 and the old `warpSeed ^ 0x9e37` on 2,
-  and both files call the one `TerrainTectonics.continentHeight`. Lakes hold their shores: on
-  3, `_hydrology()` gives each lake's neighbours a `shoreFloor`, so incision never cuts a rim
-  below the lake's surface, then re-levels as a safety net. `findSites` drops candidates in the
-  polar cap or above the snow line, using `siteExcess()` and ruling 3a's shortfall fill. Globes,
-  flat maps, the System Sheet and the orrery are identical on 2 and 3.
-  * **The control:** **Corrected regional terrain** (`#input-corrected-regional`, under Use
-    Classic World Images, hidden while Classic is ticked). Ticked = 3, unticked = 2. It is the
-    upgrade for a version-2 map and the rollback for a new one, and there is no new saved
-    field.
-  * **Classic remembers the map's Tectonic version** (`lastTectonicVersion` in `ui_menus.js`),
-    so a Classic round trip never upgrades a v2 map.
-  * **Pins** record `fieldVersion` (optional). A mismatch shows the amber stale state, and a pin
-    with no version is never stale.
-  * **The guards:** `utilities/regional_baseline.js --compare` (v2 byte-identical, from the
-    committed `sectors/regional_v2_baseline.json`), `field_v3_check.js`, `field_lakes_check.js`,
-    `field_sites_check.js`, `field_version_load.js`, `field_export_check.js` and
-    `lake_calibration.html?fv=3`. §0.0.D lists the commands.
-
-**Two defaults, deliberately different numbers.** The control defaults to the newest
-model; the *load* fallback does not, and must not:
-
-* `TERRAIN_MODEL_DEFAULT` in `js/ui_menus.js` is **3** -- the model a NEW sector starts on
-  (2 from v0.18.0 to v0.19.0.1).
-* **`syncTerrainModelControl()` is display only.** It must never write the version, because
-  `io_manager.js` calls it straight after reading a file. Until v0.19.0.2 it set
-  `checked ? 1 : TERRAIN_MODEL_DEFAULT`, which would have upgraded every v2 map on load once
-  the default became 3. Only the boxes' own `change` handlers set the version.
-* `s.terrainFieldVersion ?? 1` in `js/io_manager.js` is **1** and stays 1 -- a file with no
-  key was written before the flag existed, so its worlds were drawn on the Classic field.
-
-Raising that fallback to match the control would silently redraw every world in every sector
-saved before v0.18, which is the precise outcome the version flag exists to prevent. Note that
-`utilities/verify_field_v1.html` will **not** catch it: that harness pins
-`window.terrainFieldVersion = 1` itself and never loads `ui_menus.js` or `io_manager.js`, so it
-proves the v1 *field function* is unchanged, not that old files still *select* v1. The guard for
-that is behavioural -- load a pre-v0.18 save and confirm the box comes up ticked.
-
-**The standing guarantee:** the renders are byte-identical between today's default and the
-committed `planet_renderer.js`. It started at 25 (5 world types x 4 projections + hemispheres)
-and is **30 since 2026-09-14**, when the cold-dry world was added to the baseline. Any change to
-the field must re-establish it. It is the reason the branch was built and proven inert *before*
-anything went behind it.
-
-**Before believing a FAIL, re-run with `--disable-gpu`.** 18 of the 30 hashes cover
-antialiased VECTOR pixels — grid strokes and separators on the sinusoidal and diamond
-projections, and the hemisphere labels' `fillText` — which GPU and software rasterisers draw
-differently. On 2026-09-17 that produced a full 18-of-30 FAIL with the code completely innocent.
-The 12 that never move are the pure `putImageData` renders, mercator and mollweide; **if those
-two match on every world, the field and the palette are intact whatever the other rows say.**
-See the trap of the same name below.
-
-#### The regional map panel — the constraints, not the history
-
-* **The survey window is FIXED** at `suggested().widthKm` (`VIEW_WIDTH_KM`), 120-220 km across
-  every legal size code, so a sheet is always the regional tier.
-* **Wheel zoom was removed deliberately** (Sean, 2026-09-13: slow, and doing almost nothing).
-  Landform size is a property of the PLANET, not of the framing, so magnifying the window
-  changed very little. **Do not re-add it.**
-* **The field is world-anchored and must stay so.** It is what makes a dragged plate the same
-  ground rather than a new landscape, and what keeps the regional map agreeing with the world
-  image. `view.s` is retained at 1 rather than removed, so the drawImage path and
-  `viewToWindow()` keep ONE scale-aware coordinate path instead of growing a second, subtly
-  different one.
-* `LANDFORM_KM` and `STEEPNESS` are per-world constants read once from `suggested()` and not
-  exposed — a control could only ever contradict the world's own physics.
-* **The control is "Rivers & lakes" and governs BOTH**, because both come out of the one
-  hydrology pass. Keep label and behaviour in step.
-* That box is **disabled, with the reason shown**, when hydrology cannot run — field version
-  < 2, or hydrographics 0. `riversWhy` is read once at open, which is safe only because the
-  panel is modal.
-* A pin's stored `widthKm` is written but **ignored** on Go, so pre-2026-09-13 pins still load.
-
-#### Pins — the storage contract
-
-```
-state.terrainPins = { "<body name>": { "0": {...}, "3": {...} } }
-```
-
-* **No serialisation code exists, and none is needed.** `io_manager.js` and `db_manager.js`
-  both persist hex states *whole*, so a pin travels with a saved `.json`, rides the IndexedDB
-  autosave and survives a browser change for free.
-* **`terrainPins` must NEVER join `HEX_VIEW_STATE_KEYS`.** That list strips DERIVED view state
-  at save time (§0.0.7); a pin is the opposite — a deliberate human choice — and stripping it
-  would throw it away.
-* **`bodyKey()` returns a compound object carrying a `toString()`** that yields the old flat
-  form. The `toString` is **required, not cosmetic**: `utilities/test_regional_terrain.html`
-  builds a redraw signature with `key + '#' + ...`, and an object would coerce to
-  `"[object Object]"`, dropping the body and suppressing a redraw when switching bodies.
-* **Body identity is the NAME.** `TerrainPins.bodyNameOf()` is the one definition — a nameless
-  body files under `'Unnamed'`, and an exporter looking up `''` silently finds nothing.
-* **Pinning takes no undo snapshot, deliberately.** `saveStateForUndo()` deep-clones every hex
-  state, which core.js puts at hundreds of MB on a large canvas; pinning schedules its own
-  `dbManager.saveHexes([hexId])` instead. An undo of a LATER action therefore drops the pin,
-  which is how this app treats every edit that takes no snapshot.
-* **`masterSeed` is not in the save envelope at all** (it lives in `localStorage` as
-  `traveller_gen_seed`), so a file opened under a different seed shows different terrain and
-  its pins point at ground that has changed. Accepted — changing the seed on a populated
-  sector is already a regenerate-everything act. Reversible by storing the seed on the pin.
-* `test_regional_terrain.html` falls back to localStorage because it loads the module without
-  `core.js`, so there is no `hexStates`. **The app never takes that path.**
-
-#### THE RULE THAT GOVERNS EVERY TERRAIN IMPROVEMENT
-
-**Every improvement goes behind Tectonic (v2). Classic (v1) is frozen.** Seven separate
-rulings landed on this shape independently, which makes Classic vs Tectonic a larger visual
-jump than terrain shape alone. That is accepted and deliberate — it is the price of never
-disturbing an existing sector.
-
-Behind v2: vegetation, `cold_desert`, `remapHeight`'s interpolated form, and plate tectonics
-itself.
-
-* **Vegetation is a RAMP SWAP and nothing more.** `RAMP.standard_veg` colours exactly the
-  generic-ground band (beach → lowland → upland → highland); snow, exposed mountain rock and
-  every water material stay discrete and untouched, so a world does not change its seas when
-  it grows plants. `planet_renderer`'s matching `isVegetated` stop set has **ocean stops
-  identical** to the arid version.
-* **`cold_desert` is `hydro === 0 && tempK < 223`.** The 223 K is **reused from the existing
-  ice branch, not invented.**
-* **A NEW WORLD TYPE NEEDS FOUR THINGS, NOT ONE:** a `MATERIALS` table, a `RAMP` + `RAMP_IDS`
-  entry, a `classify()` branch, and **a `VOCAB` entry in `terrain_names.js`** — without the
-  last it falls back to `standard` and a waterless world gets handed "Oceans" and "Great
-  Plains". It may also need excluding from `polarOverlay`: below 223 K the frozen band puts
-  the cap edge at 40°, so a cap counts the same ice twice and the sheet renders solid white
-  with a key reading "Polar Ice Cap 100.0%". `ice` and `cold_desert` are both excluded for
-  exactly this reason.
-* **The climate predicates are DUPLICATED in `planet_renderer.js` and `terrain_render.js`,
-  deliberately.** The two cannot import one another: `test_regional_terrain.html` loads
-  terrain_render WITHOUT planet_renderer, and `verify_field_v1.html` loads planet_renderer
-  WITHOUT terrain_render. Both copies carry a comment naming the other. **Keep them
-  identical.**
-* **The plate field must be invariant under ANY permutation of the ranking**, not merely one
-  of them. `_boundaryDelta(I, J)` orders its pair internally so it is exactly symmetric;
-  `sample()` sums over **unordered pairs** of the nearest plates weighted by the product of
-  their softmin weights; the base is a softmin blend; and every plate's weight is **tapered to
-  zero before the `NEAR` cut**, so the NEAR-th/(NEAR+1)-th swap cannot make a weight appear
-  from nothing. Anchoring to nearest/second-nearest instead produces hard-edged polygonal
-  wedges radiating from every triple junction. See the rank-ties trap.
-
-#### The sheet pipeline — one definition, three callers
-
-`TerrainFrame.sheetSetup(worldData, seed, masterSeed)` returns every per-world parameter;
-`TerrainFrame.renderSheet(opts)` does field, hydrology, shading, rivers and labels. **The panel
-and BOTH exporters call these same two functions**, which is what stops an exported sheet
-disagreeing with the one the user saw. It was EXTRACTED from `terrain_panel.js` rather than
-copied, because `remapHeight` and `isIce` had already drifted exactly that way.
-
-* Sheets are generated INSIDE the exporters' existing `_show(oLV, 'e')` world-image gate.
-  **This is load-bearing:** an image is opaque to `filterBlocks()`, so **not generating it is
-  the only way to withhold it.**
-* `renderRegionalSheet()` returns **null rather than throwing** when the terrain stack is
-  absent, so an export degrades instead of failing.
-* **Only PINNED sites are exported**, so the volume is bounded by deliberate human choice and
-  costs nothing until a pin exists.
-* **A sheet is ~1.0 MB** at 960 wide — so 30 pins is roughly 30 MB and 60 s. If that needs
-  reducing, the levers are plate resolution first, then JPEG.
-
-#### The lake model — NEW 2026-09-16, in `_hydrology()` in `js/terrain_field.js`
-
-**A lake is read off the pit-fill.** Where the filled surface stands above the ground, the flood
-had to raise that cell to give it an outlet — which is exactly the shape of a basin holding
-standing water. Taking lakes from the fill is what lets one sit at 3,000 m; the planetary datum
-can only ever put water below itself.
-
-**Not every depression fills, and that is the whole difficulty.** Counting every closed basin
-gives a DRY world MORE lakes than a wet one — measured, **119 at hydro 1 against 57 at hydro 9**
-— because a dry world simply has more land above the datum. The Sahara has closed basins and no
-lakes in them. The governing balance is evaporative: a lake persists while its catchment
-delivers more than its own surface loses, i.e. `catchmentArea >= K * lakeArea`, where
-`K = LAKE_K0 * 10 ^ ((7 - hydrographics) * LAKE_K_DECADE)`.
-
-A basin that fails at its spill level is **not deleted** — the level is lowered until the smaller
-surface balances, which is what a shrinking endorheic lake does. It vanishes only when even its
-deepest cells cannot hold.
-
-**Calibration: `LAKE_K0 = 75`, `LAKE_K_DECADE = 0.45`.** Fitted by measurement against **Earth,
-which is hydrographics 7 — lakes cover about 2% of land**. Sean set that target after correctly
-rejecting an earlier "2 bodies per sheet" figure, which was **a resolution artifact**: the 40-px
-threshold behind it meant 7 km2 at one resolution and 0.77 km2 at another. **State lake targets
-in km2, never in pixels.**
-
-**Do not trust a lake figure written down here — run `utilities/lake_calibration.html`.**
-The table that used to sit in this spot was measured on 2026-09-16 and had already drifted by
-2026-09-21 (hydro 9 7.13% -> 8.07%, hydro 7 1.90% -> 1.70%) with the gate still passing. See
-the Verification section.
-
-**Three things had to follow from the lake mask, not one:**
-
-* **No incision inside a lake**, or defect 1 reappears inside the new water.
-* **Rivers are lake-aware.** `linesFromField` now reads a **per-cell water datum** — a lake is
-  water at ITS OWN level, not the planetary one. A channel neither starts in a lake nor crosses
-  one, and the outlet stream below a lake is traced as a channel in its own right.
-* **Lake surfaces are shaded FLAT.** Normals, slope and micro-texture all describe the BED — the
-  shape under the water rather than the shape of it. Cast shadows and AO are deliberately KEPT:
-  a cliff does shade the water beside it, and basin walls do close the sky over it.
-
-**The panel control is now "Rivers & lakes"** (`terrain_panel.js`). It governs both, because both
-come out of the hydrology pass; the old label would have lied. **Keep the two in step.**
-
-#### Water is shaded as water, not as its bed
-
-All of this is in `shade()` in `js/terrain_render.js`.
-
-* **`water`** is a mask of every pixel `classify()` paints as water, built from the SAME test
-  the albedo pass uses — below the per-pixel datum, which is a lake's own surface where there
-  is one and the planetary sea level otherwise. Sea and lake take the same path.
-* **Only `ice`, `standard` and `exotic_wet` are considered** — the three types with a water
-  branch. **A dry world can carry pixels below its datum with none of them wet**, and
-  flat-shading those would drain the relief out of desert, cold desert and rock worlds.
-* **`surfF`** is the same field with every water cell raised to its own surface, passed to
-  `castShadows` and `computeAO` in place of the bed. That keeps the two facts belonging to the
-  water — a cliff shades the water beside it, basin walls close the sky over it — while
-  dropping the one belonging to the bed.
-* Water pixels are lit flat: `ndl = Lz`, slope 0, sky term 1, micro-texture off. **Depth still
-  shows, because depth is real** — through the hypsometric bands and the `em` albedo
-  modulation, which TINT rather than light.
-
-**Consequences to know before "fixing" any of it:** a window that is entirely open ocean is
-now a nearly featureless blue plate, which is correct — open ocean has no surface features at
-130 m/px. And lake-adjacent land shifts slightly, because a lake's surface can perch above
-ground just outside its rim and neither sampler visits every cell. Both are ruled final in
-§0.0.B.
+* **The two eligibility tests are deliberately different and must not be merged.**
+  `walkRouteEnds` / `getRouteEnds` is the WEAK one — one piece, at least one loose end — and
+  gates **Continue**. `walkRouteChain` / `getRouteChain` is the STRICT one — a single unbroken
+  line with exactly two ends — and governs **Combine** and travel order. Both in `js/routes.js`.
+* **A suite can be green, honest and blind at once.** Every pre-v0.17.5 Continue check laid a
+  clean two-ended chain, a shape BOTH the old rule and the new one accept, so all fifteen
+  passed unchanged and would still pass if the rule were silently reverted. **What was missing
+  was not assertions but SHAPES.**
+* **A row in the Route Manager needs 467px** and the window is 520px. It was 430px, which
+  rendered the 50px colour swatch as a 14px sliver. Mind this before adding a control.
 
 #### Round-trip Point-to-Point routes — the behaviour to preserve
 
@@ -1336,206 +1062,6 @@ passes `append` and never clears.
 * **Auto-ticking Continue was considered and rejected**, and had already been rejected once in
   `hex_map.html`'s own comment: a silently-ticked box "would append when the user expected a
   rebuild". A confirmation asks; a default guesses.
-
-#### Legacy saves omit fields that the engine now always writes
-
-`sectors/solo_6.json` is `"version": "v0.13.3"` and ships bundled with the app. Its MgT2E
-companion stars carry only:
-
-    age, diam, eccentricity, lum, mao, mass, massEarths, name, role, sClass, sType, subType
-
-Missing against what `mgt2e_stellar_engine.js` writes today: **`orbitId`, `parentStarIdx`,
-`separation`, `distAU`** — across **86 companions in 79 multi-star systems** in that one file.
-The engine sets `primary.orbitId = null` but older saves OMIT the key, so **`null` and
-`undefined` both occur in the wild**.
-
-**Use `!= null` (loose), never `!== null`, on anything read out of a loaded sector**, and check
-any new field read against the list above before assuming it exists. **Verify against a real
-old preset, not a freshly generated system** — fresh generation always has every field, so it
-can never reproduce this class of bug.
-
-**AND THE DIAGNOSTIC THAT GOES WITH IT: A BLANK EDITOR ACCORDION IS A THROW, NOT MISSING
-DATA.** Every engine block in `populateEditorAccordions()` starts with `root.innerHTML = ''`,
-so an exception anywhere after that leaves the container emptied and never refilled. The throw
-also aborts the rest of `openHexEditor()`, which runs afterwards — so the PBG and Stellar
-quick-stat fields never get set and **still show the PREVIOUSLY opened hex's values.** That
-mismatch is the fingerprint: a header reading `G5 V` beside a Stellar field reading `K0 V`. No
-page error reaches the console, because the click handler swallows it — so the symptom looks
-like a data problem and sends you hunting through the sector JSON. Reproduce it in seconds
-with `hexStates.set(id, state); try { openHexEditor(id) } catch (e) { e.stack }`.
-
-#### The two river-network paths
-
-* **The LOCAL path is gone** (2026-09-21). `localNetwork` and `carve` were superseded by
-  `linesFromField` and `_hydrology()`; `js/terrain_rivers.js` went 763 -> 543 lines.
-* **THE GLOBAL PATH IS RETAINED DELIBERATELY — do not delete it as dead code.**
-  `buildNetwork`, `networkFor` and `inflowFor` have no callers and stay anyway: it is the only
-  whole-world drainage network in the codebase, and the flat world image draws no rivers at
-  all yet. The module header carries the same note.
-* **The "never cut below sea level" rule now exists in exactly TWO places** — `_hydrology()`
-  and `buildNetwork`'s "sea drains nowhere". **Change one, change the other.**
-
-#### "I'm not seeing any lakes" — measured, and the model is behaving
-
-Asked on 2026-09-17 after the lake model shipped. Lakes ARE generated on every wet world; below
-hydrographics 6 they are simply **very small**. Measured on four sheets per world at the panel's
-own size (876 x 584, ~125 km across, ~143 m/px):
-
-| Hydro | Lakes >= 0.25 km2 per sheet | Sheets with any | Lake % of land | Biggest lake |
-|---|---|---|---|---|
-| 9 | 95.3 | 4 of 4 | 10.25% | 447 km2 |
-| 8 | 71.8 | 4 of 4 | 4.71% | 115 km2 |
-| 7 | 40.5 | 4 of 4 | 1.33% | 24.9 km2 |
-| 6 | 28.5 | 4 of 4 | 0.67% | 18.2 km2 |
-| 5 | 20.8 | 4 of 4 | 0.29% | 6.4 km2 |
-| 4 | 11.3 | 4 of 4 | 0.09% | 2.3 km2 |
-| 3 | 3.8 | 4 of 4 | 0.03% | 1.1 km2 |
-| 2 | 0 | 0 of 4 | 0% | — |
-| 1 | 0 | 0 of 4 | 0% | — |
-
-**At hydrographics 4 the biggest lake on a sheet is about 2.3 km2 — roughly an 11 x 11 pixel
-blob.** It is there, and it is blue, and it is easy to look straight past. At hydrographics 2 and
-below there are none at all, which is the evaporative balance doing exactly what it was
-calibrated to do (`LAKE_K0 = 75`, `LAKE_K_DECADE = 0.45`, fitted to Earth at hydro 7 = ~2%).
-
-**Before concluding the model is broken, check in this order:** the world's hydrographics digit;
-that the Terrain Model is **Tectonic** (hydrology never runs at version 1); that **Rivers & lakes**
-is ticked and not greyed out; and that you are looking at the **regional survey sheet** and not
-the whole-world flat map — **the world image has no lakes at all, by design.**
-
-#### Traps, all of them found the hard way
-
-* **`remapHeight` diverges, and half of that is now PERMANENT.** `terrain_field.js`
-  interpolates between CDF samples; `planet_renderer.js` returned the raw integer rank, which
-  terraced the regional view. Decision 3 (built 2026-09-14) made planet_renderer adopt the
-  interpolated form **under v2 only** — **v1 keeps the raw integer rank verbatim, forever**,
-  because changing it would redraw every existing sector. So the two forms coexist by design.
-  They agree to within 1/2048. **Do not "tidy" the v1 branch away.**
-* **Float32 cannot hold a small fill increment.** Pit-filling raises a cell by an epsilon; at
-  ~15,000 m elevation float32's step is ~0.001, so 1e-4 rounds to nothing and the fill makes
-  ties instead of gradients. All hydrology uses Float64.
-* **And the epsilon must then be tiny.** The fill raises each step away from an outlet, which
-  is itself a radial gradient. At 1e-3 it accumulates into metres of false slope across a
-  flat and channels draw as straight spokes.
-* **Never route on two criteria.** Steepest-descent on one surface with a fallback on another
-  creates cycles, which strand rivers mid-map. Drainage is acyclic by construction: a cell
-  may only drain to one the flood reached earlier.
-* **Lookup grids show their own cells.** `planet_renderer`'s 32-cell noise table has ~3 cells
-  across a 130 km window on a large world, rendering as rectilinear blocks. Version 2's
-  smooth term is table-free hash noise for this reason.
-* **Ridged multifractal makes rings.** Its ridges follow the noise's contours, which are
-  closed loops, so unwarped it produces circular ranges around circular basins. The detail
-  cascade is domain-warped to break them.
-* **Flat plate interiors terrace.** A large share of the sphere at one height collapses the
-  CDF into a plateau, and a percentile remap with plateaus steps under hillshading.
-* **Set input min/max BEFORE value.** A range input clamps `value` against the range in force
-  at the time; assigning value first silently pinned a slider to 200 while its label read
-  5200.
-* **Seeded palettes exist.** Exotic wet worlds carry several seeded ocean/land pairings
-  chosen by the `-oc` RNG draw. Anything drawing water must use
-  `TerrainRender.waterColors()`, not a constant.
-* **Body identity is the NAME.** Keys are `masterSeed | hexId | body name`, matching
-  `PlanetRenderer.imageSeed()`. `orbitId` is not unique and list indexes differ per engine.
-* **A guard that exists in a sibling function is not a guard.** The "sea drains nowhere" rule
-  was present in `buildNetwork` and in `carve()` and absent from `_hydrology()`, which is the
-  one the sheet actually runs. Three copies of a rule means two chances to be wrong. When a fix
-  reads as "restore the guard", check every copy, and prefer one definition.
-* **Land can be classified as water.** Any band measured against a LOCAL reference can go
-  negative, and `classify()` reads negative as water. Decide land against water on an absolute
-  fact (`aboveSeaM`), and let the relative measure choose a band only within one of them.
-* **A pixel threshold is not a size.** "40 px" meant 7 km2 at one resolution and 0.77 km2 at
-  another, and a target built on it was meaningless. Terrain targets go in km2.
-* **Membership is not penetration.** Counting river vertices that land ON water read about 1%
-  and looked like a bug; measuring their distance from the shore showed every one of them at
-  exactly one cell — smoothing and rounding noise. Measure the distance, not the membership.
-* **A STANDING GATE CAN FAIL FOR THE ENVIRONMENT.** `verify_field_v1.html` FAILED 18 of 30 on
-  2026-09-17 — in three separate browser configurations — and the code was completely innocent.
-  Launching with **`--disable-gpu` turns it green, 30/30.** The 18 that move are exactly the
-  renders containing VECTOR rasterisation (the hex grid strokes and lobe/diamond separators on
-  sinusoidal and diamond, and the `fillText` hemisphere labels); the 12 that never move are
-  exactly the pure `putImageData` renders, mercator and mollweide. GPU and software rasterisers
-  antialias lines and glyphs differently, and the hash covers those pixels. **Before believing a
-  FAIL, re-run with `--disable-gpu`** — and note that the field itself is not what is being
-  compared in those 18.
-* **A MISSING PARAMETER IS INVISIBLE TO EVERY TEST THAT DOES NOT RUN THE WHOLE THING.**
-  `_buildWorldFile` read `sheetFiles` while its signature stopped one argument short, and the
-  Obsidian wiki export threw on the first world for three days. `node --check` passes — the
-  syntax is fine. Unit assertions on `pinnedSitesFor` / `renderRegionalSheet` / `sheetLabel` pass
-  — the pieces are fine. Only calling `startExport` fails. **Test an exporter by exporting:** stub
-  `downloadBlob`, scan the bytes for `PK\x03\x04`, and read the member names and bodies out of
-  the ZIP's local headers. And **watch it fail first** — re-break the fix and confirm the error
-  matches the one reported, or you have only proved that today's code runs.
-* **A geometric proof is only as good as the sampler.** "The rim is nearer and at least as high,
-  therefore it always dominates" is true of the continuous surface and false of
-  `computeAO`, which takes 6 samples along each of 8 directions, and of `castShadows`, which
-  truncates a float march to integer cells. Both can step over a one-cell ridge. The proof held
-  for the sea, where the fill never exceeds any land height, and failed for lakes for exactly
-  this reason — **measured, after being argued the other way.**
-* **STUBBING A MODULE'S EXPORT DOES NOT REACH A CONSUMER THAT CAPTURED IT AT LOAD TIME.**
-  `obsidian_exporter.js` does `const _pinnedSitesFor = ExportCore.pinnedSitesFor` at module
-  load, so replacing `window.ExportCore.pinnedSitesFor` later changes nothing the exporter ever
-  calls. A negative control built that way **passes silently and proves nothing** — it reported
-  "the test may not reach the code", which reads like a broken test rather than a broken
-  control. **To prove an export change really fires, swap the PRE-CHANGE source file back in,
-  re-run, and diff the file counts** — then restore and hash-check. Anything less is measuring
-  your own stub.
-* **AN EXPORTED NAME WITH NO LOCAL DEFINITION RESOLVES TO A GLOBAL.** `terrain_rivers.js`
-  exported `draw` and defined no such function, so the IIFE's scope chain reached global scope
-  and `TerrainRivers.draw` silently WAS `renderer.js`'s whole-map repaint. No error, no
-  warning, and a caller would simply have got the wrong behaviour. Found only because the
-  module threw a ReferenceError in a node harness, where `renderer.js` is not loaded. **Check
-  every name in a module's return list against a definition in that module.**
-* **Every source file in this repo is CRLF.** A scripted edit that reads with Python's
-  universal newlines and writes back flattens the whole file to LF, which shows up as a
-  diff against every line. Read and write bytes, or convert back before finishing.
-
-#### Verification
-
-Everything was verified **in a real browser with Playwright**, not by `node --check` — which
-passed clean on every one of the bugs above. Most of that suite lived in the session
-scratchpad and is gone, but the piece that matters was preserved:
-
-**`utilities/verify_field_v1.html`** — open it directly, no server. It renders 30 images at
-terrain field version 1 and compares them against hashes recorded on 2026-09-13 in
-`utilities/verify_field_v1_baseline.js` (extended 2026-09-14 with the cold-dry world). **Run it
-after ANY change to the terrain field.** A FAIL means version 1 has been disturbed and every
-existing sector's world images will look different after an upgrade. It currently passes 30/30
-— **in a software rasteriser. Re-run any FAIL with `--disable-gpu` before believing it**, and
-check whether mercator and mollweide are among the failures; if they are not, the field is fine.
-
-**THE RECORDED LAKE FIGURES HAVE MOVED, AND NOBODY KNOWS WHY YET (found 2026-09-21).** The
-gate still PASSes, but its whole table differs from the one recorded on 2026-09-16 below:
-hydro 9 **7.13% -> 8.07%**, hydro 7 **1.90% -> 1.70%**, hydro 5 **0.29% -> 0.27%**. The harness
-is fully deterministic — fixed seed `'TravellerMagnus','1105-Demo'`, no RNG — so this is not
-sampling noise, and it reproduced exactly on a second run. It is **not** the 2026-09-21
-river-path deletion: that changed no code in `terrain_field.js` at all, proven by diffing every
-non-comment line. The P4 verification of 2026-09-17 explicitly recorded 1.90% as unchanged, so
-the shift happened **between 2026-09-17 and the release**. Two candidates, and they cannot be
-told apart without git history, which is Sean's: either the field or hydrology moved slightly
-during the v0.18.0 endgame, or the harness's own parameters changed (it now reports **5
-windows**; the 2026-09-16 run did not record a window count). **Ask Sean before treating either
-table as the baseline.** 1.70% is comfortably inside the 2.0 ± 0.6 band either way.
-
-**`utilities/lake_calibration.html`** (new 2026-09-16) — the second standing gate. It measures
-lake cover across hydrographics and FAILs if hydrographics 7 leaves the 2% ± 0.6 band that
-Earth sets, or if cover stops falling monotonically as the world dries. **Run it after changing
-`LAKE_K0`, `LAKE_K_DECADE`, the pit-fill or the flow accumulation.** It currently passes.
-
-### What the routes series left behind (v0.17.2 - v0.17.5)
-
-The 27 changelog entries are in `changelog.md` and `README.md`. **Three things from that series
-still bind:**
-
-* **The two eligibility tests are deliberately different and must not be merged.**
-  `walkRouteEnds` / `getRouteEnds` is the WEAK one — one piece, at least one loose end — and
-  gates **Continue**. `walkRouteChain` / `getRouteChain` is the STRICT one — a single unbroken
-  line with exactly two ends — and governs **Combine** and travel order. Both in `js/routes.js`.
-* **A suite can be green, honest and blind at once.** Every pre-v0.17.5 Continue check laid a
-  clean two-ended chain, a shape BOTH the old rule and the new one accept, so all fifteen
-  passed unchanged and would still pass if the rule were silently reverted. **What was missing
-  was not assertions but SHAPES.**
-* **A row in the Route Manager needs 467px** and the window is 520px. It was 430px, which
-  rendered the 50px colour swatch as a 14px sliver. Mind this before adding a control.
 
 ### The route directives — the authoritative documents
 
@@ -1839,10 +1365,37 @@ move a body → Fill & Save — **plus** a zero-edit Preview/Save loop in which 
 * **What a system hex holds:** `type: 'SYSTEM_PRESENT'`; raw system `mgtSystem` / `ctSystem` /
   `t5System` / `aowSystem` / `rttSystem`; mainworld `mgt2eData` / `ctData` / `t5Data` /
   `rttData`; socio `mgtSocio` / `t5Socio`; `name`, `allegiance`, `cluster`. **Old saves omit
-  fields** — see "Legacy saves omit fields" in §0.0.A before reading star or world fields off a
+  fields** — see "Legacy saves omit fields" at the end of this section before reading star or world fields off a
   loaded sector.
 * **Not supported, by design:** switching an existing system's engine; moving a body to another
   star; CSV import.
+
+### Legacy saves omit fields that the engine now always writes
+
+`sectors/solo_6.json` is `"version": "v0.13.3"` and ships bundled with the app. Its MgT2E
+companion stars carry only:
+
+    age, diam, eccentricity, lum, mao, mass, massEarths, name, role, sClass, sType, subType
+
+Missing against what `mgt2e_stellar_engine.js` writes today: **`orbitId`, `parentStarIdx`,
+`separation`, `distAU`** — across **86 companions in 79 multi-star systems** in that one file.
+The engine sets `primary.orbitId = null` but older saves OMIT the key, so **`null` and
+`undefined` both occur in the wild**.
+
+**Use `!= null` (loose), never `!== null`, on anything read out of a loaded sector**, and check
+any new field read against the list above before assuming it exists. **Verify against a real
+old preset, not a freshly generated system** — fresh generation always has every field, so it
+can never reproduce this class of bug.
+
+**AND THE DIAGNOSTIC THAT GOES WITH IT: A BLANK EDITOR ACCORDION IS A THROW, NOT MISSING
+DATA.** Every engine block in `populateEditorAccordions()` starts with `root.innerHTML = ''`,
+so an exception anywhere after that leaves the container emptied and never refilled. The throw
+also aborts the rest of `openHexEditor()`, which runs afterwards — so the PBG and Stellar
+quick-stat fields never get set and **still show the PREVIOUSLY opened hex's values.** That
+mismatch is the fingerprint: a header reading `G5 V` beside a Stellar field reading `K0 V`. No
+page error reaches the console, because the click handler swallows it — so the symptom looks
+like a data problem and sends you hunting through the sector JSON. Reproduce it in seconds
+with `hexStates.set(id, state); try { openHexEditor(id) } catch (e) { e.stack }`.
 
 ## 2. Display rules — every surface that lists a system's bodies
 

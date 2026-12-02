@@ -39,9 +39,8 @@ const ObsidianExporter = (() => {
     const _canRenderImage    = ExportCore.canRenderImage;
     const _isAirless         = ExportCore.isAirless;
     const _renderWorldImage  = ExportCore.renderWorldImage;
-    const _pinnedSitesFor    = ExportCore.pinnedSitesFor;
+    const _placeSheetsFor    = ExportCore.placeSheetsFor;
     const _renderRegionalSheet = ExportCore.renderRegionalSheet;
-    const _sheetLabel        = ExportCore.sheetLabel;
 
     // ── YAML helper (Obsidian-specific, stays here) ───────────────────────────
 
@@ -425,7 +424,7 @@ const ObsidianExporter = (() => {
             lines.push(`![[${imageFilename}]]`, '');
         }
 
-        // Regional survey sheets, one per pinned site. Already fog-gated by the
+        // Regional survey sheets, one per place. Already fog-gated by the
         // caller — this list arrives empty whenever the world image was withheld.
         if (sheetFiles && sheetFiles.length) {
             lines.push('## Regional Surveys', '');
@@ -516,7 +515,7 @@ const ObsidianExporter = (() => {
             lines.push(`![[${imageFilename}]]`, '');
         }
 
-        // Regional survey sheets, one per pinned site. Already fog-gated by the
+        // Regional survey sheets, one per place. Already fog-gated by the
         // caller — this list arrives empty whenever the moon image was withheld.
         if (moonSheetFiles && moonSheetFiles.length) {
             lines.push('## Regional Surveys', '');
@@ -706,17 +705,19 @@ const ObsidianExporter = (() => {
                     }
                 }
 
-                // Regional survey sheets for PINNED sites only. Gated on the
-                // SAME condition as the world image on purpose: a sheet is that
-                // image at finer scale, so it must be withheld from a fogged
-                // world in exactly the same circumstances — and being an image,
-                // not generating it is the only way to withhold it.
+                // A regional survey sheet for every PLACE (v0.20.0; GM-only
+                // ones in a Referee export only). Gated on the SAME condition as
+                // the world image on purpose: a sheet is that image at finer
+                // scale, so it must be withheld from a fogged world in exactly
+                // the same circumstances — and being an image, not generating
+                // it is the only way to withhold it.
                 const sheetFiles = [];
                 if (wantImage) {
-                    for (const pin of _pinnedSitesFor(hexId, world.name)) {
-                        const sheet = await _renderRegionalSheet(world, hexId, world.name, pin, `w${wi}`);
+                    for (const sh of _placeSheetsFor(hexId, world.name, !_playerMode)) {
+                        const sheet = await _renderRegionalSheet(world, hexId, world.name, sh.place, `w${wi}`,
+                                                                 { places: sh.places });
                         if (!sheet) continue;
-                        const lbl = _sheetLabel(pin);
+                        const lbl = sh.label;
                         const sfn = `${_sanitize(systemName)} - ${_sanitize(worldName)} - ${_sanitize(lbl)} (${hexCode}).png`;
                         files.push({ name: prefix + 'images/' + sfn, data: sheet });
                         sheetFiles.push({ fn: sfn, label: lbl });
@@ -745,15 +746,16 @@ const ObsidianExporter = (() => {
                         }
                     }
 
-                    // Sheets for sites pinned on a MOON — see the note in the HTML
+                    // Sheets for places on a MOON — see the note in the HTML
                     // exporter's moons loop. Gated on wantMoonImage for the same
                     // reason the world's sheets are gated on wantImage.
                     const moonSheetFiles = [];
                     if (wantMoonImage) {
-                        for (const pin of _pinnedSitesFor(hexId, moon.name)) {
-                            const sheet = await _renderRegionalSheet(moon, hexId, moon.name, pin, `w${wi}-m${mi}`);
+                        for (const sh of _placeSheetsFor(hexId, moon.name, !_playerMode)) {
+                            const sheet = await _renderRegionalSheet(moon, hexId, moon.name, sh.place, `w${wi}-m${mi}`,
+                                                                     { places: sh.places });
                             if (!sheet) continue;
-                            const lbl = _sheetLabel(pin);
+                            const lbl = sh.label;
                             const sfn = `${_sanitize(systemName)} - ${_sanitize(worldName)} - ${_sanitize(moonName)} - ${_sanitize(lbl)} (${hexCode}).png`;
                             files.push({ name: prefix + 'images/' + sfn, data: sheet });
                             moonSheetFiles.push({ fn: sfn, label: lbl });

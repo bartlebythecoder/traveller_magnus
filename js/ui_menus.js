@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // UI_MENUS.JS - Context Menu & Settings Panel Handlers
 // ============================================================================
 
@@ -1945,7 +1945,7 @@ function openRouteExportModal(routeId, routeName) {
     oldBtn.parentNode.replaceChild(newBtn, oldBtn);
     newBtn.addEventListener('click', () => {
         const checked = [...modal.querySelectorAll('input[data-field]:checked')].map(cb => cb.dataset.field);
-        try { localStorage.setItem(_ROUTE_EXPORT_LS_KEY, JSON.stringify(checked)); } catch (_) {}
+        try { safeLocalStorageSet(_ROUTE_EXPORT_LS_KEY, JSON.stringify(checked)); } catch (_) {}
         modal.style.display = 'none';
         exportRouteSystemsCSV(routeId, routeName, checked);
     });
@@ -4410,14 +4410,14 @@ function setupSettingsPanel() {
     seedInput.addEventListener('input', (e) => {
         const newSeed = e.target.value;
         if (typeof setRandomSeed === 'function') setRandomSeed(newSeed || "TravellerMagnus");
-        localStorage.setItem('traveller_gen_seed', newSeed);
+        safeLocalStorageSet('traveller_gen_seed', newSeed);
     });
 
     randomizeBtn.addEventListener('click', () => {
         const randomSeed = Math.random().toString(36).substring(2, 10).toUpperCase();
         seedInput.value = randomSeed;
         if (typeof setRandomSeed === 'function') setRandomSeed(randomSeed);
-        localStorage.setItem('traveller_gen_seed', randomSeed);
+        safeLocalStorageSet('traveller_gen_seed', randomSeed);
         showToast(`Seed randomized: ${randomSeed}`, 2000);
     });
 
@@ -4433,7 +4433,7 @@ function setupSettingsPanel() {
             const threshold = Math.max(0, parseInt(borderMinInput.value, 10) || 0);
             borderMinInput.value = threshold;
             window.borderMinSystems = threshold;
-            localStorage.setItem('traveller_border_min_systems', String(threshold));
+            safeLocalStorageSet('traveller_border_min_systems', String(threshold));
             window.applyBorderMinSystems();
         });
     }
@@ -4446,7 +4446,7 @@ function setupSettingsPanel() {
         borderFillToggle.checked = window.borderFillEnabled;
         borderFillToggle.addEventListener('change', () => {
             window.borderFillEnabled = borderFillToggle.checked;
-            localStorage.setItem('traveller_border_fill', String(window.borderFillEnabled));
+            safeLocalStorageSet('traveller_border_fill', String(window.borderFillEnabled));
             requestAnimationFrame(draw);
         });
     }
@@ -4459,7 +4459,7 @@ function setupSettingsPanel() {
         borderNamesToggle.checked = window.borderNamesEnabled;
         borderNamesToggle.addEventListener('change', () => {
             window.borderNamesEnabled = borderNamesToggle.checked;
-            localStorage.setItem('traveller_border_names', String(window.borderNamesEnabled));
+            safeLocalStorageSet('traveller_border_names', String(window.borderNamesEnabled));
             requestAnimationFrame(draw);
         });
     }
@@ -4472,7 +4472,7 @@ function setupSettingsPanel() {
         regionNamesToggle.checked = window.regionNamesEnabled;
         regionNamesToggle.addEventListener('change', () => {
             window.regionNamesEnabled = regionNamesToggle.checked;
-            localStorage.setItem('traveller_region_names', String(window.regionNamesEnabled));
+            safeLocalStorageSet('traveller_region_names', String(window.regionNamesEnabled));
             requestAnimationFrame(draw);
         });
     }
@@ -4487,7 +4487,7 @@ function setupSettingsPanel() {
         ringedGGToggle.checked = window.ringedGasGiantSatellites;
         ringedGGToggle.addEventListener('change', () => {
             window.ringedGasGiantSatellites = ringedGGToggle.checked;
-            localStorage.setItem('traveller_ringed_gg_satellites', String(window.ringedGasGiantSatellites));
+            safeLocalStorageSet('traveller_ringed_gg_satellites', String(window.ringedGasGiantSatellites));
             requestAnimationFrame(draw);
         });
     }
@@ -4517,7 +4517,7 @@ function setupSettingsPanel() {
             const val = Math.max(0, Math.min(33, parseInt(tlMaxInput.value, 10) || 20));
             tlMaxInput.value = val;
             window.generationTlMax = val;
-            localStorage.setItem('traveller_gen_tl_max', String(val));
+            safeLocalStorageSet('traveller_gen_tl_max', String(val));
         });
     }
 
@@ -4533,7 +4533,7 @@ function setupSettingsPanel() {
             const val = Math.max(-20, Math.min(20, parseInt(tlModInput.value, 10) || 0));
             tlModInput.value = val;
             window.generationTlMod = val;
-            localStorage.setItem('traveller_gen_tl_mod', String(val));
+            safeLocalStorageSet('traveller_gen_tl_mod', String(val));
         });
     }
 
@@ -4547,7 +4547,7 @@ function setupSettingsPanel() {
 
         realisticStellarInput.addEventListener('change', () => {
             window.generationUseRealisticStellar = realisticStellarInput.checked;
-            localStorage.setItem('traveller_gen_use_realistic_stellar', String(realisticStellarInput.checked));
+            safeLocalStorageSet('traveller_gen_use_realistic_stellar', String(realisticStellarInput.checked));
         });
     }
 
@@ -4561,7 +4561,7 @@ function setupSettingsPanel() {
 
         tlFloorInput.addEventListener('change', () => {
             window.generationUseTlFloor = tlFloorInput.checked;
-            localStorage.setItem('traveller_gen_use_tl_floor', String(tlFloorInput.checked));
+            safeLocalStorageSet('traveller_gen_use_tl_floor', String(tlFloorInput.checked));
         });
     }
 
@@ -4575,7 +4575,7 @@ function setupSettingsPanel() {
 
         noTravelZonesInput.addEventListener('change', () => {
             window.generationNoTravelZones = noTravelZonesInput.checked;
-            localStorage.setItem('traveller_gen_no_travel_zones', String(noTravelZonesInput.checked));
+            safeLocalStorageSet('traveller_gen_no_travel_zones', String(noTravelZonesInput.checked));
         });
     }
 
@@ -4592,7 +4592,7 @@ function setupSettingsPanel() {
             const val = Math.max(0, Math.min(100, isNaN(parsed) ? 2 : parsed));
             rttSettlementInput.value = val;
             window.generationRttSettlement = val;
-            localStorage.setItem('traveller_gen_rtt_settlement', String(val));
+            safeLocalStorageSet('traveller_gen_rtt_settlement', String(val));
         });
     }
 
@@ -4605,7 +4605,7 @@ function setupSettingsPanel() {
 
         rttIndustryToggle.addEventListener('change', () => {
             window.rttShowIndustry = rttIndustryToggle.checked;
-            localStorage.setItem('traveller_rtt_show_industry', String(rttIndustryToggle.checked));
+            safeLocalStorageSet('traveller_rtt_show_industry', String(rttIndustryToggle.checked));
             requestAnimationFrame(draw);
         });
     }
@@ -4623,7 +4623,7 @@ function setupSettingsPanel() {
             const val = Math.max(0, Math.min(33, isNaN(parsed) ? 15 : parsed));
             rttTlInput.value = val;
             window.generationRttTL = val;
-            localStorage.setItem('traveller_gen_rtt_tl', String(val));
+            safeLocalStorageSet('traveller_gen_rtt_tl', String(val));
         });
     }
 
@@ -4639,7 +4639,7 @@ function setupSettingsPanel() {
             const val = Math.max(0, Math.min(33, parseInt(popMaxInput.value, 10) || 20));
             popMaxInput.value = val;
             window.generationPopMax = val;
-            localStorage.setItem('traveller_gen_pop_max', String(val));
+            safeLocalStorageSet('traveller_gen_pop_max', String(val));
         });
     }
 
@@ -4655,7 +4655,7 @@ function setupSettingsPanel() {
             const val = Math.max(-20, Math.min(20, parseInt(popModInput.value, 10) || 0));
             popModInput.value = val;
             window.generationPopMod = val;
-            localStorage.setItem('traveller_gen_pop_mod', String(val));
+            safeLocalStorageSet('traveller_gen_pop_mod', String(val));
         });
     }
 
@@ -4671,7 +4671,7 @@ function setupSettingsPanel() {
             const val = Math.max(0, Math.min(100, parseInt(popCheckFreqInput.value, 10) || 100));
             popCheckFreqInput.value = val;
             window.generationPopCheckFrequency = val;
-            localStorage.setItem('traveller_gen_pop_check_frequency', String(val));
+            safeLocalStorageSet('traveller_gen_pop_check_frequency', String(val));
         });
     }
 
@@ -4689,7 +4689,7 @@ function setupSettingsPanel() {
             const clamped = validStarportClasses.includes(val) ? val : 'A';
             starportMaxInput.value = clamped;
             window.generationStarportMax = clamped;
-            localStorage.setItem('traveller_gen_starport_max', clamped);
+            safeLocalStorageSet('traveller_gen_starport_max', clamped);
         });
     }
 
@@ -4705,7 +4705,7 @@ function setupSettingsPanel() {
             const val = Math.max(-20, Math.min(20, parseInt(starportModInput.value, 10) || 0));
             starportModInput.value = val;
             window.generationStarportMod = val;
-            localStorage.setItem('traveller_gen_starport_mod', String(val));
+            safeLocalStorageSet('traveller_gen_starport_mod', String(val));
         });
     }
 
@@ -4888,7 +4888,7 @@ function setupSettingsPanel() {
             const val = parseFloat(continentDefInput.value);
             window.planetContinentalDefinition = val;
             if (continentDefVal) continentDefVal.textContent = val.toFixed(2);
-            localStorage.setItem('traveller_planet_continent_def', String(val));
+            safeLocalStorageSet('traveller_planet_continent_def', String(val));
         });
     }
 
@@ -4904,7 +4904,7 @@ function setupSettingsPanel() {
             const val = parseFloat(coastlineCompInput.value);
             window.planetCoastlineComplexity = val;
             if (coastlineCompVal) coastlineCompVal.textContent = val.toFixed(2);
-            localStorage.setItem('traveller_planet_coastline_comp', String(val));
+            safeLocalStorageSet('traveller_planet_coastline_comp', String(val));
         });
     }
 
@@ -4922,13 +4922,13 @@ function setupSettingsPanel() {
             const val = parseInt(orreryYearInput.value) || 0;
             orreryYearInput.value    = val;
             window.orreryDefaultYear = val;
-            localStorage.setItem('traveller_orrery_default_year', String(val));
+            safeLocalStorageSet('traveller_orrery_default_year', String(val));
         });
         orreryDayInput.addEventListener('change', () => {
             const val = Math.min(365, Math.max(1, parseInt(orreryDayInput.value) || 1));
             orreryDayInput.value    = val;
             window.orreryDefaultDay = val;
-            localStorage.setItem('traveller_orrery_default_day', String(val));
+            safeLocalStorageSet('traveller_orrery_default_day', String(val));
         });
     }
 }

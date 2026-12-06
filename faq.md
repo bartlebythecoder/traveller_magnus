@@ -29,6 +29,7 @@ For a deep dive on routes specifically, see the [Route Manager Help Manual](help
 19. [How do I change how the map looks?](#19-how-do-i-change-how-the-map-looks)
 20. [What happens to my trade codes when I expand a system?](#20-what-happens-to-my-trade-codes-when-i-expand-a-system)
 21. [Where can I send feedback?](#21-where-can-i-send-feedback)
+22. [Does the app track me?](#22-does-the-app-track-me)
 
 ---
 
@@ -441,9 +442,12 @@ opens the **System Viewer**: a live, animated orrery of the whole system.
 
 Inside it:
 
-- **Scroll** to zoom the orbits in and out
+- **Scroll** to zoom the orbits in and out; scrolling in over a world follows it and draws it
+  bigger as you zoom
 - **Drag** to pan
 - **Hover** any body for a tooltip of its stats
+- **Zoom in close** on a rocky world or moon, or **click** it, to open its globe (see
+  [Zooming down to a world](#zooming-down-to-a-world) below)
 - **Year / Day** fields set the date; **Speed** controls the animation rate; **⏸** pauses it
 - **Linear (true scale)** switches from a readable logarithmic orbit layout to true proportional
   distances
@@ -454,6 +458,36 @@ Inside it:
 
 The System Viewer's default opening date is configurable in **Settings → Visual Options →
 System Viewer**.
+
+### Zooming down to a world
+
+From the orrery you can keep zooming, past the system, down to a single world and then onto its
+surface:
+
+1. **Orrery → globe.** Scroll in over a world or moon: the orrery follows it as it orbits, brings
+   it to the middle of the screen and draws it, its moons and its rings bigger as you zoom. Once a
+   rocky world or moon is big enough, its rotating globe opens in its place. You can also just
+   click one. Drag to turn the globe. Dragging the orrery lets go of the world you were following.
+2. **Globe → surface.** Scroll in on the globe until the world fills the screen. Its
+   [regional surface map](#14-how-do-i-get-regional-surface-maps) opens, centred on the ground that
+   was facing you.
+
+Going back up works the same way in reverse: close the regional map to return to the globe, and
+scroll out of the globe (or press **Esc**) to return to the orrery exactly as you left it. Gas
+giants and asteroid belts have no globe.
+
+### Where am I? The breadcrumb trail
+
+The orrery, the globe and a regional map opened from the globe all show a trail at the top left,
+such as **Solo 6 › Bannockburn › Stratton Saint Mar (0103) › Stratton Saint Mar › Surface**:
+sector, subsector, system, world and surface. Click any earlier step to zoom back out to it:
+
+- **World** returns to the globe
+- **System** returns to the orrery
+- **Subsector** or **Sector** closes everything and zooms the hex map to fit that subsector or
+  sector
+
+An unnamed sector or subsector shows as *Sector 18* or *Subsector A*.
 
 ### The System Sheet
 
@@ -673,7 +707,8 @@ system.
 ### Going closer
 
 For a zoomed-in view of a patch of the surface rather than the whole globe, see
-[regional surface maps](#14-how-do-i-get-regional-surface-maps).
+[regional surface maps](#14-how-do-i-get-regional-surface-maps). You can also click a world in the
+orrery to see it as a rotating globe (see [Zooming down to a world](#zooming-down-to-a-world)).
 
 ---
 
@@ -694,6 +729,10 @@ Maps →**, at the right-hand end of the projection row.
 
 This works from any body's world image, not only the mainworld — open a moon or an outer planet from
 the **System** accordion and its flat map carries the same button.
+
+You can also get there from the orrery: click a rocky world to open its globe, turn the globe to
+the area you want, and scroll in until the world fills the screen. The regional map opens centred
+on the ground that was facing you (see [Zooming down to a world](#zooming-down-to-a-world)).
 
 ### Moving around
 
@@ -1116,6 +1155,22 @@ Bug reports, questions and suggestions are welcome. You can find me on the forum
 
 - **Citizens of the Imperium (COTI):** Bartleby
 - **Mongoose Publishing forums:** bartlebyfosco
+
+---
+
+## 22. Does the app track me?
+
+No. The live web app (the [GitHub Pages site](https://bartlebythecoder.github.io/traveller_magnus/hex_map.html)) sends an anonymous count each time the page loads, and each time you start a
+generation from the right-click menu or a generation shortcut, recording only which edition and
+generation type you chose (for example "MgT2E full system, bottom-up"). That is all: the counter
+stores the date, what was counted and a running total.
+
+- No IP addresses or browser details are stored.
+- No cookies are set, and nothing is saved in your browser for counting.
+- Your maps, world names and files are never sent.
+- If your browser sends a Do Not Track or Global Privacy Control signal, nothing is sent.
+- Any other copy (one you download, serve from your own computer or host elsewhere) never sends
+  anything.
 
 ---
 

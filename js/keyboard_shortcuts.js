@@ -88,18 +88,22 @@ function setupKeyboardShortcuts() {
         } else if (e.ctrlKey && e.altKey && key === 'm') {
             e.preventDefault();
             keysDown.clear(); // FIX: Prevent 'm' from getting stuck
+            countUsage('full-mgt2e');   // same as the menu's ctx-full-mgt2e
             runMgT2EMacro();
         } else if (e.ctrlKey && e.altKey && key === 'c') {
             e.preventDefault();
             keysDown.clear(); // FIX: Prevent 'c' from getting stuck
+            countUsage('full-ct');      // same as the menu's ctx-full-ct
             runCTNewMacro();
         } else if (e.ctrlKey && e.altKey && key === 'r') {
             e.preventDefault();
             keysDown.clear(); // FIX: Prevent 'r' from getting stuck
+            countUsage('full-rtt-bu');  // same as the menu's ctx-full-rtt-bu
             runRTTMacro();
         } else if (e.ctrlKey && e.altKey && key === '5') {
             e.preventDefault();
             keysDown.clear();
+            countUsage('full-t5');      // same as the menu's ctx-full-t5
             runT5Macro();
         } else if (e.key === 'Escape') {
             e.preventDefault();

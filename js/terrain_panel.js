@@ -267,7 +267,18 @@ const TerrainPanel = (() => {
         return { close };
     }
 
-    function open(worldData, seed, titleText, hexLabel) {
+    // Overlays currently on screen. ApproachViewer opens this panel on top of
+    // its globe and asks isOpen() so one Escape does not also close the globe.
+    const _overlays = new Set();
+    function isOpen() {
+        for (const o of _overlays) { if (o.isConnected) return true; _overlays.delete(o); }
+        return false;
+    }
+
+    // `opts.at` ({ lat, lon } in degrees) opens the survey window there instead
+    // of on the first visible place — the orrery → globe → regional zoom
+    // (2026-12-04) lands on the spot that was facing the viewer.
+    function open(worldData, seed, titleText, hexLabel, opts) {
         if (!window.TerrainField || !window.TerrainRender ||
             !window.TerrainNames || !window.TerrainFrame) {
             alert('Regional map modules are not loaded.');
@@ -1599,23 +1610,35 @@ const TerrainPanel = (() => {
         [inRes, inLight].forEach(i => i.addEventListener('change', () => render()));
         [inLabels, inFrame, inRivers].forEach(i => i.addEventListener('change', () => render()));
 
+        // `opts.crumbs`: the zoom breadcrumb (… › World › Surface) when this
+        // map was opened from a globe (2026-12-04).
+        if (opts && opts.crumbs) left.append(opts.crumbs);
         left.append(title, canvas, status);
         panel.append(left, side);
         overlay.appendChild(panel);
         overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
         document.body.appendChild(overlay);
+        _overlays.add(overlay);
 
         refreshPlaces();
         // Opens on the first VISIBLE place in saved order, else 0/0 (Sean,
         // 2026-11-29). Visible, so a GM-only place never decides the view
         // while it is hidden. A converted save's first place is its old first
-        // pin, so an older world opens where it always did.
-        const first = visiblePlaces().find(p => Number.isFinite(+p.lat) && Number.isFinite(+p.lon));
-        if (first) { lat = +first.lat; lon = +first.lon; }
+        // pin, so an older world opens where it always did. A caller's
+        // `opts.at` overrides both.
+        const at = opts && opts.at;
+        if (at && Number.isFinite(+at.lat) && Number.isFinite(+at.lon)) {
+            lat = Math.max(-90, Math.min(90, +at.lat));
+            lon = ((((+at.lon + 180) % 360) + 360) % 360) - 180;
+        } else {
+            const first = visiblePlaces().find(p => Number.isFinite(+p.lat) && Number.isFinite(+p.lon));
+            if (first) { lat = +first.lat; lon = +first.lon; }
+        }
         render();
+        return { close: () => overlay.remove() };
     }
 
-    return { open };
+    return { open, isOpen };
 })();
 
 window.TerrainPanel = TerrainPanel;

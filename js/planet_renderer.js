@@ -1806,7 +1806,235 @@ const PlanetRenderer = (() => {
         ctx.putImageData(imageData, 0, 0);
     }
 
-    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, imageSeed, tempBandFromKelvin, heightAt, projectPoint, test, testMolten, testFlatMap };
+    // ── Approach view renderer (2026-12-05, Sean: additive only) ──────────────
+    // The orbital globe drawn live at any longitude AND latitude, any disc
+    // centre and radius, one band of rows at a time — so ApproachViewer can
+    // draw a quick low-res view while the user drags and a sharp screen-sized
+    // one in slices once they stop.
+    //
+    // `_renderHemisphereView` is a COPY of `_renderHemisphere`'s per-pixel
+    // body with one change: the eye→world rotation also pitches by `lat0`
+    // (and the specular view vector follows it). The original is not touched,
+    // so no existing image can change; it calls the same field and colour
+    // helpers, so it draws the same planet. With lat0 = 0 it reproduces
+    // renderApproachFrame byte for byte (utilities/approach_viewer_check.js).
+    // City lights are left out, as renderApproachFrame passes none.
+
+    // Per-world setup (height grid, seeds, plates, CDF, clouds, palette,
+    // craters), built once and reused: the setup is identical for every view
+    // of one world. Keyed by everything it depends on; last few worlds kept.
+    const _viewSetups = new Map();
+    const VIEW_SETUPS_KEPT = 4;
+
+    function _viewSetup(worldData, hexId) {
+        _fieldVersion = (typeof window.terrainFieldVersion === 'number')
+                        ? window.terrainFieldVersion : 1;
+        _maskWeight   = typeof window.planetContinentalDefinition === 'number' ? window.planetContinentalDefinition : 0.55;
+        _warpStrength = typeof window.planetCoastlineComplexity   === 'number' ? window.planetCoastlineComplexity   : 0.45;
+        const ms  = (typeof masterSeed !== 'undefined') ? masterSeed : 'default';
+        const key = [ms, hexId, _fieldVersion, _maskWeight, _warpStrength,
+                     JSON.stringify(worldData)].join('|');
+        let s = _viewSetups.get(key);
+        if (s) {
+            _viewSetups.delete(key);
+            _viewSetups.set(key, s);
+        } else {
+            // The same seed chain, in the same order, as renderApproachFrame.
+            const baseSeed      = hashString(ms + '-' + (hexId || '0000') + '-ph');
+            const heightGrid    = _buildGrid3D(mulberry32(baseSeed));
+            const continentSeed = hashString(ms + '-' + (hexId || '0000') + '-cn');
+            const seeds         = _buildContinentSeeds(mulberry32(continentSeed));
+            const plates = (_fieldVersion >= 2 && window.TerrainTectonics)
+                ? TerrainTectonics.buildPlates(mulberry32(continentSeed)) : null;
+            _plates = plates; _v2Grid = heightGrid; _v2Seed = continentSeed | 0;
+            const heightCDF = _buildCDF(heightGrid, seeds, 2048);
+            const hasAtmo   = _parseStat(worldData.atmosphere) > 0;
+            const cloudGrid = hasAtmo
+                ? _buildGrid3D(mulberry32(hashString(ms + '-' + (hexId || '0000') + '-pc')))
+                : null;
+            const oceanRng  = mulberry32(hashString(ms + '-' + (hexId || '0000') + '-oc'))();
+            const palette   = _buildPalette(worldData, oceanRng);
+            const craters   = palette.isAirless
+                ? _buildCraters(mulberry32(hashString(ms + '-' + (hexId || '0000') + '-cr'))) : null;
+            s = { heightGrid, seeds, plates, v2Seed: continentSeed | 0, heightCDF,
+                  cloudGrid, palette, craters };
+            _viewSetups.set(key, s);
+            while (_viewSetups.size > VIEW_SETUPS_KEPT) {
+                _viewSetups.delete(_viewSetups.keys().next().value);
+            }
+        }
+        // Every render resets the module state on entry; so does this.
+        _plates = s.plates; _v2Grid = s.heightGrid; _v2Seed = s.v2Seed;
+        return s;
+    }
+
+    function _renderHemisphereView(imageData, cx, cy, diskR, heightGrid, seeds, cloudGrid,
+                                   heightCDF, lonOffset, lat0, palette, lightDir, craters,
+                                   rowStart, rowEnd) {
+        const data = imageData.data;
+        const W    = imageData.width;
+        const H    = imageData.height;
+        const lwx  = lightDir[0], lwy = lightDir[1], lwz = lightDir[2];
+        const { seaLevel, cloudColor, hasSpecular, limbColor, limbStrength } = palette;
+
+        const cosLO = Math.cos(lonOffset);
+        const sinLO = Math.sin(lonOffset);
+        const cosLA = Math.cos(lat0);
+        const sinLA = Math.sin(lat0);
+        // The view vector in world space is the sphere point at the screen
+        // centre (lat0, lonOffset); lzEye = L·V, as in _renderHemisphere.
+        const lzEye = lwx * cosLA * cosLO + lwy * sinLA + lwz * cosLA * sinLO;
+
+        const x0 = Math.max(0, Math.floor(cx - diskR));
+        const x1 = Math.min(W, Math.ceil(cx + diskR));
+        const y0 = Math.max(0, Math.floor(cy - diskR), rowStart | 0);
+        const y1 = Math.min(H, Math.ceil(cy + diskR), rowEnd == null ? H : rowEnd);
+
+        for (let py = y0; py < y1; py++) {
+            const ny  = (py - cy) / diskR;  // positive = down (south)
+            const ny2 = ny * ny;
+            if (ny2 >= 1) continue;
+
+            for (let px = x0; px < x1; px++) {
+                const nx = (px - cx) / diskR;
+                const d2 = nx * nx + ny2;
+                if (d2 >= 1) continue;
+
+                const nz = Math.sqrt(1 - d2);
+
+                // Pitch by lat0 in the meridian plane (screen up = north),
+                // then yaw by lonOffset exactly as _renderHemisphere does.
+                const mX =  nz * cosLA + ny * sinLA;    // toward lonOffset, horizontal
+                const wy = -ny * cosLA + nz * sinLA;    // sin(lat)
+                const wx =  mX * cosLO - nx * sinLO;
+                const wz =  nx * cosLO + mX * sinLO;
+
+                const lat = Math.asin(wy);
+
+                const h  = _continentHeight(heightGrid, seeds, wx, wy, wz);
+                const hN = _remapHeight(h, heightCDF);
+
+                let [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+
+                if (craters) {
+                    let bestND = 2.0, bestMod = 0;
+                    for (let ci = 0; ci < craters.length; ci++) {
+                        const c   = craters[ci];
+                        const dot = wx * c.wx + wy * c.wy + wz * c.wz;
+                        if (dot < c.cosOuter) continue;
+                        const nd = dot >= c.cosR
+                            ? (1 - dot) / (1 - c.cosR)
+                            : 1 + (c.cosR - dot) / (c.cosR - c.cosOuter) * 0.3;
+                        if (nd < bestND) {
+                            bestND = nd;
+                            if      (nd < 0.78) bestMod = -0.20 * c.depth;
+                            else if (nd < 1.00) bestMod =  0.18 * c.depth * Math.sin((nd - 0.78) / 0.22 * Math.PI);
+                            else                bestMod =  0.05 * c.depth * (1 - (nd - 1.0) / 0.3);
+                        }
+                    }
+                    if (bestMod !== 0) {
+                        const sc = 1 + bestMod;
+                        r = Math.max(0, Math.min(255, (r * sc) | 0));
+                        g = Math.max(0, Math.min(255, (g * sc) | 0));
+                        b = Math.max(0, Math.min(255, (b * sc) | 0));
+                    }
+                }
+
+                const texN  = _fbm3D(heightGrid, wx * 28, wy * 28, wz * 28, 2, 0.45);
+                const texSc = 1 + (texN - 0.5) * 0.16;
+                r = Math.max(0, Math.min(255, (r * texSc) | 0));
+                g = Math.max(0, Math.min(255, (g * texSc) | 0));
+                b = Math.max(0, Math.min(255, (b * texSc) | 0));
+
+                const diff  = wx * lwx + wy * lwy + wz * lwz;
+                const tRaw  = diff * 8 + 0.5;
+                const tSat  = Math.max(0, Math.min(1, tRaw));
+                const light = 0.50 + 0.50 * (tSat * tSat * (3 - 2 * tSat));
+                r = (r * light) | 0;
+                g = (g * light) | 0;
+                b = (b * light) | 0;
+
+                if (hasSpecular && diff > 0 && hN < seaLevel) {
+                    const Rnz = 2 * diff * nz - lzEye;
+                    if (Rnz > 0) {
+                        const s2  = Rnz * Rnz;
+                        const s4  = s2  * s2;
+                        const s8  = s4  * s4;
+                        const spec = s8 * s8 * s8 * 0.55;
+                        r = Math.min(255, (r + (255 - r) * spec) | 0);
+                        g = Math.min(255, (g + (255 - g) * spec) | 0);
+                        b = Math.min(255, (b + (255 - b) * spec) | 0);
+                    }
+                }
+
+                if (cloudGrid) {
+                    const ch = _fbm3D(cloudGrid, wx * 2, wy * 2, wz * 2, 5, 0.52);
+                    if (ch > 0.58) {
+                        const rawA = (ch - 0.58) / 0.32;
+                        const ca   = Math.min(1, rawA * rawA * (3 - 2 * rawA)) * 0.65;
+                        r = Math.min(255, (r + (cloudColor[0] - r) * ca * light) | 0);
+                        g = Math.min(255, (g + (cloudColor[1] - g) * ca * light) | 0);
+                        b = Math.min(255, (b + (cloudColor[2] - b) * ca * light) | 0);
+                    }
+                }
+
+                const limb = 0.65 + 0.35 * nz;
+                r = (r * limb) | 0;
+                g = (g * limb) | 0;
+                b = (b * limb) | 0;
+
+                if (limbColor) {
+                    const hazeT = Math.max(0, 1 - nz / 0.28);
+                    const hazeA = hazeT * hazeT * limbStrength;
+                    if (diff >= 0) {
+                        r = Math.min(255, (r + (limbColor[0] - r) * hazeA) | 0);
+                        g = Math.min(255, (g + (limbColor[1] - g) * hazeA) | 0);
+                        b = Math.min(255, (b + (limbColor[2] - b) * hazeA) | 0);
+                    } else {
+                        const back = hazeA * Math.min(1, -diff * 4) * 0.40;
+                        r = Math.min(255, (r + limbColor[0] * back) | 0);
+                        g = Math.min(255, (g + limbColor[1] * back) | 0);
+                        b = Math.min(255, (b + limbColor[2] * back) | 0);
+                    }
+                }
+
+                const lum = (r * 77 + g * 150 + b * 29) >> 8;
+                r = (r * 7 + lum) >> 3;
+                g = (g * 7 + lum) >> 3;
+                b = (b * 7 + lum) >> 3;
+
+                const idx = (py * W + px) * 4;
+                data[idx]     = Math.max(0, Math.min(255, r));
+                data[idx + 1] = Math.max(0, Math.min(255, g));
+                data[idx + 2] = Math.max(0, Math.min(255, b));
+                data[idx + 3] = 255;
+            }
+        }
+    }
+
+    // Draws rows [view.rowStart, view.rowEnd) of the sphere into `imageData`
+    // (an ImageData the caller owns and later puts on a canvas), the disc
+    // centred at (view.cx, view.cy) with radius view.r in its pixels, the
+    // screen centre facing (view.lat, view.lon) in radians. Only the pixels
+    // on the sphere are written. `hexId` is the per-body SEED KEY, as for
+    // renderApproachFrame. Display only: draws nothing else, stores nothing.
+    // `view.lightDir` (optional, a unit vector in world space) moves the sun;
+    // without it the light is renderApproachFrame's own, fixed to the world.
+    function renderApproachView(imageData, worldData, hexId, view) {
+        const s = _viewSetup(worldData, hexId);
+        let lightDir = view.lightDir;
+        if (!lightDir) {
+            const lRaw = [-0.665, 0.342, -0.665];
+            const lLen = Math.sqrt(lRaw[0] ** 2 + lRaw[1] ** 2 + lRaw[2] ** 2);
+            lightDir   = lRaw.map(v => v / lLen);
+        }
+        _renderHemisphereView(imageData, view.cx, view.cy, view.r, s.heightGrid, s.seeds,
+                              s.cloudGrid, s.heightCDF, view.lon || 0, view.lat || 0,
+                              s.palette, lightDir, s.craters,
+                              view.rowStart || 0, view.rowEnd);
+    }
+
+    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, renderApproachView, imageSeed, tempBandFromKelvin, heightAt, projectPoint, test, testMolten, testFlatMap };
 
 })();
 

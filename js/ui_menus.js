@@ -7,6 +7,14 @@
 // ============================================================================
 
 function setupContextMenu() {
+    // Anonymous usage count (faq.md question 22): one per generation started from this menu,
+    // named after the item's id without "ctx-" (e.g. "full-mgt2e-bu"). The names must match
+    // EVENTS in worker/analytics-worker.js.
+    document.getElementById('context-menu').addEventListener('click', (e) => {
+        const item = e.target.closest('.context-menu-item');
+        if (item && /^ctx-(gen|full|expand)-/.test(item.id)) countUsage(item.id.slice(4));
+    }, true);
+
     document.getElementById('ctx-manual-empty').addEventListener('click', () => {
         if (!validateSelection('populate')) return;
         saveHistoryState('Manual: Set Empty');

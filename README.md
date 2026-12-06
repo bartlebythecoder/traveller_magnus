@@ -1,4 +1,4 @@
-# As Above, So Below (v0.20.0)
+# As Above, So Below (v0.20.1)
 
 **"As Above, So Below"** is a star system generator and sector management tool for the Traveller TTRPG. It provides a seamless transition between sector mapping and the granular physical reality of individual worlds and moons.
 ---
@@ -76,6 +76,12 @@ Want to replace any of these sectors with your own file?
 
 ---
 ## 📜 Changelog
+
+### [v0.20.1] - 2026-12-04
+1. **New — Zoom from the orrery to a world's globe:** scrolling in over a world or moon in the orrery follows it to the middle of the screen and draws it, its moons and its rings bigger as you zoom, until a rocky world or moon is big enough to open its rotating globe (a click opens it straight away), and scrolling out or pressing Escape returns you to the orrery just as you left it.
+2. **New — Zoom from the globe to the regional map:** a world's globe appears almost at once, turns and tilts under the mouse to any latitude including both poles with the side facing you always in daylight, sharpens to full screen detail a moment after you stop moving it and zooms in until it fills the screen, and clicking any spot on it, marked by a crosshair showing its latitude and longitude, opens its regional sheet centred there, while closing the sheet takes you back to the globe.
+3. **New — Breadcrumb trail:** the orrery, globe and regional sheet headers now show where you are as Sector › Subsector › System › World › Surface, and clicking an earlier step zooms back out to it, with Sector and Subsector returning to the hex map zoomed to fit that area.
+4. **New — Anonymous usage count:** the live web app on GitHub Pages now sends an anonymous count when the page loads and when you start a generation, recording only the date and which edition and generation type you chose, with no IP address, browser details, cookies or map content, nothing sent when your browser asks not to be tracked, and nothing from any other copy of the app (see question 22 in the FAQ).
 
 ### [v0.20.0] - 2026-12-02
 1. **New — World Places:** a new **Places** section on a world's regional sheet lets you add as many named places as you like, each in one of 19 categories such as Starport, City, Naval Base, Ruin or Peak, with an optional note, a capital mark for a city or town and a GM-only mark, all saved with the map, listed with a category filter and Go, edit and delete buttons, and marked with ⚠ when the world's terrain has changed since the place was set down.

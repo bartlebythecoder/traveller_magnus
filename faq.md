@@ -465,12 +465,23 @@ From the orrery you can keep zooming, past the system, down to a single world an
 surface:
 
 1. **Orrery → globe.** Scroll in over a world or moon: the orrery follows it as it orbits, brings
-   it to the middle of the screen and draws it, its moons and its rings bigger as you zoom. Once a
-   rocky world or moon is big enough, its rotating globe opens in its place. You can also just
+   it to the middle of the screen and draws it, its moons and its rings bigger as you zoom. As a
+   rocky world or moon grows, its flat coloured dot fades into the world itself, lit and facing you
+   as its globe will show it. Once it is big enough, its rotating globe opens from that spot and
+   glides into place. You can also just
    click one. Drag to turn the globe. Dragging the orrery lets go of the world you were following.
-2. **Globe → surface.** Scroll in on the globe until the world fills the screen. Its
-   [regional surface map](#14-how-do-i-get-regional-surface-maps) opens, centred on the ground that
-   was facing you.
+2. **Globe → surface.** Drag the globe to turn and tilt it (as far as either pole) and scroll to
+   bring it closer. A crosshair shows the latitude and longitude under the cursor, and a red box
+   around it shows the area the regional map will cover, with its width in km. **Click** a spot and
+   its [regional surface map](#14-how-do-i-get-regional-surface-maps) opens, centred there.
+   Scrolling in alone never opens it.
+3. **Places on the globe.** The world's [places](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
+   show on the globe with the same icons and names as on its regional sheet. Click one to open the
+   regional map centred on that place. Untick **Places** in the globe's header to see the world
+   without them (it is ticked each time the globe opens); the crosshair and red box stay, and a
+   click then lands on the ground you clicked. GM-only places stay hidden until you tick
+   **GM-only places** (it is unticked each time the globe opens, and greyed out while **Places** is
+   unticked), and a regional map opened from the globe while it is ticked shows them too.
 
 Going back up works the same way in reverse: close the regional map to return to the globe, and
 scroll out of the globe (or press **Esc**) to return to the orrery exactly as you left it. Gas
@@ -731,8 +742,8 @@ This works from any body's world image, not only the mainworld — open a moon o
 the **System** accordion and its flat map carries the same button.
 
 You can also get there from the orrery: click a rocky world to open its globe, turn the globe to
-the area you want, and scroll in until the world fills the screen. The regional map opens centred
-on the ground that was facing you (see [Zooming down to a world](#zooming-down-to-a-world)).
+the area you want, and click a spot, or one of the world's places. The regional map opens centred
+there (see [Zooming down to a world](#zooming-down-to-a-world)).
 
 ### Moving around
 
@@ -876,7 +887,8 @@ Open any world's **Regional Maps** panel (see
 [question 14](#14-how-do-i-get-regional-surface-maps)) and use the **PLACES** section on the right.
 You can add as many named places as you like to any planet or moon with a surface — all of them are
 saved inside the map (`.json` and browser autosave) and show up on the regional sheet, the small
-globe, the full-world locator, the globe hemispheres, and all four flat world maps.
+globe, the full-world locator, the globe hemispheres, all four flat world maps, and the rotating
+globe you reach by zooming in from the orrery, where clicking a place opens its regional sheet.
 
 ### Adding places
 
@@ -917,7 +929,9 @@ still uses cannot be deleted until those places are moved to another category or
 
 Tick **GM only** on a place to mark it as referee-only. **Show GM-only places** resets to **off**
 every time you open a regional sheet or world image, so secret sites stay off screen and out of
-**Download PNG** / **Download Map** until you deliberately turn it on. In **Export Wiki →
+**Download PNG** / **Download Map** until you deliberately turn it on. The orrery's rotating globe
+has its own **GM-only places** box, also unticked each time it opens; a regional sheet opened from
+the globe while that box is ticked starts with **Show GM-only places** on. In **Export Wiki →
 Version: Players**, GM-only places get no survey sheet and are left off every other sheet.
 
 ### What happened to my pinned sites from an older map?

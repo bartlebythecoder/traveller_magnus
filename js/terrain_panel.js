@@ -431,7 +431,9 @@ const TerrainPanel = (() => {
         let placing = false;
         // Show GM-only places: off every time the panel opens and never saved,
         // so a map handed to players is safe unless it was just switched on.
-        const inGm = el('input'); inGm.type = 'checkbox'; inGm.checked = false;
+        // `opts.gm` (the globe's own box, 2026-12-06) is the one exception:
+        // a GM-only place landed on from the globe stays shown.
+        const inGm = el('input'); inGm.type = 'checkbox'; inGm.checked = !!(opts && opts.gm);
         const addPlaceBtn = mkBtn('Add place', () => setPlacing(!placing));
         Object.assign(addPlaceBtn.style, { width: '100%', marginTop: '2px' });
         // Custom categories are map-level (WP5); a change can relabel,

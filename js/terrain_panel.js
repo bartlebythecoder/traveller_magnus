@@ -379,7 +379,7 @@ const TerrainPanel = (() => {
         // the panel is modal, so the terrain model cannot change underneath it.
         const inRivers   = el('input'); inRivers.type = 'checkbox';
         const riversWhy  = (window.terrainFieldVersion || 1) < 2
-            ? 'Not available on Classic world images \u2014 untick Settings \u203a Visual Options \u203a World Image Generation \u203a Use Classic World Images.'
+            ? 'Not available on the v1 Classic world look \u2014 upgrade it under Settings \u203a Visual Options \u203a World Image Generation \u203a World Look.'
             : (hydro < 1 ? 'This world has no surface water.' : '');
         inRivers.checked  = !riversWhy;
         inRivers.disabled = !!riversWhy;
@@ -1264,9 +1264,11 @@ const TerrainPanel = (() => {
                        + 'generated from "' + ms + '".');
             }
             if (st.staleField) {
-                why.push('Placed ' + (p.fieldVersion >= 3 ? 'with' : 'without')
-                       + ' Corrected regional terrain, which is now '
-                       + (fvNow >= 3 ? 'on' : 'off') + ' for this map.');
+                // Named as the World Look picker names them (ui_menus.js).
+                const lookName = v => (window.WorldLooks && window.WorldLooks.looks[v]
+                                       && window.WorldLooks.looks[v].name) || ('v' + v);
+                why.push('Placed on the ' + lookName(p.fieldVersion) + ' world look, but this map '
+                       + 'now uses ' + lookName(fvNow) + '.');
             }
             return why.length ? why.join(' ') + ' The coordinates are intact; the terrain under '
                               + 'them has been rebuilt. Move it (Edit) or delete it.' : '';

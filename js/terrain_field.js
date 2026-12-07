@@ -568,9 +568,48 @@ const TerrainField = (() => {
     const LAKE_K0       = 75;
     const LAKE_K_DECADE = 0.45;
 
+    // FLOWING RIVERS (field version 4, v0.21.0 E3; Sean, 2026-12-07). A dry
+    // hollow whose rim stands more than this far above its floor (or above the
+    // lake it keeps) is a CLOSED BASIN: rivers end in it instead of climbing
+    // out over the rim. Shallower ones are cut through (E4). Sean's Q3: started
+    // at 50 m; set to 150 m after the E5 side-by-side (Sean, 2026-12-07: 50 m
+    // left temperate and dry worlds sparse; 400 m cut one-pixel hairline
+    // gorges). Frozen once version 4 ships.
+    const BREACH_DEPTH_M = 150;
+    // SCALED BY HYDROGRAPHICS (E5; Sean, 2026-12-07: wet worlds cut gaps, as
+    // Earth's humid regions drain to the sea through river gaps rather than
+    // into closed basins; filling the basins instead was measured and put up
+    // to a third of a hydro 7 sheet under lakes). The breach depth is
+    // BREACH_DEPTH_M up to hydrographics BREACH_HYDRO_FROM, then multiplies by
+    // 10^BREACH_DECADE (x2.5) per step above it: about 375 m at hydro 5,
+    // 950 m at 6, 2,400 m at 7 and 6,000 m at 8, so dry worlds keep their
+    // closed basins and salt flats and wet ones drain out. Measured, not a
+    // Traveller rule; frozen once version 4 ships.
+    const BREACH_HYDRO_FROM = 4;
+    const BREACH_DECADE     = 0.4;
+    function breachDepthFor(hydro) {
+        return BREACH_DEPTH_M * Math.pow(10, Math.max(0, hydro - BREACH_HYDRO_FROM) * BREACH_DECADE);
+    }
+    // GAP SIDES (E5). A rim the falling bed cuts through gets sloping sides at
+    // this gradient (rise over run) instead of a one-pixel notch, which drew
+    // as a dark hairline gorge (seen at 400 m in the E5 side-by-side); the
+    // incision's blur then softens it further.
+    const GAP_SIDE_SLOPE = 0.5;
+    // FALLING BED (field version 4, E4). Along every downhill step on land the
+    // lower cell is cut to at least this far below the one above it, down to
+    // the sea or lake the path ends in. Small enough to read as level on any
+    // plate; large enough to survive Float32 rounding at five-figure heights.
+    // Frozen once version 4 ships.
+    const MIN_FALL_M = 0.05;
+
     function _hydrology(elev, W, H, seaLevelM, localReliefM, opts) {
         const N = W * H;
 
+        // ROUTING PASS. Versions 1-3 run it once with no extra outlets, exactly
+        // as the code always ran. Version 4 runs it again with each closed
+        // basin's lowest cells (or its lake) added as outlets beside the sea
+        // and the sheet edge (`extra`, 1 = outlet), so rivers end there.
+        function routePass(extra) {
         // Float64 throughout. Elevations here are METRES and reach five
         // figures, where float32's step is ~0.001 — a 1e-4 fill increment
         // rounds away entirely, leaving ties instead of gradients and killing
@@ -583,7 +622,8 @@ const TerrainField = (() => {
 
         for (let i = 0; i < N; i++) {
             const y = (i / W) | 0, x = i - y * W;
-            if (elev[i] < seaLevelM || x === 0 || y === 0 || x === W - 1 || y === H - 1) {
+            if (elev[i] < seaLevelM || x === 0 || y === 0 || x === W - 1 || y === H - 1
+                || (extra && extra[i])) {
                 seen[i] = 1; heap.push(elev[i], i);
             }
         }
@@ -738,6 +778,8 @@ const TerrainField = (() => {
             // (TerrainRivers.buildNetwork, "sea drains nowhere"); this one did
             // not.
             if (elev[i] < seaLevelM) continue;
+            // A closed basin's outlet (version 4) is where its rivers end.
+            if (extra && extra[i]) continue;
             // Only ever drain to a cell the flood reached EARLIER. Priority-
             // Flood expands outward from the outlets, so its visit order is a
             // topological order: a lower rank is strictly nearer an outlet.
@@ -783,6 +825,8 @@ const TerrainField = (() => {
         for (let i = 0; i < N; i++) {
             if (elev[i] >= seaLevelM && flow[i] > maxFlow) maxFlow = flow[i];
         }
+        return { filled, flow, down, maxFlow, popOrder, popN };
+        }   // end routePass
 
         // ── LAKES ───────────────────────────────────────────────────────────
         //
@@ -816,6 +860,10 @@ const TerrainField = (() => {
         // shrinking endorheic lake does in life — Chad and the Aral are the same
         // basins they always were, holding less. It vanishes only when even its
         // deepest cells cannot balance.
+        // `basins`, when given (version 4), collects every closed depression:
+        // its cells deepest first, spill level, floor, and the level of the
+        // lake it keeps (0 = dry), so closed basins can be chosen from it.
+        function lakesPass(filled, flow, basins) {
         const lakeLevel = new Float32Array(N);       // 0 = dry, else surface in m
         {
             const cellKm2 = (opts && opts.cellKm2) || 1;
@@ -872,12 +920,204 @@ const TerrainField = (() => {
                 for (let m = cells.length; m >= 1; m--) {
                     if (catchKm2 >= K * m * cellKm2) { keep = m; break; }
                 }
-                if (keep * cellKm2 < minLakeKm2) continue;
+                if (keep * cellKm2 < minLakeKm2) {
+                    if (basins) basins.push({ cells, spill, floor: elev[cells[0]], level: 0 });
+                    continue;
+                }
                 const level = Math.min(spill, elev[cells[keep - 1]]);
                 for (let m = 0; m < keep; m++) {
                     const i = cells[m];
                     if (elev[i] < level) lakeLevel[i] = level;
                 }
+                if (basins) basins.push({ cells, spill, floor: elev[cells[0]], level });
+            }
+        }
+        return lakeLevel;
+        }   // end lakesPass
+
+        let pass = routePass(null);
+        let basins = (opts && opts.closeBasins) ? [] : null;
+        let lakeLevel = lakesPass(pass.filled, pass.flow, basins);
+
+        // CLOSED BASINS (field version 4 only). The flood fills every hollow
+        // to its spill level and routes water over the filled copy, but the
+        // heights kept are the UNFILLED land, so a river routed across a hollow
+        // the lake model has left dry starts on its floor and climbs out over
+        // the rim (Navigator GENERATOR_ISSUES #10; utilities/river_climb_check.js
+        // measured it on every v3 sheet). A hollow is sorted by how far its rim
+        // stands above what fills it (its lake, else its floor):
+        //   * level with its rim (a full lake): drains out, as before;
+        //   * at most BREACH_DEPTH_M: kept as now here; E4 cuts the rim through;
+        //   * deeper: CLOSED. Its lake cells (or, dry, its lowest cell) become
+        //     outlets and the routing is rerun, so its rivers end there like a
+        //     salt flat or an endorheic lake, and the land beyond the rim drains
+        //     on its own. Its lake is kept at the level the first pass gave it.
+        // Hollows nested inside a closed one can show up as closed in turn, so
+        // the pass repeats until none is added (bounded, though it settles in
+        // two or three).
+        let closedBasins = 0;
+        if (basins) {
+            const outlet = new Uint8Array(N);
+            const keptLake = new Float32Array(N);
+            const breachM = breachDepthFor(Math.max(0, Math.min(10,
+                (opts && opts.hydrographics !== undefined) ? opts.hydrographics : 7)));
+            for (let round = 0; round < 6; round++) {
+                let added = 0;
+                for (const bs of basins) {
+                    const top = bs.level > 0 ? bs.level : bs.floor;
+                    if (bs.spill - top <= breachM) continue;
+                    let n = 0;
+                    if (bs.level > 0) {
+                        for (const i of bs.cells) {
+                            if (lakeLevel[i] > 0) { outlet[i] = 1; keptLake[i] = lakeLevel[i]; n++; }
+                        }
+                    }
+                    if (!n) outlet[bs.cells[0]] = 1;
+                    added++;
+                }
+                if (!added) break;
+                closedBasins += added;
+                pass = routePass(outlet);
+                basins = [];
+                lakeLevel = lakesPass(pass.filled, pass.flow, basins);
+                for (let i = 0; i < N; i++) if (keptLake[i] > 0) lakeLevel[i] = keptLake[i];
+            }
+        }
+        const filled = pass.filled, flow = pass.flow, down = pass.down, maxFlow = pass.maxFlow;
+
+        // FALLING BED (field version 4 only; v0.21.0 E4). The routing runs over
+        // the FILLED surface, but the heights kept are the unfilled land, so a
+        // path can still rise wherever it crosses a hollow shallower than
+        // BREACH_DEPTH_M (E3 closed only the deeper ones), and the incision and
+        // its blur below can raise a step where two valleys meet or a shore is
+        // held. Here every land step i -> down[i] is made to fall: the lower
+        // cell is cut to at most MIN_FALL_M below the upper one, walking the
+        // flood's visit order backwards (headwaters first, so each cell is final
+        // before it is used). The cut never goes below the water the path ends
+        // in (sea, lake, or a dry closed basin's floor), nor below a shore
+        // cell's lake, unless the cell above is itself lower, because a step may
+        // never rise. A step into or out of water is not a river step: lake
+        // beds are never cut. Run once before the incision (it cuts shallow rims
+        // through, and the blurred incision then widens the breach into a
+        // valley) and again after it, with the lakes re-levelled last.
+        const fallingBed = !!(opts && opts.fallingBed);
+        const popOrder = pass.popOrder, popN = pass.popN;
+        function isWater(i) { return elev[i] < seaLevelM || lakeLevel[i] > 0; }
+        // A land cell beside a lake is held at that lake's surface (0 = not a
+        // shore cell).
+        function shoreLevels() {
+            const shore = new Float32Array(N);
+            for (let i = 0; i < N; i++) {
+                if (!(lakeLevel[i] > 0)) continue;
+                const y = (i / W) | 0, x = i - y * W;
+                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                    const nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const j = ny * W + nx;
+                    if (!(lakeLevel[j] > 0) && lakeLevel[i] > shore[j]) shore[j] = lakeLevel[i];
+                }
+            }
+            return shore;
+        }
+        // BASE LEVEL: how low each cell may be cut. The surface of the water
+        // its path ends in, outlets first (a path that ends on land, at the
+        // sheet edge or a dry closed basin, has only the sea below it), raised
+        // to the highest held SHORE further down its path: a river that runs
+        // past a lake on its way to lower water has to pass over that shore,
+        // so it must not be cut below the lake there. Without that the incision
+        // deepened such a river's valley, the held shore became a dam in it,
+        // the falling bed cut the dam, and the re-levelling drained the lake
+        // into the river (measured: half of Mina VI's lake area).
+        function baseLevels(shore) {
+            const base = new Float32Array(N);
+            for (let k = 0; k < popN; k++) {
+                const i = popOrder[k], d = down[i];
+                if (isWater(i)) base[i] = lakeLevel[i] > 0 ? lakeLevel[i] : seaLevelM;
+                else base[i] = Math.max(d < 0 ? seaLevelM : base[d], shore[i]);
+            }
+            return base;
+        }
+        // CHANNELS ONLY (E5): the falling bed acts on cells carrying at least a
+        // quarter of the flow TerrainRivers.linesFromField draws a river at
+        // (max(60, 0.6% of cells)), so every drawn river and the streams just
+        // below it fall all the way. Cutting EVERY land path instead scored
+        // hundreds of parallel spokes across the floor of each basin the gaps
+        // drain, which drew as dark hatching. Flow only grows downstream, so a
+        // channel's whole course below it is a channel too.
+        const fallMinFlow = Math.max(15, N * 0.0015);
+        function cutFallingBed() {
+            const base = baseLevels(shoreLevels());
+            let cut = 0;
+            for (let k = popN - 1; k >= 0; k--) {
+                const i = popOrder[k], d = down[i];
+                if (d < 0 || flow[i] < fallMinFlow || isWater(i) || isWater(d)) continue;
+                const floor = Math.min(base[d], elev[i]);
+                const want = Math.fround(Math.max(floor, elev[i] - MIN_FALL_M));
+                if (elev[d] > want) { elev[d] = want; cut++; }
+            }
+            return cut;
+        }
+        if (fallingBed) {
+            // Widen the gaps: how far each cell was cut, spread sideways down a
+            // V of GAP_SIDE_SLOPE (a two-pass chamfer max: each cell takes the
+            // deepest cut near it less slope x distance), then applied to the
+            // land around it, never below its base level.
+            const before = new Float32Array(elev);
+            cutFallingBed();
+            const depth = new Float32Array(N);
+            for (let i = 0; i < N; i++) depth[i] = before[i] - elev[i];
+            const mPerPx = Math.sqrt((opts && opts.cellKm2) || 1) * 1000;
+            const s1 = GAP_SIDE_SLOPE * mPerPx, s2 = s1 * Math.SQRT2;
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                const i = y * W + x; let v = depth[i];
+                if (x > 0) v = Math.max(v, depth[i - 1] - s1);
+                if (y > 0) {
+                    v = Math.max(v, depth[i - W] - s1);
+                    if (x > 0) v = Math.max(v, depth[i - W - 1] - s2);
+                    if (x < W - 1) v = Math.max(v, depth[i - W + 1] - s2);
+                }
+                depth[i] = v;
+            }
+            for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+                const i = y * W + x; let v = depth[i];
+                if (x < W - 1) v = Math.max(v, depth[i + 1] - s1);
+                if (y < H - 1) {
+                    v = Math.max(v, depth[i + W] - s1);
+                    if (x < W - 1) v = Math.max(v, depth[i + W + 1] - s2);
+                    if (x > 0) v = Math.max(v, depth[i + W - 1] - s2);
+                }
+                depth[i] = v;
+            }
+            // Smooth it (three 7 x 7 box passes): the falling bed cut every
+            // cell's own path, so the raw V's of many parallel paths drew as
+            // dark hatching. The falling bed after the incision restores any
+            // step this leaves rising.
+            const tmpD = new Float32Array(N);
+            for (let pass = 0; pass < 3; pass++) {
+                for (let y = 0; y < H; y++) {           // horizontal
+                    let sum = 0, n = 0;
+                    for (let x = -3; x < W; x++) {
+                        if (x + 3 < W) { sum += depth[y * W + x + 3]; n++; }
+                        if (x - 4 >= 0) { sum -= depth[y * W + x - 4]; n--; }
+                        if (x >= 0) tmpD[y * W + x] = sum / n;
+                    }
+                }
+                for (let x = 0; x < W; x++) {           // vertical
+                    let sum = 0, n = 0;
+                    for (let y = -3; y < H; y++) {
+                        if (y + 3 < H) { sum += tmpD[(y + 3) * W + x]; n++; }
+                        if (y - 4 >= 0) { sum -= tmpD[(y - 4) * W + x]; n--; }
+                        if (y >= 0) depth[y * W + x] = sum / n;
+                    }
+                }
+            }
+            for (let i = 0; i < N; i++) elev[i] = Math.max(elev[i], Math.min(before[i], before[i] - depth[i]));
+            const base = baseLevels(shoreLevels());
+            for (let i = 0; i < N; i++) {
+                if (depth[i] <= 0 || isWater(i)) continue;
+                const want = before[i] - depth[i];
+                if (want >= elev[i]) continue;
+                elev[i] = Math.max(Math.min(elev[i], base[i]), want);
             }
         }
 
@@ -919,6 +1159,13 @@ const TerrainField = (() => {
         // lakes to the cut rim instead was measured and rejected: it drained
         // about two thirds of all lake area (hydrographics 7: 1.70% -> 0.20% of
         // land, against the 2% the lake constants were calibrated to).
+        // Version 4: the incision never cuts a cell below its BASE LEVEL (the
+        // lake or sea its path ends in), as a real river cannot cut below the
+        // water it flows into. Without it the last reach above a lake was cut
+        // below the lake's surface, the falling bed then had to lower the held
+        // shore to match, and the re-levelling drained the lake down to it
+        // (measured: three quarters of all lake area on the baseline sheets).
+        const baseFloor = fallingBed ? baseLevels(shoreLevels()) : null;
         let shoreFloor = null;
         if (opts && opts.relevelLakes) {
             shoreFloor = new Float32Array(N);   // 0 = not a shore cell
@@ -939,7 +1186,8 @@ const TerrainField = (() => {
                 // A shore cell: the usual sea-level floor, raised to the lake's
                 // surface. min() so a cell is never lifted above its own height.
                 const seaFloor = elev[i] >= seaLevelM ? seaLevelM : elev[i];
-                const floor = Math.max(seaFloor, Math.min(elev[i], shoreFloor[i]));
+                let floor = Math.max(seaFloor, Math.min(elev[i], shoreFloor[i]));
+                if (baseFloor) floor = Math.max(floor, Math.min(elev[i], baseFloor[i]));
                 elev[i] = Math.max(floor, elev[i] - inc[i]);
                 continue;
             }
@@ -960,7 +1208,8 @@ const TerrainField = (() => {
             // the superseded local path, so there are now TWO: this one, and
             // TerrainRivers.buildNetwork's "sea drains nowhere". Two copies is
             // still two chances to disagree — change one, change the other.
-            const floor = elev[i] >= seaLevelM ? seaLevelM : elev[i];
+            let floor = elev[i] >= seaLevelM ? seaLevelM : elev[i];
+            if (baseFloor) floor = Math.max(floor, Math.min(elev[i], baseFloor[i]));
             elev[i] = Math.max(floor, elev[i] - inc[i]);
         }
 
@@ -974,7 +1223,9 @@ const TerrainField = (() => {
         // dropped, as it would have been in the first place. One pass
         // suffices: every cell that dries stands at or above the new level, so
         // it cannot become a lower rim.
-        if (opts && opts.relevelLakes) {
+        // Returns how many lake cells it changed (version 4 repeats it).
+        function relevelLakes() {
+            let changed = 0;
             const cellKm2 = (opts && opts.cellKm2) || 1;
             const minLakeKm2 = 0.25;                 // the same puddle threshold as above
             const lakeId = new Int32Array(N).fill(-1);
@@ -1007,16 +1258,30 @@ const TerrainField = (() => {
                 }
                 let wet = 0;
                 for (const i of cells) {
+                    const was = lakeLevel[i];
                     const level = Math.min(lakeLevel[i], rimMin);
                     if (elev[i] < level) { lakeLevel[i] = level; wet++; }
                     else lakeLevel[i] = 0;
+                    if (lakeLevel[i] !== was) changed++;
                 }
                 if (wet * cellKm2 < minLakeKm2) {
-                    for (const i of cells) lakeLevel[i] = 0;
+                    for (const i of cells) { if (lakeLevel[i] > 0) changed++; lakeLevel[i] = 0; }
                 }
             }
+            return changed;
         }
-        return { flow, down, maxFlow, lakeLevel };
+        if (opts && opts.relevelLakes) relevelLakes();
+        // Version 4: the falling bed again on the final heights, then the lakes
+        // re-levelled last on them. A lake lowered by the re-levelling can dry
+        // cells that now need a falling bed in turn, so repeat until the lakes
+        // hold (both steps only ever lower, so it settles; bounded regardless).
+        if (fallingBed) {
+            for (let round = 0; round < 16; round++) {
+                cutFallingBed();
+                if (!relevelLakes()) break;
+            }
+        }
+        return { flow, down, maxFlow, lakeLevel, closedBasins: basins ? closedBasins : null };
     }
 
     // ── Regional field ───────────────────────────────────────────────────────
@@ -1253,6 +1518,9 @@ const TerrainField = (() => {
                 hydrographics: seaPct * 10,
                 // Field version 3 only: version 2's lakes must never change.
                 relevelLakes: !!(opts.ctx && opts.ctx.fieldVersion >= 3),
+                // Field version 4 only: versions 1-3 must never change.
+                closeBasins: !!(opts.ctx && opts.ctx.fieldVersion >= 4),
+                fallingBed: !!(opts.ctx && opts.ctx.fieldVersion >= 4),
             });
         }
 
@@ -1271,6 +1539,8 @@ const TerrainField = (() => {
             lakeLevel: hydro ? hydro.lakeLevel : null,
             flowDown: hydro ? hydro.down : null,
             maxFlow: hydro ? hydro.maxFlow : 0,
+            // Version 4: closed basins made outlets (null below version 4).
+            closedBasins: hydro ? hydro.closedBasins : null,
             lat0Deg: opts.latDeg, lon0Deg: opts.lonDeg,
             halfWidthRad: halfW, halfHeightRad: halfH,
             halfWidthDeg: halfW * 180 / Math.PI,

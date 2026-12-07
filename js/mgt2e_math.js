@@ -285,6 +285,38 @@ const MgT2EMath = {
     },
 
     /**
+     * The twilight band of a world locked 1:1 to its star, for the world
+     * images (v0.21.0, field version 4 only; Sean's rulings 1-9, 2026-12-07,
+     * from the WBH pp. 81, 120-121 as extracted for him; not in rules/).
+     * Returns { brightDeg, darkDeg }: how far from the terminator the Baked
+     * Lands start on the star side and the Frozen Lands on the far side. Null
+     * for anything that is not a star-locked planet, or lacks the inputs.
+     *   star disk  = the star's angular diameter seen from the world (geometry)
+     *   refraction = 0.5 x bar x 300 / meanTempK degrees (no pressure saved: 0)
+     *   H (km)     = 8.5 x meanTempK / (gravity x 288)
+     *   bright     = disk / 2 + refraction
+     *   dark       = bright + 3 x H / 8.5 x 6 x Size / 8
+     * DISPLAY ONLY: never printed or exported as a number.
+     */
+    twilightBand: function(body, star) {
+        if (!body || body.isTwilightZone !== true || body.isMoon) return null;
+        const au   = Number(body.au);
+        const sd   = star ? Number(star.diam) : 0;
+        const T    = Number(body.meanTempK);
+        const g    = Number(body.gravity);
+        const size = typeof body.size === 'number' ? body.size : parseInt(body.size, 16);
+        if (!(au > 0) || !(sd > 0) || !(T > 0) || !(g > 0) || !(size >= 0)) return null;
+        const SOL_RADIUS_KM = 695700, AU_KM = 149597870.7;
+        const diskDeg = 2 * Math.atan((sd * SOL_RADIUS_KM) / (au * AU_KM)) * 180 / Math.PI;
+        const bar  = Number(body.pressureBar);
+        const refr = bar > 0 ? 0.5 * bar * 300 / T : 0;
+        const H    = 8.5 * T / (g * 288);
+        const brightDeg = diskDeg / 2 + refr;
+        const darkDeg   = brightDeg + 3 * (H / 8.5) * 6 * size / 8;
+        return { brightDeg, darkDeg };
+    },
+
+    /**
      * Estimates a star's diameter in Solar Units.
      * Note: This is an internal helper used by the sweep.
      */

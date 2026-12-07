@@ -88,8 +88,12 @@ sector the moment a user upgrades — same UWP, same name, different planet.
 | **2 — Tectonic** | Plate tectonics; what a new sector started on from v0.18.0 to v0.19.0.1 | **FROZEN. Its regional output, as well as its globes, MUST NEVER CHANGE** — the same rule as version 1 |
 | **3 — Tectonic, corrected** (v0.19.0.2) | Version 2 with three regional fixes; what a **NEW sector starts on** | The current model |
 
-Settings → World Image Generation → **Terrain Model → Classic** drops a sector back to
-version 1. (A **Use Classic World Images** tick-box until v0.19.0.2.)
+Settings → World Image Generation → **World Look** (`#input-world-look`, v0.21.0) shows and
+sets the version; each look IS a field version (v1 Classic, v2 Tectonic, v3 Tectonic
+(corrected)). It offers the current look always and an older look only when the loaded file
+uses it, so a new map can no longer be put on Classic. (Before v0.21.0: a Tectonic / Classic
+radio pair with a nested Corrected box; before v0.19.0.2, a **Use Classic World Images**
+tick-box.)
 
 **Version 3 is version 2 with three changes, all on the regional sheet:**
 * **The regional field is seeded like the globe.** `TerrainField.smoothSeedFor()` returns
@@ -102,12 +106,13 @@ version 1. (A **Use Classic World Images** tick-box until v0.19.0.2.)
 
 **Globes, flat maps, the System Sheet and the orrery are identical on 2 and 3.**
 
-* **The control:** **Corrected regional terrain** (`#input-corrected-regional`, under Use Classic
-  World Images, hidden while Classic is ticked). Ticked = 3, unticked = 2. It is the upgrade for
-  a version-2 map and the rollback for a new one, and there is no new saved field. A v2 map
-  loads as 2, with the box unticked.
-* **Classic remembers the map's Tectonic version** (`lastTectonicVersion` in `ui_menus.js`), so
-  a Classic round trip never upgrades a v2 map.
+* **The control:** the **World Look** picker (`ui_menus.js`, `WORLD_LOOKS` / `CURRENT_LOOK`).
+  A v2 map loads as 2 and offers v2 and v3, with an **Upgrade** button; moving up asks first
+  (`window.confirm`), moving back down to the loaded look doesn't. There is no new saved field.
+  (Until v0.21.0 the **Corrected regional terrain** box did this: ticked = 3, unticked = 2.
+  `lastTectonicVersion`, Classic's round-trip memory, went with the radios: a look is now
+  chosen by number, so there is nothing to remember.)
+* **Loading never upgrades:** `syncTerrainModelControl` only displays the loaded version.
 * **Pins record `fieldVersion`** (optional). A mismatch shows the amber stale state; a pin with
   no version is never stale.
 * **The harnesses force a version** by setting `window.terrainFieldVersion`.
@@ -391,7 +396,7 @@ hydrographics 4 the biggest lake on a sheet is about 2.3 km², roughly an 11×11
 hydrographics 2 and below there are none at all**, which is the evaporative balance doing what
 it was calibrated to do.
 
-**Check in this order:** the world's hydrographics digit; that the Terrain Model is **Tectonic**
+**Check in this order:** the world's hydrographics digit; that the World Look is **v2 or later**
 (hydrology never runs at version 1); that **Rivers & lakes** is ticked and not greyed out; and
 that you are looking at the **regional survey sheet** and not the whole-world flat map — **the
 world image has no lakes at all, by design.**

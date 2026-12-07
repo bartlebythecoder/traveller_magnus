@@ -30,14 +30,15 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.20.1 ready to ship** (2026-12-04; `APP_VERSION`, README header, splash
-"v0.20.1" + banner "New: Zoom From Orrery to Surface", help screen all set; `changelog.md` and
-`README.md` items 1–7 identical (item 5, places on the globe, item 6, the seamless orrery hand-off, and item 7, the shorter orrery header, added 2026-12-06; `faq.md` §9 step 3,
-§14 "Opening one" and §15 updated for it the same day, and §9 step 2 / §14 corrected from the old
-scroll-to-open to click-to-land); `faq.md` §9 has "Zooming down to a world" and "Where am I? The
-breadcrumb trail", with pointers from §9's orrery list, §13 and §14). Its subject is the **zooming
-updates** (§0.0.D "TWO VIEW FEATURES"). **v0.20.0** (2026-12-02, shipped) was **World Places
-release 1** (`directives/world_places_spec.md`). Earlier releases:
+**Version:** **v0.21.0 "Updated World Images" RELEASED 2026-12-07** (changelog and README entries
+dated, items 1–4, identical; `APP_VERSION`, README header, splash "v0.21.0" + banner, help screen
+all v0.21.0). Its subject is **world images**: the World Look picker, the new **v4 Flowing
+rivers** look and the MgT2E tidal-lock split (§0.0.D). **v4 is now frozen** like v1–v3 (style
+ruling 3). Sean commits by hand; ask him what is committed.
+**v0.20.1** (dated 2026-12-04, shipped) was the **zooming updates**: orrery → globe → regional
+map, breadcrumb trail, usage counter, places on the globe (§0.0.D "TWO VIEW FEATURES").
+**v0.20.0** (2026-12-02, shipped) was **World Places release 1**
+(`directives/world_places_spec.md`). Earlier releases:
 **v0.19.0.2** (2026-11-28: terrain field version 3, corrected regional terrain), **v0.19.0.1** (2026-11-24: Expand
 trade-code options, Expand replaces the whole system, System Editor fixes) and **v0.19.0**
 (2026-11-19: wiki-published systems, MgT2E System Editor fixes and rings). Earlier: v0.18.3
@@ -52,16 +53,23 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-12-06)
+## 0.0 COLD START — read this first (updated 2026-12-07)
 
-**v0.20.1 IS BUILT, TRIED BY SEAN AND COMMITTED (2026-12-06), NOT YET RELEASED.** Its seven
-changelog items (identical in `changelog.md` and `README.md`): orrery → globe zoom, globe →
-regional map, breadcrumb trail, usage counter, places on the globe (with a **Places** box,
-2026-12-06), the seamless orrery hand-off (item 6) and the shorter orrery/globe headers (item 7).
-§0.0.D "TWO VIEW FEATURES" → "Live globe" has the rulings and as-built notes. The step 5
-cleanup was done 2026-12-06 and is **not yet committed**. **Next: release v0.20.1** with the
-`new_version` skill (§0.0.D "Live globe", next step 5). The version strings are already set
-(see **Version** at the top).
+**v0.21.0 ("Updated World Images") WAS RELEASED 2026-12-07; v4 is now frozen, so any further
+change to how a world looks needs a v5 and Sean's ruling.** The rest of this paragraph is the
+release's history. Read §0.0.D's
+v0.21.0 entries: the **world image style list** rulings, the **MgT2E tidal-lock** rulings 1–9,
+and **"FLOWING RIVERS AND THE WORLD LOOK PICKER" (E1–E5)**. State at the end of 2026-12-07:
+E1–E4 built; E5 mostly built (v4 "Flowing rivers" is in the picker and is `CURRENT_LOOK`;
+climate codes always on at v4; breach depth 150 m scaled by hydrographics with widened gaps;
+lake loss ~11% accepted for now; `river_faq.md` written). **All of it is uncommitted** (Sean
+commits by hand). **Next, in order:** Sean's verdict on the v4 side-by-side
+(`node utilities/look_compare.js --looks 3,4`): **"v4 looks right" (2026-12-07)**; the **MgT2E
+tidal-lock split** on v4: **BUILT 2026-12-07** (as-built under the item in §0.0.D; **"Looks great", Sean
+2026-12-07**); the long checks (`verify_field_v1.html`, `regional_baseline`,
+`field_export_check.js`): **all PASS 2026-12-07**; release. v0.20.1 is released and committed. Anything that changes how
+a world image looks touches a renderer input or the terrain field: read §0.0.A and
+`terrain_spec.md` §3 first, and keep v1–v3 byte-identical (`utilities/field_identity_check.js`).
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
@@ -101,15 +109,441 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.20.0 ready to ship (updated 2026-12-02). START HERE.
+### 0.0.D HANDOFF — v0.21.0 in progress (updated 2026-12-07). START HERE.
 
-**v0.20.0 is built and documented, ready for Sean to ship manually** (2026-12-02: `APP_VERSION`
-set, splash banner "New: Place Starports on Regional Maps", `changelog.md` and `README.md` dated
-`2026-12-02` with items 1–14 identical, `faq.md` updated for v0.20.0). **Its subject is World
-Places**: release 1 and the **regional map rework** (steps 1–5 plus typed coordinates on the
-locator) are all built and checked. Everything under "Rulings" in this section is
-**decided; do not re-derive or re-litigate it.** Sean commits by hand — ask him what is
-committed.
+#### v0.21.0 — UPDATED WORLD IMAGES (opened 2026-12-07)
+
+* [x] **Scope:** closed by Sean's "Prepare the release" (2026-12-07): picker, v4 rivers, climate
+  codes on v4, MgT2E split. **Released 2026-12-07.**
+* [x] **MgT2E tidal lock in world images (open item 3). BUILT 2026-12-07**, as-built at the end
+  of this item. **Sean looked at `tmp/mgt2e_tz/`: "Looks great" (2026-12-07)**, fade accepted. Source: a bot's
+  WBH extraction Sean pasted 2026-12-07 (WBH pp. 104–107, 113–114, 120–122, 132–134; Core
+  Rulebook NOT checked). Not in `rules/`, so cite it as Sean's ruling, not as RAW.
+  Facts already in code: `mgt2e_world_engine.js` sets `isTwilightZone` only for a planet locked
+  1:1 to its star (moons locked to planets are not twilight-zone worlds, WBH p. 106); the
+  3:2 / 1:1 tilt reroll is built. The renderer's split (`_tzSplit` in `planet_renderer.js`,
+  twin `tzSplit` in `terrain_render.js`) keys on T5's `Tz` trade code, which MgT2E lacks
+  (no lock trade code in MgT2E, WBH p. 186).
+  WBH says: twilight band in degrees (bright side ramps over ~15°, sun visible ~1° × star
+  diameter ÷ AU into the dark side, twilight bands 6° each to ~19°, scaled by scale height and
+  Size); rotation factor +1 bright / 0 terminator / −1 dark; SILENT on where water and ice go
+  and on whether airless worlds look different.
+  **Rulings (Sean, 2026-12-07):**
+  1. **Reuse T5's Baked / Twilight / Frozen split** for MgT2E worlds with `isTwilightZone`,
+     not a new WBH temperature-band model.
+  2. **Band width: the WBH formulas, scaled per world** (not T5's 1,000 km, not the flat
+     simplified degrees). Inputs to settle when building: the engine stores `pressureBar`,
+     `eccentricity`, `axialTilt`, size and the star, but **no scale height**, and the bot's
+     extraction gives no scale-height formula. Ask Sean for it (or a one-time `rules/` grant to
+     record the WBH text); don't take it from training data.
+  3. **Airless worlds don't split, as T5:** only atm 1–9 or D–F split; airless, exotic A–C,
+     all-ice and molten worlds keep their normal look (T5's `_tzSplit` exclusions).
+  4. **Water and ice as T5** (WBH is silent): Baked Lands toward the star, Frozen Lands away,
+     the Twilight band keeps its normal terrain and water, no polar caps on a split world.
+  5. **Gate: world image style v4** (see "World image style list" below; this replaced the
+     separate per-map setting first ruled the same day). Maps on v1–v3 never get the split.
+  6. **Band factors: star disk size, atmospheric refraction and the scale-height twilight
+     bands only** (WBH pp. 120–121). Terrain horizon, libration and multiple-star separation
+     are left out.
+  **WBH scale height (second bot extraction, 2026-12-07):** WBH p. 81 and Physical
+  Characteristics Checklist step 4f: H (km) ≈ 8.5 × Mean Temperature (K) ÷ (g × 288), g in
+  Terran G (the p. 81 stacked equation omits the 288; the checklist prints it). The simpler
+  H ≈ 8.5 ÷ g is "roughly valid" for atm 2–9, D, E at temperate climates. The engine has
+  `gravity`, `meanTempK` and `pressureBar`. Refraction (p. 121) = 0.5 × bar × 300 ÷ T (K);
+  **WBH is SILENT on which temperature T is.**
+  7. **Refraction uses the mean temperature** (`meanTempK`), ruled by Sean because the WBH is
+     silent.
+  8. **Scale height is temperature-adjusted:** H = 8.5 × `meanTempK` ÷ (`gravity` × 288) km.
+  9. **Band edges follow the WBH, off-centre** (not centred like T5's). Baked starts at
+     (star disk ÷ 2 + refraction) into the bright side; Frozen starts at the dark edge of
+     astronomical twilight: (star disk ÷ 2 + refraction + 3 × H ÷ 8.5 × 6° × Size ÷ 8) into
+     the dark side. Earth-like: ~1° bright, ~19° dark.
+  **Design settled 2026-12-07; not built.** Build notes (engineering, no ruling needed): keep
+  the T5 path byte-identical (`_tzSplit` / `tzSplit` twins stay in step); the star's disk
+  angle is plain geometry from the star's diameter and the world's AU (check what the MgT2E
+  star record stores); gate on `terrainFieldVersion >= 4`, and add a check that can be shown
+  to fail.
+  **As built (2026-12-07):**
+  * `MgT2EMath.twilightBand(body, star)` (`mgt2e_math.js`) returns `{brightDeg, darkDeg}` for a
+    planet with `isTwilightZone === true` and not `isMoon`; null without `au`, the star's `diam`
+    (Sol units), `meanTempK`, `gravity` or a numeric Size (so gas giants, size "GG", get none).
+    Disk = 2·atan(diam × 695,700 km ÷ (au × 149,597,870.7 km)). **No saved `pressureBar`
+    (pre-v0.18-era saves) → refraction 0** (engineering default, display only; ~0.5° on an
+    Earth-like world). Earth-like: 0.79° / 18.79°.
+  * Builders attach `tzBand`: `SystemViewer`'s `_normalizeMgT2E` (worlds only; star =
+    `sys.stars[parentStarIdx]`, else the primary), which feeds `ExportCore.rendererData` (new
+    `tzBand` key) and so every exporter, the globe, the System Sheet and the regional sheet; the
+    Hex Editor's MgT2E body button (`data-ph-tzb="bright,dark"`) and `openWorldImagePanel`
+    (mainworld, `src === stateObj.mgt2eData`).
+  * Renderer twins (`_tzSplit`/`_tzBandOf`/`_tzWeights` in `planet_renderer.js`,
+    `tzSplit`/`tzBandOf`/`tzWeights` in `terrain_render.js`, kept identical): a world with no
+    `Tz` code and field version ≥ 4 uses `tzBand`; same exclusions as T5 (ruling 3) and same
+    Baked/Frozen palettes, no caps, no glint (ruling 4). Split shape `{band, wet}`; the T5 shape
+    `{halfRad, blendRad, wet}` and its maths are untouched (a T5 Tz world ignores `tzBand`).
+    **Fade (art choice, no ruling):** each zone fades in from its edge over half the twilight
+    width (dark − bright), at least 1°, smoothstep; edges capped at 90°. Earth-like: Baked
+    1°→10° star side, Frozen 19°→28° far side.
+  * Check: **`node utilities/mgt2e_tz_check.js`** (15 checks, ~40 s): formula, gating, the
+    normaliser/rendererData/Hex Editor/mainworld paths, v4 image changes, **v2/v3 byte-identical
+    with the band even with Use Climate Codes ticked** (shown to fail with the gate at ≥ 2: 1
+    FAIL), T5 ignores the band, zone positions, regional sheet at the star point is desert.
+    Writes v3/v4 images to `tmp/mgt2e_tz/`. On `regional_v2_baseline.json`: 196 star-locked
+    worlds, 145 with a band (the 51 others are gas giants). `field_version_load.js` 25/25.
+  * v4's picker description, FAQ ("Do trade or climate codes change a world image?") and
+    changelog/README item 4 updated.
+* [ ] **World image style list (Sean, 2026-12-07). Not built.**
+  1. **One "World image style" list in settings replaces the Classic / Tectonic radios and the
+     Corrected box:** v1 Classic, v2 Tectonic, v3 Tectonic (corrected), v4 (new). Whole
+     numbers equal to the saved `terrainFieldVersion`, so the UI, FAQ and file agree. Each
+     entry gets a one-line description of what changed. Which entries show: Q2 under the
+     flowing rivers entry below (v4 always, older ones only when the save uses them).
+  2. **v4 is the one new option** and holds both v0.21.0 image changes: river changes (scope
+     not yet discussed) and the MgT2E tidal-lock split. New maps start on the newest; an opened
+     map keeps its saved version and is never upgraded on its own (a file with no key still
+     loads as 1). Switching warns that every world will look different, and that places
+     (stored by lat/lon) may end up on different terrain.
+  3. **A released version never changes**, as already ruled for v1. v4 is open until v0.21.0
+     ships, then frozen like the rest.
+  4. **Exports follow the map's version** (already the case).
+  5. **Climate codes are always on in v4**, and the Use Climate Codes box is hidden there.
+     v1 never has them (the renderer already requires version ≥ 2). **v2/v3 maps keep the box
+     exactly as now, still changeable** (Sean, 2026-12-07, chosen over freezing it as saved or
+     removing it): `terrainClimateCodes`, absent = off, so nothing old changes. Engineering note: the renderer's `_climateCodesOn()` and its twin in
+     `terrain_render.js` must treat v4 as on regardless of the saved box. **BUILT 2026-12-07
+     (E5):** `_climateCodesOn()` / `climateCodesOn()` return true at v4+; the climate row is
+     hidden at v4+; the saved `terrainClimateCodes` is left untouched.
+  **Still to settle, one at a time:** whether to add a view-only "show this world as vN"
+  (optional, may come later). The river changes are E1–E5 below.
+
+#### v0.21.0 — FLOWING RIVERS AND THE WORLD LOOK PICKER (E1–E5; Sean, 2026-12-07). E1–E4 built; E5 in progress.
+
+**Source:** `../ss6_navigator/Assets/_Project/Docs/FLOWING_RIVERS_PLAN.md` (Draft 1.0,
+2026-12-05; read it for the full reasoning). Its E1–E5 are this project's half; E6–E8 are
+Navigator's. **Release: E1–E5 ship in v0.21.0, together with the MgT2E tidal-lock split
+(Sean, 2026-12-07)**, merged from the v0.21.1 the plan names, so v4 ships once, whole.
+**Never edit that file from here** (Navigator work happens
+in a Navigator session); when E1–E5 are done, tell Sean the answers below need copying into
+its §5. Q4 (regenerate solo_6 on v4) stays with Navigator.
+
+**The problem (plan §1.1):** `_hydrology()` in `js/terrain_field.js` routes rivers over a
+Priority-Flooded copy but keeps the unfilled heights with only a shallow cut, so a river
+crossing a drained hollow climbs out over its rim. Invisible in 2D, the root of Navigator's 3D
+river bugs (solo_6 v2, Tutin's plate: all 61 rivers climb, 33,910 m in all; Navigator
+`GENERATOR_ISSUES.md` #10). Also #6: a one-cell lake rim at lake level above the valley.
+
+**Field version 4 = version 3 plus three changes inside `_hydrology()`, regional sheet only**
+(plan §2.2), every one gated on `fieldVersion >= 4`; versions 1–3 byte-identical:
+1. **Dry basins end rivers.** A filled hollow is sorted by depth (spill level less floor):
+   wet enough → lake, as now; shallow (≤ breach depth, Q3) → rim cut through; deep and dry →
+   **closed basin**: its lowest cells become extra Priority-Flood outlets (beside the sea and
+   the sheet edge) and the routing is rerun, rivers ending there like a salt flat.
+2. **A falling bed is cut into the kept heights:** walk river cells headwaters-down (the
+   flood's visit order, backwards), lowering each downstream neighbour to at least a minimum
+   fall below it, never below the sea or lake it reaches; the existing incision and blur then
+   run on top.
+3. **Lakes are levelled last**, on the final heights (v3's re-levelling, run after all
+   cutting).
+Ideas borrowed from World Orogen (`carve.js`, `finish-basins.js`); it is GPL-3.0, so **ideas
+only, no code copied**.
+
+| # | What | Done when |
+|---|---|---|
+| E1 | [x] **World look picker** with looks 1–3 (no v4 yet). **BUILT 2026-12-07**, see "E1 as built" below | Every saved test map (v0.13.3 `solo_6_2026_05_31.json`, v0.18.3 `solo_6.json`, a v2 and a v3 map) opens showing the right look and draws identically; Classic round trip keeps the version (`lastTectonicVersion`); the upgrade button asks first |
+| E2 | [x] **Measure** climb per river on `elev` (quick JS utility), run on v3 as the baseline. **BUILT 2026-12-07**, see "E2 as built" below | Numbers match Navigator `GENERATOR_ISSUES.md` #10 (Navigator not touched in this session: compared only with the figures the plan quotes) |
+| E3 | [x] **v4 step 1: closed basins** and the rerun routing. **BUILT 2026-12-07**, see "E3 as built" below | Climb drops sharply; closed-basin count and river km lost reported per plate; hydrology time measured |
+| E4 | [x] **v4 steps 2–3: falling bed, lakes last**. **BUILT 2026-12-07**, see "E4 as built" below; the two long checks still to run (ask Sean) | E2's check reads zero climb; no raised lakes; versions 1–3 byte-identical (`verify_field_v1.html`, `regional_baseline`) |
+| E5 | [~] **Add the v4 look to the picker**, new maps start on 4; tune; FAQ, changelog, release. **Picker, climate codes, FAQ and changelog BUILT 2026-12-07**, see "E5 so far" below; **breach depth set to 150 m (Sean, 2026-12-07)** | Sean has looked at wet, dry and mountain worlds side by side with v3 |
+
+**E1 as built (2026-12-07):**
+* `hex_map.html`: `#input-world-look` select, `#world-look-desc`, `#world-look-upgrade` (note +
+  `#btn-world-look-upgrade`), `#climate-code-row` (hidden on v1), and the two sliders inside
+  `<details id="world-look-advanced">`. The old radios, `#input-corrected-regional` and its
+  row are gone.
+* `ui_menus.js`: `WORLD_LOOKS` (names + one-line descriptions), `CURRENT_LOOK = 3` (**E5 adds
+  v4 there and raises it to 4**), `loadedLook` (the version the file was loaded with, kept
+  offered for the session), `syncLook` (display only), `setLook` (moving up asks via
+  `window.confirm`; down doesn't), `window.WorldLooks = {looks, current, set}` for harnesses.
+  `lastTectonicVersion` removed. `syncTerrainModelControl({loaded:true})` keeps its name.
+* `terrain_panel.js`: the greyed Rivers & lakes reason and the stale-place reason now name the
+  looks. FAQ ("World looks" replaces "Classic vs Tectonic" and the Corrected question),
+  README feature line and `terrain_spec.md` §3 updated.
+* Checks: `node utilities/field_version_load.js` now 21 checks (~25 s) for the picker, all
+  PASS; shown to fail with the upgrade question off (3 FAIL) and with every look always
+  offered (11 FAIL). `utilities/field_export_check.js` updated to drive the picker
+  (`WorldLooks.set`) but **NOT yet run** (~8 min; ask Sean). In the browser pane: the v0.13.3
+  save loads as v1 (offers v1 + v3, upgrade line, climate row hidden), `solo_6.json` as v2
+  (climate box ticked as saved), no console errors. Draw-identity rests on the loaded version
+  being unchanged; no image was hashed.
+
+**E2 as built (2026-12-07): `utilities/river_climb_check.js`.**
+* Measures the exporter's sheets (960 × 640, `ExportCore` seed + `TerrainFrame.sheetSetup`,
+  `TerrainField.buildRegional` with `renderSheet`'s options, no plate drawn). A river is what
+  `TerrainRivers.linesFromField` draws (flow ≥ max(60, 0.6% of cells), above its water level,
+  head traced to water, ≥ 4 cells), heights read per cell before smoothing; rises under 1 cm
+  are float rounding. Per sheet: rivers, climbing lines, climb per line and per unique step,
+  worst gorge (deepest cut a line needs to never rise), channel and climbing km, and raised
+  lakes (a lake above a land cell beside it).
+* Targets: `--targets places` (default; every place), `baseline` (regional_baseline.js's 46
+  sheets), `sites --hex ID` (derived sites 1–5). `--fv N` forces a version; `--out` writes
+  JSON; **`--expect-zero` is E4's gate**; `--self-test` (no browser, 5 checks, shown to fail
+  with the climb detection off). `module.exports.measureField` for reuse in E3/E4.
+* **`sectors/solo_6.json` has no places**, so Navigator's exact Tutin plate can't be
+  reproduced; `sites` on Tutin (18-J-1624) is the stand-in. ~1.6–3.5 s per sheet.
+* **Baseline (2026-12-07):**
+
+  | Run | Sheets | Rivers (climbing) | Climb, unique steps | Worst gorge | Raised lakes |
+  |---|---|---|---|---|---|
+  | Tutin sites 1–5, v2 | 5 | 310 (301) | 155,345 m | 2,617 m | 174 (worst 209 m) |
+  | Tutin sites 1–5, v3 | 5 | 213 (192) | 69,638 m | 2,095 m | 0 |
+  | `regional_v2_baseline.json`, `baseline`, v3 | 46 | 2,703 (2,553) | 874,054 m | 5,507 m (Weber V, hyd 1) | 0 |
+
+  Every one of the 46 v3 sheets has climbing rivers; the worst are dry worlds (Weber V hyd 1,
+  Rutland hyd 5: 5.3 km). Same order as Navigator's single Tutin v2 sheet (61 rivers, all
+  climbing, 33,910 m, 2.8 km). v3 already has no raised lakes by this measure (its shore
+  hold); Navigator's residual #6 is a rim cell at lake level above the valley outside, which
+  is a climb, not a raised lake.
+  Commands: `node utilities/river_climb_check.js --hex 18-J-1624 --targets sites --fv 3` (~20 s);
+  `node utilities/river_climb_check.js --map sectors/regional_v2_baseline.json --targets baseline --fv 3` (~2.5 min).
+
+**E3 as built (2026-12-07): closed basins in `js/terrain_field.js`.**
+* `BREACH_DEPTH_M = 50` (Q3). `_hydrology` now runs the flood + routing + accumulation as
+  `routePass(extra)` and the lake model as `lakesPass(filled, flow, basins)`. Versions 1–3
+  call each once with no extras, exactly as before. Version 4 (`closeBasins`, set by
+  `buildRegional` when `ctx.fieldVersion >= 4`) collects every depression; one whose rim stands
+  more than 50 m above its lake (or its floor, if dry) is **closed**: its lake cells, or its
+  lowest cell, become outlets beside the sea and sheet edge, and routing is rerun (up to 6
+  rounds, for nested hollows). Its lake keeps the first pass's level. `buildRegional` returns
+  `closedBasins` (null below v4). Shallower hollows are left for E4 to cut through.
+* **Identity:** v2 and v3 byte-identical to the pre-E3 code on 10 sheets each (elev, flow,
+  flowDown, lakeLevel hashed; now `utilities/field_identity_check.js`, see below). Shown to fail with the
+  gate at `>= 3`.
+* **Results** (`river_climb_check.js --fv 4 --compare` against the v3 baseline):
+
+  | Run | Rivers (climbing) | Climb, unique | Worst gorge | River km | Lakes km² | Closed basins | Field time |
+  |---|---|---|---|---|---|---|---|
+  | Tutin sites 1–5, v3 → v4 | 213 (192) → 180 (164) | 69,638 → 17,427 m | 2,095 → 212 m | 2,371 → 1,311 (−45%) | | | 3.2 → 3.8 s |
+  | Baseline 46 sheets, v3 → v4 | 2,703 (2,553) → 2,028 (1,881) | 874,054 → 174,624 m (−80%) | 5,507 → 707 m | 23,219 → 10,700 (−54%) | 8,624 → 8,121 (−6%) | 2,262 (4–270 a sheet) | 1.6 → 3.7 s |
+
+  River km lost per sheet runs from −14% (Mina VI, hyd 9) to −81% (Rutland, hyd 5); dry
+  worlds lose most (Weber V hyd 1: 196/270 closed basins, −67%/−76%); wet worlds keep most
+  (hyd 9: −14% to −44%). Field time more than doubles (one to six extra routing passes).
+* **Open for E4/E5:** (1) the river-km loss is large; whether 50 m is right is Sean's call at
+  the side-by-side (Q3). Much of the loss is rivers that now end in a closed basin before
+  reaching flow ≥ the drawing threshold. (2) 1,881 lines still climb (174,624 m): hollows
+  ≤ 50 m, and incision/blur near shore holds. E4 likely has to enforce the falling bed
+  **after** incision, not before as the plan orders it. (3) Time cost: consider reusing the
+  first pass's heap order if it matters.
+  Command: `node utilities/river_climb_check.js --map sectors/regional_v2_baseline.json --targets baseline --fv 4 --compare <v3 --out file>` (~3.5 min).
+
+**E4 as built (2026-12-07): falling bed and lakes last in `js/terrain_field.js`.**
+* `MIN_FALL_M = 0.05`. Gated by `fallingBed` (`buildRegional`: `ctx.fieldVersion >= 4`).
+  `routePass` also returns `popOrder`/`popN` (unused below v4).
+* `cutFallingBed()`: walks the flood's visit order backwards (headwaters first) and makes every
+  LAND step `i -> down[i]` fall: `down[i]` is cut to at most `MIN_FALL_M` below `i`, floored at
+  the cell's **base level** (the sea or lake its path ends in; sea level for a path ending on
+  land: sheet edge or dry closed basin) and at a shore cell's lake, but never above `i` (a step
+  may never rise). Steps into or out of water are skipped, so lake beds are never cut. It runs
+  **before** the incision (cuts the ≤ 50 m rims through; the blurred incision then widens the
+  breach) and **after** it.
+* **Incision floored at base level** (v4 only): no land cell is incised below the water its path
+  ends in. **Not in the plan; found here.** Without it the last reach above a lake was cut below
+  the lake, the falling bed then lowered the held shore to match, and the re-levelling drained
+  the lake: lakes −75% on the baseline (Chongzuo trace: 62,453 → 45,666 lake cells; with the
+  floor 58,097).
+* **Lakes last:** v3's re-levelling is now `relevelLakes()` (returns cells changed; v3 calls it
+  once, unchanged). v4 then repeats {falling bed, re-level} until the lakes hold (≤ 16 rounds;
+  4–8 seen).
+* **Checks:** v2/v3 byte-identical to the pre-E4 code, 20/20 fields
+  (`utilities/field_identity_check.js`; v1 runs no hydrology). `--expect-zero` **PASSES**: Tutin sites 1–5 and all 46 baseline
+  sheets read 0 climb, 0 raised lakes (v3 fails the same gate with 874,054 m).
+
+  | Baseline 46 sheets | v3 | v4 after E3 | v4 after E4 |
+  |---|---|---|---|
+  | Rivers (climbing) | 2,703 (2,553) | 2,028 (1,881) | 1,817 (0) |
+  | Climb, unique | 874,054 m | 174,624 m | **0** |
+  | River km | 23,219 | 10,700 (−54%) | 11,426 (−51%) |
+  | Lakes km² | 8,624 | 8,121 (−6%) | 6,723 (**−22%**) |
+  | Field time (mean) | 1.6 s | 3.7 s | 2.6 s |
+
+* **Open for E5 (Sean's side-by-side):** (1) river km −51%, nearly all from E3's closed basins
+  (breach depth, Q3); (2) lakes −22%, worst on wet worlds (Mina VI −50%, Athene site 2 −49%,
+  Grenville −18%/−25%). The remaining loss is the first re-level after the falling bed; could
+  be tuned if Sean wants the lakes back. (3) Not yet run (long, need Sean's OK):
+  `verify_field_v1.html` and `regional_baseline` for v1–v3 identity; `field_export_check.js`
+  (E1). (4) No v4 image has been drawn or looked at yet: v4 is not in the picker until E5.
+
+**E5 so far (2026-12-07):**
+* `ui_menus.js`: `WORLD_LOOKS[4]` = **v4 Flowing rivers** (description says rivers run downhill
+  to sea, lake or dry basin; climate codes always on; does NOT yet mention the MgT2E tidal-lock
+  split; added 2026-12-07), `CURRENT_LOOK = 4`. Climate codes always on at v4 (style
+  ruling 5, see above).
+* `utilities/field_version_load.js`: now 25 checks for C = 4 (v4 fixture, climate row only on
+  v2/v3, `TerrainRender.tzSplit` on at v4 with the box off), all PASS; shown to fail with the v4
+  climate rules off (5 FAIL). Browser pane: a new map starts on v4 (only v4 offered, climate row
+  hidden); the baseline loads as v2 offering v4 + v2; no console errors.
+* FAQ (World looks: v4 added, now the current look; climate box and climate-code notes),
+  changelog/README v0.21.0 items 1–3 (identical), README feature line.
+* **`utilities/look_compare.js`** (new): draws the same sheets on several looks through
+  `ExportCore.renderRegionalSheet` into `tmp/look_compare/` (gitignored) with river km, lake km²
+  and climb under each. `--looks 3,4,4@150,4@400`: an `@N` column forces `BREACH_DEPTH_M` = N
+  in a patched copy of `buildRegional` for that column only (tuning; the app is never changed).
+  Default set: Mina VI, Chongzuo (wet), Denjoy (temperate), Weber V, Rutland (dry), plus the
+  tallest-relief wet body (Berzelius C-I-a). ~1 min per column.
+* **First comparison (river km / lake km², climb 0 on every v4 column):**
+
+  | Sheet | v3 | v4 50 m | v4 150 m | v4 400 m |
+  |---|---|---|---|---|
+  | Mina VI 1 (hyd 9) | 182 / 506 | 182 / 255 | 233 / 240 | 233 / 240 |
+  | Chongzuo 2 (hyd 9) | 328 / 781 | 200 / 630 | 244 / 606 | 259 / 589 |
+  | Denjoy 1 (hyd 7) | 600 / 151 | 269 / 149 | 355 / 142 | 462 / 135 |
+  | Weber V 2 (hyd 1) | 954 / 0 | 226 / 0 | 380 / 0 | 514 / 0 |
+  | Rutland 1 (hyd 5) | 433 / 11 | 84 / 17 | 212 / 15 | 237 / 16 |
+  | Berzelius C-I-a 1 (mountain) | 249 / 337 | 131 / 317 | 131 / 312 | 136 / 308 |
+
+  v3's extra km are largely rivers climbing over ranges (Denjoy's trunk across the Tubuix
+  Spine), so some loss is the fix itself. **Seen at 400 m:** deep breaches are cut one pixel
+  wide and show as dark hairline gorges in the hillshade; if Sean picks a deep breach, widen the
+  cut (e.g. blur the falling-bed lowering like the incision) before freezing.
+* **Breach depth 150 m (Sean, 2026-12-07).** `--expect-zero` PASSES again on all 46 baseline
+  sheets and Tutin sites 1–5 (0 climb, 0 raised lakes):
+
+  | Baseline 46 sheets | v3 | v4 at 50 m | **v4 at 150 m** |
+  |---|---|---|---|
+  | Rivers | 2,703 | 1,817 | 2,116 |
+  | River km | 23,219 | 11,426 (−51%) | 15,756 (**−32%**) |
+  | Lakes km² | 8,624 | 6,723 (−22%) | 6,249 (**−28%**) |
+  | Closed basins | — | 2,262 | 680 |
+  | Field time (mean) | 1.6 s | 2.6 s | 2.6 s |
+
+  Tutin sites 1–5: river km 2,371 (v3) → 1,749. Wet worlds can now gain rivers (Mina VI +28%,
+  +16%) but lose lake area (Mina VI −53%, −46%).
+* **Lake area won back (Sean asked, 2026-12-07): shore sills in the base level.** Traced on
+  Mina VI: half its lake cells were lost in the first falling-bed round after the incision. A
+  river running PAST a lake toward lower water was incised below the lake, the held one-cell
+  shore became a dam in its valley, the falling bed cut it, and the re-levelling drained the
+  lake. Now `baseLevels(shore)` raises each cell's base level to the highest held shore further
+  down its path (`shoreLevels()` factored out), used by both the falling bed and the incision
+  floor; v4 only. (Tried first and reverted: closing any hollow whose floor lies below the
+  water its overflow reaches. It made lakes worse.) v2/v3 still byte-identical (20/20);
+  `--expect-zero` PASSES (baseline 46 and Tutin); self-test 5/5.
+
+  | Baseline 46 sheets | v3 | v4 150 m | **v4 150 m + shore sills** |
+  |---|---|---|---|
+  | Rivers | 2,703 | 2,116 | 2,328 |
+  | River km | 23,219 | 15,756 (−32%) | 14,994 (**−35%**) |
+  | Lakes km² | 8,624 | 6,249 (−28%) | 7,787 (**−10%**) |
+  | Field time (mean) | 1.6 s | 2.6 s | 1.9 s |
+
+  Mina VI 506 → 481 km² and 763 → 638; Grenville 554 → 531 and 548 → 482; Athene 266 → 222.
+  **Remaining lake loss** (not chased): mostly the first re-level after the pre-incision falling
+  bed, where a raw hollow lower than a lake drains over its shore; plus E3's rerun lake model
+  (smaller catchments once basins close).
+* **Lake area −10%: ACCEPTED for now (Sean, 2026-12-07), to confirm when he tests.**
+* **Where v4 rivers end (measured 2026-12-07, `utilities/river_ends_check.js`, sites 1–2, share of
+  land draining to sea / sheet edge / closed lake / dry basin):** hyd 9 (Mina VI, Grenville)
+  mostly sea + edge, 0–9% closed lakes (Chongzuo 31–42%); **hyd 7 (Denjoy, Tinley Park,
+  Henrietta A-VI) 55–74% into closed lakes**, almost none to the sea on-sheet; hyd 5 (Rutland)
+  29–44% closed lakes + 13–21% dry basins; hyd 1 (Weber V) 67–90% dry basins. Sean expected
+  Earth-like drainage (river → lake → river → ocean; closed lakes rare). On Earth about a fifth
+  of land drains to closed basins, nearly all of it arid, so v4 over-closes temperate and wet
+  worlds: the lake model (K from hydrographics) leaves deep hollows short of their rim, and
+  E3 closes anything more than 150 m short. **Answered: "scale by hydro" (Sean, 2026-12-07).**
+* **Filling tried and rejected (Sean, 2026-12-07, chose "cut gaps, scaled").** Filling each deep
+  hollow to its rim on wet worlds (`LAKE_FILL_K0`, an evaporative balance scaled like K) did end
+  closed drainage, but at the setting that did (1) up to a third of a hydro 7 sheet went under
+  lakes (Denjoy 3,205 km² of 9,600). Reverted; nothing of it is in the code.
+* **BUILT: gaps scaled by hydrographics (2026-12-07), `js/terrain_field.js`, v4 only:**
+  * `breachDepthFor(hydro)` = `BREACH_DEPTH_M` (150 m) up to `BREACH_HYDRO_FROM` = 4, then
+    × 10^`BREACH_DECADE` (0.4, i.e. ×2.5) per step: ~375 m hydro 5, 950 m 6, 2,400 m 7, 6,000 m 8.
+    The 150 m ruling still holds for dry worlds.
+  * **Gap sides:** the pre-incision falling bed's cut is spread sideways down a V of
+    `GAP_SIDE_SLOPE` = 0.5 (two-pass chamfer max), smoothed (three 7 × 7 box passes) and applied
+    no lower than base level.
+  * **Channels only:** the falling bed now acts only on cells with flow ≥ max(15, 0.15% of
+    cells), a quarter of the drawn-river threshold. Cutting every land path scored parallel
+    spokes across each drained basin floor (dark hatching); the gate still reads zero because
+    every drawn river is a channel.
+  * Checks: v2/v3 byte-identical (20/20); `--expect-zero` PASSES (baseline 46, Tutin 1–5).
+    Sweep showed breach 400 / 1,000 m still left hydro 7 sheets 28–73% / 11–57% closed.
+
+  | Baseline 46 sheets | v3 | v4 before (150 m + sills) | **v4 gaps scaled** |
+  |---|---|---|---|
+  | Rivers | 2,703 | 2,328 | 2,550 |
+  | River km | 23,219 | 14,994 (−35%) | 20,698 (**−11%**) |
+  | Lakes km² | 8,624 | 7,787 (−10%) | 7,691 (**−11%**) |
+  | Closed basins | — | 680 | 242 |
+  | Field time | 1.6 s | 1.9 s | 1.8 s |
+
+  Land draining to closed lakes or dry basins (`river_ends.js`): hydro 9: 0%; hydro 7: 0% on
+  five sites, 17% on one; hydro 5 (Rutland): 41–65%; hydro 1 (Weber V): 67–90% dry basins.
+  Seen: a slight serrated edge remains along the deepest trunk channels (Denjoy's northern
+  trunk). FAQ, v4 description and changelog item 2 reworded to match.
+* **v4 side-by-side: "v4 looks right" (Sean, 2026-12-07)**, after
+  `node utilities/look_compare.js --looks 3,4`. The v4 river look is accepted as built.
+* **`river_faq.md`** (repo root, new 2026-12-07, Sean asked): user-facing explainer of how rivers
+  and lakes are made, v2/v3/v4 differences, the decisions above and their reasons, known
+  limits, tests. Linked from faq.md's World looks. **Keep it in step** if any v4 constant or
+  behaviour changes before release.
+* **v0.21.0 checks in `utilities/` (all quick, no permission needed):**
+  * `river_climb_check.js`: climb and raised lakes per sheet; `--fv 4 --expect-zero` is the
+    gate (`--map sectors/regional_v2_baseline.json --targets baseline`, ~3 min; `--hex 18-J-1624
+    --targets sites`, ~20 s); `--self-test` (5).
+  * `field_identity_check.js OLD.js`: v2/v3 byte-identical to a reference copy of
+    `terrain_field.js` (~1 min). Reference kept at `tmp/terrain_field.pre_v4_reference.js`
+    (gitignored; or Sean exports the committed file). Run after EVERY v4 change.
+  * `river_ends_check.js [NAME=VALUE]`: where each sheet's land drains (sea / edge / closed
+    lake / dry basin) on 8 bodies; optional one-constant tuning override.
+  * `look_compare.js --looks 3,4`: side-by-side images into `tmp/look_compare/`.
+  * `field_version_load.js`: the World Look picker on load (25).
+* **Long checks RUN 2026-12-07 (Sean's OK), all PASS:** `verify_field_v1.html` 30/30 identical
+  (headless, `--disable-gpu`); `regional_baseline.js --compare` IDENTICAL (36 bodies + 6 pinned
+  sheets); `field_export_check.js` 19/19. Two fixes to `field_export_check.js` itself, both from
+  its E1 update that had never run: `setLook` added a second dialog handler on top of `boot()`'s
+  accept-all one (crash: "dialog already handled"), now removed; and "upgrading to v3 sets 3"
+  expected no upgrade line, true only while v3 was current, now `upgrade === (3 < current)`.
+  **Not covered:** `field_export_check.js` exports v2 and v3 only, never a v4 map.
+* **E5 DONE: released 2026-12-07.** Still to tell Sean (Navigator, not done from here): the
+  E1–E5 answers need copying into Navigator's `FLOWING_RIVERS_PLAN.md` §5, and the plan
+  differences listed below (v0.21.0 not v0.21.1; Q2; v4 also changes globes/sheets for MgT2E
+  split and climate codes, so Navigator's E6 port needs them). Lake area −11% was "accepted for
+  now, to confirm when he tests"; v4 is frozen now.
+
+**Picker as the plan proposes it (§2.1), beyond today's style-list rulings:** one line under
+the picker on an older look ("This map uses an older world look…") with an **Upgrade to
+current look** button, the only way up; loading never upgrades. Places made on the old look
+are marked as moved (the existing staleness check). Continental Definition and Coastline
+Complexity move under a closed "Advanced" fold, unchanged and per map. Nothing saved changes
+except that a new or upgraded map writes `terrainFieldVersion: 4`; the load fallback stays 1.
+
+**Plan questions:**
+* **Q1 · Climate codes in v4: ANSWERED (Sean, 2026-12-07)**, by the style-list ruling 5 above:
+  always on in v4, box hidden; v2/v3 keep the box as now, still changeable (the plan's
+  suggestion to label it with what it does is fine); v1 never has them.
+* **Q2 · Older looks: ANSWERED (Sean, 2026-12-07): v4 always; v1, v2 and v3 only when the
+  loaded save uses that version.** Differs from the plan, which always offered Classic too.
+  So a new or v4 map lists v4 alone, and a v2 map lists v2 and v4. Engineering reading: the
+  version the file was loaded with stays in the list for the session, so an upgrade can be
+  undone before saving. Classic's round trip (`lastTectonicVersion`) only matters on a v1
+  map that is upgraded and switched back.
+* **Q3 · Breach depth: ANSWERED (Sean, 2026-12-07): start at 50 m and tune in E3–E5**,
+  using E3's river-km-lost report and Sean's side-by-side look; frozen once v4 ships.
+  **TUNED (Sean, 2026-12-07, after the E5 side-by-side): `BREACH_DEPTH_M = 150`.** 50 m left
+  temperate and dry worlds sparse; 400 m cut one-pixel hairline gorges. Frozen once v4 ships.
+* **Q5 · Names: ANSWERED (Sean, 2026-12-07): v1 Classic, v2 Tectonic, v3 Tectonic
+  (corrected), v4 Flowing rivers.** v4's one-line description also mentions the MgT2E
+  tidal-lock split and climate codes.
+  **All four plan questions for this project are settled; E1 can start when Sean says.**
+
+**Differences from the plan to tell Sean about (don't edit Navigator's plan):**
+* The plan says v0.21.1; Sean merged E1–E5 into v0.21.0 (above).
+* Q2: the plan always offered Classic; Sean ruled v1 shows only on a v1 save.
+* Plan §2.2 says v4 leaves globes, flat maps, the System Sheet and the orrery identical to
+  v2/v3. The MgT2E split and climate-codes-always-on change those for v4, so Navigator's E6
+  port would also need them. Tell Sean; don't edit Navigator's plan.
+
+**v0.20.0 (World Places release 1 and the regional map rework) and v0.20.1 (the zooming
+updates) are both released.** Everything under "Rulings" in this section is **decided; do not
+re-derive or re-litigate it.** Sean commits by hand — ask him what is committed.
 
 **v0.19.0.2 is RELEASED (2026-11-28).** Its field-version-3 rulings further down still bind:
 anything that touches the terrain must keep them, and the checks listed next are still the
@@ -168,11 +602,12 @@ Deployed 2026-12-05 as Worker `aasb-usage-counter` at
 `worker/wrangler.toml`). `USAGE_COUNTER_URL` in `core.js` points there; set it to `""` to turn
 counting off. Counts reach D1 only once the change is pushed to GitHub Pages.
 
-#### TWO VIEW FEATURES (Sean, 2026-12-04) — BOTH BUILT 2026-12-04, no release assigned
+#### TWO VIEW FEATURES (Sean, 2026-12-04) — RELEASED IN v0.20.1
 
-The next work. Both make zooming from the sector map down to a world one continuous path:
+Both make zooming from the sector map down to a world one continuous path. Kept for the
+rulings and as-built notes, which still bind anyone changing the orrery, globe or hand-off:
 
-1. [x] **Breadcrumb trail. BUILT 2026-12-04, not yet released.** `SystemViewer.breadcrumb(hexId,
+1. [x] **Breadcrumb trail. BUILT 2026-12-04, released in v0.20.1.** `SystemViewer.breadcrumb(hexId,
    level, opts)` in `system_viewer.js` builds it (`level` = system / world / surface); it replaces
    the orrery's old `SYSTEM <hex>` title and the globe's `APPROACH <hex>` title, and goes above the
    regional map's title via `TerrainPanel.open(..., {crumbs})`. The System crumb reads
@@ -188,7 +623,7 @@ The next work. Both make zooming from the sector map down to a world one continu
    already computes a fit-to-subsector camera.) **The trail shows in three headers:** orrery
    `Sector › Subsector › System`; globe `… › System › World`; regional map opened from the globe
    `… › World › Surface`. Each earlier crumb zooms back out to that level.
-2. [x] **Orrery → globe → regional map. BUILT 2026-12-04, not yet released.** As built:
+2. [x] **Orrery → globe → regional map. BUILT 2026-12-04, released in v0.20.1.** As built:
    * `system_viewer.js`: a click (press + release within 4 px) on a rocky world/moon, or a
      scroll in while already at `_MAX_ZOOM` with one under the cursor, calls `_openGlobe` →
      `ApproachViewer.open({world, sys, hexId, seedFallback})`. "Rocky" = `ExportCore.canRenderImage`
@@ -285,8 +720,7 @@ The next work. Both make zooming from the sector map down to a world one continu
        lat/lon check was seen to fail on a real bug (release point instead of press point).
      * **Verification state:** checked headless in Playwright on 2026-12-05, and **Sean tried
        it in a real browser on 2026-12-06** (next step 1 done; sharpening fast enough). Committed by Sean (he said so on 2026-12-06).
-     * **Next steps for the globe, in this order (proposed 2026-12-05; Sean asked for step 2 on
-       2026-12-06 and has not ruled on 3–5 yet):**
+     * **Globe steps 1-5 (proposed 2026-12-05, all settled by 2026-12-06):**
        1. [x] **Sean tries it in a real browser** (a few worlds, full zoom, poles). If full-screen
           sharpening feels slow, that decides step 4. **Done (Sean, 2026-12-06).**
        2. [x] **Places on the globe. BUILT 2026-12-06, v0.20.1 changelog item 5; Sean tried
@@ -374,57 +808,13 @@ The next work. Both make zooming from the sector map down to a world one continu
             `approach_viewer_check.js` 50/50, `globe_places_check.js` 43/43 (57/57 after the Places box). Looked at in the
             browser pane on solo_6 18-A-0103 (cross-fade, planet with neighbours flat, globe).
             Committed by Sean (2026-12-06).
-          * The original design follows. Once a followed world has grown large in the orrery, draw
-          it with `renderApproachView`'s quick preview instead of its flat type-coloured disc,
-          so the disc becomes the planet before the globe takes over (they already open at the
-          same size and place). **Design as explained to Sean (engineering choices, no game
-          facts; none is a ruling yet, so he may change any):**
-          * **Only the followed body** (`_follow.body` in `system_viewer.js`), and only rocky
-            ones the globe opens on (`ExportCore.canRenderImage` minus size-0, as
-            `_openGlobe`). Every other body keeps its flat disc.
-          * **Switch-over** once its drawn disc is about 40–60 px across; below that no detail
-            shows. Hand-off size stays `0.12 × canvasH`, unchanged.
-          * **Speed:** a preview costs ~40–90 ms, and the orrery redraws every frame while
-            zooming. Render once into an offscreen canvas and draw that scaled; re-render only
-            when the drawn size has grown well past the cached one (e.g. ×1.5–2). Never per frame.
-          * **Same picture as the globe's first frame:** the same `PlanetRenderer.imageSeed(hexId,
-            world, seedFallback)` + `ExportCore.rendererData`, view lat/lon 0/0 (the globe opens
-            there: `_resetView`), and the globe's screen-fixed `EYE_LIGHT` rotated to world
-            space (`_eyeToWorld` in `approach_viewer.js`; at lat/lon 0 it is a fixed vector).
-            So in the last moments the planet may not face its star. Ideally the globe's limb
-            ring and terminator overlay are matched too, so nothing pops at the switch.
-          * **Live viewer only:** gate it like `_growBodies`, which `renderSnapshot` leaves off,
-            so the exporters' orrery image and the GIF's fixed-size frames don't change. (The GIF
-            copies the live state, so check what it should do and say so.) Re-run the 250-snapshot
-            identity proof from "Grow and open" above.
-          * **Renderer untouched:** call `renderApproachView`, never change it (Constraints
-            below; `approach_viewer_check.js` byte identity must hold).
-          * **Checks to run after:** `node utilities/approach_viewer_check.js` (50),
-            `node utilities/globe_places_check.js` (43), plus a new check: the followed disc
-            switches to the planet at the threshold, other bodies don't, snapshots identical,
-            no per-frame re-render (count `renderApproachView` calls while zooming), no console
-            errors. Then look at the zoom yourself in screenshots, both solo_6 saves.
        4. ~~**Web Worker(s) for the sharp pass**~~ — **not needed (Sean, 2026-12-06: full-screen
           sharpening is fast enough in a real browser). Do not build it.** Was: only if step 1 shows it is needed. Costly: the
           renderer depends on page globals that a worker would have to load separately.
-       5. **Cleanup DONE 2026-12-06 (Sean asked); release v0.20.1 is NEXT** (`new_version` skill).
-          * Done: `js/surface_viewer.js` moved to `js/archive/` (it saved nothing; its
-            `<script>` tag in `hex_map.html`, the three guarded `SurfaceViewer.close()` lines in
-            `io_manager.js` `clearCanvas` and `otu_importer.js` (both bulk-import resets), and
-            the orrery's Escape check removed). `ApproachViewer.handleWheel` removed (no
-            caller; `SystemViewer.handleWheel` stays, `canvas_input.js` uses it).
-            `renderApproachFrame` kept (the byte-identity reference). Checked: the three globe
-            checks 50/50, 57/57, 30/30; Clear Canvas with the orrery and globe open closes both,
-            no errors. The bulk-import resets were not run (same guarded one-line removal).
-            **Not yet committed** (ask Sean): `hex_map.html`, `js/approach_viewer.js`,
-            `js/system_viewer.js`, `js/io_manager.js`, `js/otu_importer.js`,
-            `js/surface_viewer.js` → `js/archive/surface_viewer.js`, this manifest.
-          * Release: v0.20.1's seven changelog items are all built, tried by Sean and
-            committed; none is released. Version strings are already set (see **Version** at
-            the top), so it is mostly a final check and dating the entry. Nothing since
-            v0.19.0.2 touched the terrain field or the renderer's existing functions, so the
-            long terrain checks are recommended skipped; that is Sean's call (CLAUDE.md:
-            ask before long checks). The cleanup adds no changelog item (nothing visible).
+       5. [x] **Cleanup DONE 2026-12-06 and committed.** `js/surface_viewer.js` is in
+          `js/archive/` (it saved nothing); `ApproachViewer.handleWheel` removed (no caller;
+          `SystemViewer.handleWheel` stays, `canvas_input.js` uses it). `renderApproachFrame` is
+          kept as the byte-identity reference: do not remove it.
 
 **Rulings for item 2 (Sean, 2026-12-04) — settled:**
 * `ApproachViewer` was **not** disconnected on purpose: reuse it.

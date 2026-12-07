@@ -70,10 +70,17 @@ const TerrainRender = (() => {
     // with NO temperature of its own, so MgT2E/CT/AoW never change, and never
     // at version 1 or with the box off, so those render byte-identical.
     const CLIMATE_CODE_BAND = { Tr: 'hot', Ho: 'hot', Tu: 'cold', Co: 'cold', Fr: 'frozen' };
+    // Tectonic AND the map's Use Climate Codes box; field version 4 and up:
+    // always on, the box hidden (Sean, 2026-12-07).
+    // KEEP IDENTICAL to _climateCodesOn() in planet_renderer.js.
+    function climateCodesOn() {
+        if (fieldV() >= 4) return true;
+        return fieldV() >= 2 && typeof window !== 'undefined' && window.terrainClimateCodes === true;
+    }
     function tempStrOf(worldData) {
         const s = (worldData.temperature || '').toLowerCase();
         if (s || (worldData.temperatureK || 0) > 0) return s;
-        if (fieldV() < 2 || typeof window === 'undefined' || window.terrainClimateCodes !== true) return s;
+        if (!climateCodesOn()) return s;
         const tc = worldData.tradeCodes;
         const codes = Array.isArray(tc) ? tc : (typeof tc === 'string' ? tc.split(/[\s,]+/) : []);
         for (const c of codes) {
@@ -94,11 +101,14 @@ const TerrainRender = (() => {
     // world image and its regional map will put the hemispheres in different
     // places.
     const TZ_SX = -Math.SQRT1_2, TZ_SZ = -Math.SQRT1_2;   // star point, world space
+    // MgT2E (v0.21.0, field version 4 only): `tzBand` from the builder, edges
+    // off-centre; see _tzSplit in planet_renderer.js.
     function tzSplit(worldData) {
-        if (fieldV() < 2 || typeof window === 'undefined' || window.terrainClimateCodes !== true) return null;
+        if (!climateCodesOn()) return null;
         const tc = worldData.tradeCodes;
         const codes = Array.isArray(tc) ? tc : (typeof tc === 'string' ? tc.split(/[\s,]+/) : []);
-        if (codes.indexOf('Tz') < 0) return null;
+        const band = (codes.indexOf('Tz') < 0 && fieldV() >= 4) ? tzBandOf(worldData) : null;
+        if (codes.indexOf('Tz') < 0 && !band) return null;
         const atm   = parseStat(worldData.atmosphere);
         const hydro = parseStat(worldData.hydrographics);
         const tempK = worldData.temperatureK || 0;
@@ -106,15 +116,31 @@ const TerrainRender = (() => {
         if (hydro === 15 || (hydro === 0 && tempK > 1000)) return null;          // molten
         if (hydro > 0 && ((tempK > 0 && tempK < 223)
                           || (tempK === 0 && tempStrOf(worldData).includes('frozen')))) return null;  // all ice
+        if (band) return { band, wet: hydro > 0 };
         // Same radius as terrain_frame.js sheetSetup (T5: Size x 1,600 km diameter).
         const radiusKm = Math.max(400, parseStat(worldData.size) * 800);
         const halfRad  = Math.min(1.2, 500 / radiusKm);
         return { halfRad, blendRad: halfRad * 0.8, wet: hydro > 0 };
     }
+    function tzBandOf(worldData) {
+        const b = worldData.tzBand;
+        if (!b || !(b.brightDeg >= 0) || !(b.darkDeg >= b.brightDeg)) return null;
+        const R = Math.PI / 180, cap = Math.PI / 2;
+        const ramp = Math.max(1, (b.darkDeg - b.brightDeg) / 2) * R;
+        const bake = Math.min(cap, b.brightDeg * R), freeze = Math.min(cap, b.darkDeg * R);
+        return { bakeLo: bake, bakeHi: Math.min(cap, bake + ramp),
+                 freezeLo: freeze, freezeHi: Math.min(cap, freeze + ramp) };
+    }
     function tzWeights(split, wx, wz) {
         let d = wx * TZ_SX + wz * TZ_SZ;
         d = d > 1 ? 1 : (d < -1 ? -1 : d);
         const a  = Math.asin(d);
+        if (split.band) {
+            const b = split.band;
+            const ramp = (x, lo, hi) => { if (x <= lo) return 0; if (x >= hi) return 1;
+                                          const t = (x - lo) / (hi - lo); return t * t * (3 - 2 * t); };
+            return { baked: ramp(a, b.bakeLo, b.bakeHi), frozen: ramp(-a, b.freezeLo, b.freezeHi) };
+        }
         const lo = split.halfRad - split.blendRad / 2, hi = split.halfRad + split.blendRad / 2;
         const ss = x => { if (x <= lo) return 0; if (x >= hi) return 1;
                           const t = (x - lo) / (hi - lo); return t * t * (3 - 2 * t); };

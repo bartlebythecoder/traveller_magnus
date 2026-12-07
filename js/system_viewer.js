@@ -298,13 +298,19 @@ const SystemViewer = (() => {
                 const moonIsMainworld = (mwId && m._id === mwId) || m.type === 'Mainworld';
                 return moonIsMainworld ? Object.assign({}, m, { type: 'Mainworld' }) : m;
             });
-            return Object.assign({}, w, {
+            const out = Object.assign({}, w, {
                 type,
                 moons,
                 orbitType:     w.orbitType     || 'S-Type',
                 parentStarIdx: w.parentStarIdx ?? 0,
                 travelZone:    w.travelZone    || w.travelCode || 'G',
             });
+            // A star-locked world's twilight band for the world images (v0.21.0;
+            // drawn at field version 4 only). Display only, never printed.
+            const tzBand = (window.MgT2EMath && MgT2EMath.twilightBand)
+                ? MgT2EMath.twilightBand(w, (sys.stars || [])[out.parentStarIdx] || (sys.stars || [])[0]) : null;
+            if (tzBand) out.tzBand = tzBand;
+            return out;
         });
         return Object.assign({}, sys, { edition: 'MgT2E', hzAU, worlds });
     }

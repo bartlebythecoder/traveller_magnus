@@ -1253,6 +1253,9 @@ const ExportCore = (() => {
             // A T5 world's climate code stands in for its missing temperature
             // when the map's Use Climate Codes box is on (v0.18.2, Tectonic only).
             tradeCodes:    worldData.tradeCodes || [],
+            // An MgT2E star-locked world's twilight band (SystemViewer's
+            // normaliser; drawn at field version 4 only, v0.21.0).
+            tzBand:        worldData.tzBand || null,
         };
     }
 

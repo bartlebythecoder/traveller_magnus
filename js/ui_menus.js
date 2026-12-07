@@ -4717,124 +4717,134 @@ function setupSettingsPanel() {
         });
     }
 
-    // Terrain model (field version). Unlike its neighbours this deliberately
-    // does NOT persist to localStorage: the model is a property of the MAP --
-    // one value for the whole gridWidth x gridHeight grid of sectors, carried
-    // in the save file -- so a stale browser value must never override what a
-    // loaded file says. A fresh session therefore starts on Tectonic and stays
-    // there until a file or the user says otherwise; choosing Classic puts the
-    // whole map back on the Classic terrain.
+    // WORLD LOOK (v0.21.0, E1 of the flowing-rivers plan; Sean, 2026-12-07).
+    // One drop-down replaces the old Tectonic / Classic radios and the nested
+    // "Corrected regional terrain" box. Each look IS a terrain field version --
+    // window.terrainFieldVersion, already saved with the map -- so nothing in
+    // the save is renamed or repurposed (CLAUDE.md rule 6):
+    //   v1 Classic, v2 Tectonic, v3 Tectonic (corrected), v4 Flowing rivers (E5)
+    // The look is a property of the MAP (one value for every sector in the
+    // file), so it deliberately has no localStorage mirror: a stale browser
+    // value must never override what a loaded file says.
+    //
+    // WHICH LOOKS ARE OFFERED (Sean's Q2): the current look always; an older
+    // look only when the loaded save uses it, so a new map can't start on a
+    // superseded look. The version the file was LOADED with stays in the list
+    // for the session, so an upgrade can be undone before saving.
     //
     // TWO DEFAULTS LIVE IN THIS FEATURE AND THEY ARE NOT THE SAME NUMBER.
-    // This one is the model a NEW map starts on, and it is 3 (v0.19.0.2:
-    // Tectonic with corrected regional terrain; it was 2). The other is in
+    // CURRENT_LOOK is the look a NEW map starts on. The other is in
     // io_manager's load path, where a file carrying no terrainFieldVersion key
     // must still come back as 1 -- those files were written before the flag
     // existed and their worlds were drawn on the Classic field. Never make that
-    // fallback follow this default: world images are recomputed from the seed
+    // fallback follow this one: world images are recomputed from the seed
     // rather than stored, so doing so would silently redraw every world in
     // every map saved before v0.18.
-    const TERRAIN_MODEL_DEFAULT = 3;
-    window.terrainFieldVersion = window.terrainFieldVersion ?? TERRAIN_MODEL_DEFAULT;
-
-    // The Tectonic version (2 or 3) the map was last on, so ticking Classic and
-    // unticking it again puts the map back where it was rather than silently
-    // upgrading a version-2 map to 3. A map first seen on Classic gets the
-    // default when Tectonic is chosen.
-    let lastTectonicVersion = window.terrainFieldVersion >= 2
-        ? window.terrainFieldVersion : TERRAIN_MODEL_DEFAULT;
-
-    const classicImagesInput = document.getElementById('input-classic-world-images');
-    // CORRECTED REGIONAL TERRAIN (v0.19.0.2, Sean's ruling 2). Field version 3
-    // draws regional sheets from the globe's own height field (the step-3 seed
-    // fix), keeps lakes in their basins, and keeps suggested sites off snow and
-    // polar ice. The box IS the version: ticked = 3, unticked = 2. It is the
-    // visible upgrade for a version-2 map and the rollback for a new one; there
-    // is no hidden setting and no new saved field (terrainFieldVersion is
-    // already saved). Shown only while Tectonic is chosen, since Classic is 1.
-    const correctedInput = document.getElementById('input-corrected-regional');
-    const correctedRow   = document.getElementById('corrected-regional-row');
-    const correctedNote  = document.getElementById('corrected-regional-note');
-    const syncCorrected = () => {
-        const v = window.terrainFieldVersion || 1;
-        if (v >= 2) lastTectonicVersion = v;
-        if (correctedRow) correctedRow.style.display = v < 2 ? 'none' : 'flex';
-        if (correctedInput) correctedInput.checked = v >= 3;
-        if (correctedNote) {
-            correctedNote.textContent = 'Draws regional sheets from the same terrain as the world '
-                + 'image, so coastlines and seas line up. Changes regional sheets and suggested '
-                + 'sites on this map; world images are not affected.';
-        }
+    //
+    // Loading NEVER upgrades a map. The only way up is the user's own choice,
+    // and moving to a newer look asks first (every world redraws, and places
+    // made on the old look are flagged as moved by WorldPlaces.staleness).
+    const WORLD_LOOKS = {
+        1: { name: 'v1 Classic',
+             desc: 'The original terrain, exactly as worlds have always looked. Trade codes and '
+                 + 'climate codes never change a world’s image. No rivers or lakes.' },
+        2: { name: 'v2 Tectonic',
+             desc: 'Plate boundaries give linear ranges, trenches and rifts, with rivers and lakes '
+                 + '(v0.18).' },
+        3: { name: 'v3 Tectonic (corrected)',
+             desc: 'Tectonic, with regional sheets drawn from the same terrain as the world image, '
+                 + 'so coastlines and seas line up, lakes stay in their basins, and suggested sites '
+                 + 'keep off snow and ice (v0.19.0.2).' },
+        4: { name: 'v4 Flowing rivers',
+             desc: 'Tectonic (corrected), with rivers that always run downhill: on wetter worlds '
+                 + 'they cut gaps through the hills to reach the sea, on drier ones they can end in '
+                 + 'salt flats or lakes with no outlet, and no lake stands above its shore. Climate '
+                 + 'codes are always on, and an MgT2E world locked to its star gets Baked, Twilight '
+                 + 'and Frozen sides (v0.21.0).' },
     };
-    if (correctedInput) {
-        correctedInput.addEventListener('change', () => {
-            window.terrainFieldVersion = correctedInput.checked ? 3 : 2;
-            syncCorrected();
-            if (typeof showToast === 'function') {
-                showToast('Corrected regional terrain ' + (correctedInput.checked ? 'on' : 'off')
-                          + ' — reopen a regional map to see it.', 4000);
+    const CURRENT_LOOK = 4;
+    window.terrainFieldVersion = window.terrainFieldVersion ?? CURRENT_LOOK;
+    // The version the open file was loaded with (null = no file loaded this session).
+    let loadedLook = null;
+
+    const lookSelect  = document.getElementById('input-world-look');
+    const lookDesc    = document.getElementById('world-look-desc');
+    const upgradeBox  = document.getElementById('world-look-upgrade');
+    const upgradeNote = document.getElementById('world-look-upgrade-note');
+    const upgradeBtn  = document.getElementById('btn-world-look-upgrade');
+    const lookOf = v => WORLD_LOOKS[v] || { name: 'v' + v, desc: '' };
+
+    // DISPLAY ONLY: shows window.terrainFieldVersion and never writes it.
+    // io_manager calls this straight after reading a file; if it wrote the
+    // version from the control, a loaded value could be replaced by the
+    // new-map default and silently upgrade the map.
+    const syncLook = () => {
+        const v = window.terrainFieldVersion || 1;
+        if (lookSelect) {
+            const offered = new Set([CURRENT_LOOK, v]);
+            if (loadedLook != null) offered.add(loadedLook);
+            const list = [...offered].sort((a, b) => b - a);
+            lookSelect.innerHTML = '';
+            for (const n of list) {
+                const o = document.createElement('option');
+                o.value = String(n);
+                o.textContent = lookOf(n).name + (n === CURRENT_LOOK ? ' — current' : '');
+                lookSelect.appendChild(o);
             }
-        });
-    }
-    // The terrain model is a RADIO PAIR (Tectonic / Classic), not a checkbox.
-    // The old "Use Classic World Images" box carried one note that described the
-    // CURRENT model, so an unticked box sat above "Tectonic: ..." and read as
-    // "tick this to get Tectonic". Each radio now has its own fixed description
-    // in hex_map.html, and Corrected regional terrain sits indented under
-    // Tectonic, the only model it applies to. The Classic radio keeps the old
-    // id, so `.checked` still means "Classic" to io_manager and the harnesses.
-    // "On this map", not "in this sector" (the group note): there is one
-    // terrainFieldVersion for the entire grid of sectors. The rivers/lakes
-    // clause is not decor -- the flag also gates hydrology in the regional
-    // terrain panel (terrain_panel.js) and in the HTML export's terrain sheets
-    // (export_core.js), which users otherwise meet only as a disabled box.
-    const tectonicImagesInput = document.getElementById('input-tectonic-world-images');
-    if (classicImagesInput) {
-        // DISPLAY ONLY: shows window.terrainFieldVersion and never writes it.
-        // io_manager calls this straight after reading a file, so if it wrote
-        // the version from the box (as it did until v0.19.0.2) a loaded value
-        // would be replaced by TERRAIN_MODEL_DEFAULT -- harmless while that was
-        // 2, but once new maps start on 3 it would silently upgrade every
-        // version-2 map on load. Only the user's own change below sets it.
-        const sync = () => {
-            const v = window.terrainFieldVersion || 1;
-            classicImagesInput.checked = v < 2;
-            if (tectonicImagesInput) tectonicImagesInput.checked = v >= 2;
-            syncCorrected();
-            if (typeof window.syncClimateCodeControl === 'function') window.syncClimateCodeControl();
-        };
-        sync();
-        // Loading a file must show the file's model in this box WITHOUT the
-        // "changed" toast, which would be a lie mid-load. io_manager calls this
-        // rather than firing a change event at the control.
-        // `{ loaded: true }` (io_manager, after reading a file) forgets the
-        // previous map's Tectonic version, so a Classic file unticked later
-        // gets the default, not whatever map was open before it.
-        window.syncTerrainModelControl = opts => {
-            if (opts && opts.loaded) {
-                const v = window.terrainFieldVersion || 1;
-                lastTectonicVersion = v >= 2 ? v : TERRAIN_MODEL_DEFAULT;
-            }
-            sync();
-        };
-        // A radio fires `change` only on the one being selected, so both
-        // listen. The version comes from the Classic radio alone: Classic is
-        // 1, anything else is the map's remembered Tectonic version (2 or 3).
-        // A change that lands on the model already in force (possible only from
-        // a script) does nothing, so it raises no misleading toast.
-        const onModelChange = () => {
-            const next = classicImagesInput.checked ? 1 : lastTectonicVersion;
-            const prev = window.terrainFieldVersion || 1;
-            window.terrainFieldVersion = next;
-            sync();
-            if ((prev < 2) !== (next < 2) && typeof showToast === 'function') {
-                showToast('Terrain model changed to ' + (next < 2 ? 'Classic' : 'Tectonic')
-                          + ' \u2014 reopen a world image to see it.', 4000);
-            }
-        };
-        classicImagesInput.addEventListener('change', onModelChange);
-        if (tectonicImagesInput) tectonicImagesInput.addEventListener('change', onModelChange);
-    }
+            lookSelect.value = String(v);
+            lookSelect.disabled = list.length < 2;
+            lookSelect.style.cursor = list.length < 2 ? 'default' : 'pointer';
+        }
+        if (lookDesc) lookDesc.textContent = lookOf(v).desc;
+        const older = v < CURRENT_LOOK;
+        if (upgradeBox) upgradeBox.style.display = older ? 'flex' : 'none';
+        if (upgradeNote) {
+            upgradeNote.textContent = 'This map uses an older world look. Upgrading redraws every '
+                + 'world, and places made on the old look are marked as moved.';
+        }
+        if (upgradeBtn) upgradeBtn.textContent = 'Upgrade to ' + lookOf(CURRENT_LOOK).name;
+        if (typeof window.syncClimateCodeControl === 'function') window.syncClimateCodeControl();
+    };
+
+    // The one place the look changes on the user's say-so. Moving UP asks
+    // first; moving back down (only ever to the look the file was loaded
+    // with) doesn't, since it restores what the file already had. Returns
+    // whether the change was made.
+    const setLook = next => {
+        const prev = window.terrainFieldVersion || 1;
+        if (next === prev) { syncLook(); return false; }
+        if (next > prev) {
+            const ok = window.confirm(
+                'Change this map’s world look from ' + lookOf(prev).name + ' to '
+                + lookOf(next).name + '?\n\nEvery world image on this map, in every sector, '
+                + 'will be redrawn. Places made on the old look stay where they are but are '
+                + 'marked as moved, since the land under them may have changed.\n\n'
+                + 'You can switch back until you save the map.');
+            if (!ok) { syncLook(); return false; }
+        }
+        window.terrainFieldVersion = next;
+        syncLook();
+        if (typeof showToast === 'function') {
+            showToast('World look changed to ' + lookOf(next).name
+                      + ' — reopen a world image to see it.', 4000);
+        }
+        return true;
+    };
+
+    if (lookSelect) lookSelect.addEventListener('change', () => setLook(parseInt(lookSelect.value, 10)));
+    if (upgradeBtn) upgradeBtn.addEventListener('click', () => setLook(CURRENT_LOOK));
+
+    // Loading a file must show the file's look WITHOUT the "changed" toast,
+    // which would be a lie mid-load. `{ loaded: true }` (io_manager, after
+    // reading a file) records the file's version as the one older look this
+    // session may offer, forgetting the previous file's.
+    window.syncTerrainModelControl = opts => {
+        if (opts && opts.loaded) loadedLook = window.terrainFieldVersion || 1;
+        syncLook();
+    };
+    // For harnesses: the look names, the current look, and the user's setter.
+    window.WorldLooks = { looks: WORLD_LOOKS, current: CURRENT_LOOK, set: setLook };
+    syncLook();
 
     // Climate codes in world images (v0.18.2). A property of the MAP, saved in
     // the file beside terrainFieldVersion, with no localStorage mirror -- same
@@ -4846,17 +4856,23 @@ function setupSettingsPanel() {
     // recomputed rather than stored, so loading them as on would redraw every
     // T5 Fr/Tu/Co/Tr/Ho world in every existing Tectonic map (Sean, 2026-11-09).
     //
-    // Only effective on Tectonic (v2): the renderers ignore it under v1, and the
-    // box is disabled while Classic is chosen so it cannot claim otherwise.
+    // Only effective on v2 and v3: the renderers ignore it under v1 and treat
+    // it as on from v4, so the row is hidden on a v1 or v4+ map (Sean,
+    // 2026-12-07: v1 never has climate codes; v4 always has them; v2/v3 keep
+    // this box exactly as before, still changeable). The saved value is left
+    // alone on v4, so going back to a loaded v2/v3 look shows it as it was.
     const CLIMATE_CODES_DEFAULT = true;
     window.terrainClimateCodes = window.terrainClimateCodes ?? CLIMATE_CODES_DEFAULT;
 
     const climateCodeInput = document.getElementById('input-climate-code-images');
     const climateCodeLabel = document.getElementById('climate-code-images-label');
     const climateCodeNote  = document.getElementById('climate-code-note');
+    const climateCodeRow   = document.getElementById('climate-code-row');
     if (climateCodeInput) {
         const syncClimate = () => {
-            const classic = (window.terrainFieldVersion || 1) < 2;
+            const fv = window.terrainFieldVersion || 1;
+            const classic = fv < 2;
+            if (climateCodeRow) climateCodeRow.style.display = (classic || fv >= 4) ? 'none' : 'flex';
             climateCodeInput.checked  = !!window.terrainClimateCodes;
             climateCodeInput.disabled = classic;
             climateCodeInput.style.cursor = classic ? 'not-allowed' : 'pointer';
@@ -4871,7 +4887,7 @@ function setupSettingsPanel() {
             }
         };
         syncClimate();
-        // io_manager and the terrain model box call this to refresh the box
+        // io_manager and the World Look picker call this to refresh the box
         // without the "changed" toast a change event would raise.
         window.syncClimateCodeControl = syncClimate;
         climateCodeInput.addEventListener('change', () => {

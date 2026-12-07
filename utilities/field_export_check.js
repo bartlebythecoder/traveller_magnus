@@ -12,16 +12,16 @@
 //      one utilities/regional_v2_baseline_hashes.json recorded before any v3
 //      code, and each exported sheet is exactly renderRegionalSheet with the
 //      exporter's places (so all six differ from the bare baseline).
-//   2. Corrected regional terrain ticked (v3): all six sheets are exported, each
+//   2. Upgraded to v3 on the World Look picker: all six sheets are exported, each
 //      is exactly what ExportCore.renderRegionalSheet draws on v3 with its
 //      places, and they are not the v2 sheets.
 //   3. Saved through the Save button and loaded back: still v3, and the export
 //      is byte-identical to step 2.
-//   4. Corrected unticked again (v2): the export is byte-identical to step 1's
+//   4. Forced back to v2 (WorldLooks.set): the export is byte-identical to step 1's
 //      and the bare sheets to the baseline again.
 //   5. A full-size older save with no terrainFieldVersion key (solo_6.json with
-//      the key removed, standing in for a pre-v0.18 save) loads as 1, Classic
-//      ticked, Corrected hidden, with no page errors.
+//      the key removed, standing in for a pre-v0.18 save) loads as 1, the
+//      picker on v1 with its upgrade line, with no page errors.
 // Every exported page's <img> must resolve to a file in the ZIP.
 //
 // Run from the repo root:  node utilities/field_export_check.js   (~8 min)
@@ -89,17 +89,23 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
         await page.waitForFunction(() => hexStates.size > 0, null, { timeout: 120000 });
         await page.waitForTimeout(1500);
     }
+    // The World Look picker (v0.21.0) replaced the Tectonic/Classic radios
+    // and the Corrected box; each look is a field version.
     const state = () => page.evaluate(() => ({
         fv: window.terrainFieldVersion,
-        classic: document.getElementById('input-classic-world-images').checked, // Classic radio
-        corrected: document.getElementById('input-corrected-regional').checked,
-        shown: document.getElementById('corrected-regional-row').style.display !== 'none',
+        look: document.getElementById('input-world-look').value,
+        upgrade: document.getElementById('world-look-upgrade').style.display !== 'none',
     }));
-    // The box lives in the closed Settings panel: toggle it as a click would.
-    const toggleCorrected = on => page.evaluate(on => {
-        const c = document.getElementById('input-corrected-regional');
-        c.checked = on; c.dispatchEvent(new Event('change'));
-    }, on);
+    // Change the look as the user would: through the picker's own setter,
+    // accepting the "every world redraws" question an upgrade asks. A step
+    // DOWN to a look the loaded file doesn't use isn't offered in the
+    // picker, so this is also how the check forces v2 on a map loaded as v3.
+    // The question is answered by boot()'s own accept-all dialog handler
+    // (regional_baseline.js); a second handler here accepted the same dialog
+    // twice and crashed the run.
+    const setLook = async v => {
+        await page.evaluate(v => WorldLooks.set(v), v);
+    };
 
     // The pins' sheet labels, read the way the exporter names its files.
     const pinLabels = () => page.evaluate(() => {
@@ -212,7 +218,7 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     // ── 1. v2 as loaded ─────────────────────────────────────────────────────
     await load(MAP);
     let s = await state();
-    check('baseline loads as 2 with Corrected unticked', s.fv === 2 && !s.corrected && s.shown, s);
+    check('baseline loads as 2: picker on v2 with the upgrade line', s.fv === 2 && s.look === '2' && s.upgrade, s);
     const labels = await pinLabels();
     check('six pins on the baseline map', labels.length === 6, labels.map(l => l.label));
     let e = await exportAll('v2 as loaded', labels);
@@ -232,10 +238,13 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     const v2Export = e.hashes;
     console.log('step 1 done');
 
-    // ── 2. Corrected ticked: v3 ─────────────────────────────────────────────
-    await toggleCorrected(true);
+    // ── 2. Upgraded to v3 ───────────────────────────────────────────────────
+    await setLook(3);
     s = await state();
-    check('ticking Corrected sets 3', s.fv === 3 && s.corrected, s);
+    // v3 is older than the current look (4 since v0.21.0 E5), so the upgrade
+    // line still shows; it would be hidden only if v3 were current.
+    const cur = await page.evaluate(() => WorldLooks.current);
+    check('upgrading to v3 sets 3', s.fv === 3 && s.look === '3' && s.upgrade === (3 < cur), Object.assign({ cur }, s));
     const direct3 = await directHashes(true);
     e = await exportAll('v3', labels);
     check('v3 export: all six sheets exported and shown on a page', e.problems.length === 0
@@ -263,17 +272,17 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     await page.evaluate(() => { window.downloadBlob = window.__stubDownloadBlob; });
     await load(saved);
     s = await state();
-    check('the saved v3 map loads back as 3 with Corrected ticked', s.fv === 3 && s.corrected, s);
+    check('the saved v3 map loads back as 3', s.fv === 3 && s.look === '3', s);
     e = await exportAll('v3 reloaded', labels);
     d = sameAs(v3Export, e.hashes);
     check('v3 reloaded export: byte-identical to the v3 export before saving',
           e.problems.length === 0 && d.length === 0, { problems: e.problems, d });
     console.log('step 3 done');
 
-    // ── 4. Untick: back to v2 ───────────────────────────────────────────────
-    await toggleCorrected(false);
+    // ── 4. Forced back to v2 ────────────────────────────────────────────────
+    await setLook(2);
     s = await state();
-    check('unticking Corrected sets 2', s.fv === 2 && !s.corrected, s);
+    check('forcing v2 sets 2', s.fv === 2 && s.look === '2', s);
     e = await exportAll('v2 again', labels);
     d = sameAs(v2Export, e.hashes);
     check('v2 again: every sheet byte-identical to the step 1 v2 export',
@@ -290,8 +299,8 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     const before = page._errors.length;
     await load(nokey);
     s = await state();
-    check('solo_6.json without terrainFieldVersion loads as 1: Classic ticked, Corrected hidden',
-          s.fv === 1 && s.classic && !s.shown, s);
+    check('solo_6.json without terrainFieldVersion loads as 1: picker on v1 with the upgrade line',
+          s.fv === 1 && s.look === '1' && s.upgrade, s);
     check('solo_6.json without the key loads with no page errors', page._errors.length === before,
           page._errors.slice(before, before + 3));
 

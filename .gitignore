@@ -23,6 +23,9 @@ build/
 node_modules/
 package-lock.json
 
+# Wrangler's local cache for the usage-counter Worker
+worker/.wrangler/
+
 # OS
 .DS_Store
 Thumbs.db

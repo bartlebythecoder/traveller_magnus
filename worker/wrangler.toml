@@ -1,0 +1,9 @@
+name = "aasb-usage-counter"
+main = "analytics-worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aasb-usage"
+database_id = "ae5bd16f-e45e-48f3-ae04-5851e5299d43"

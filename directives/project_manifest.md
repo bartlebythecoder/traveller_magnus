@@ -30,10 +30,14 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.20.0 ready to ship** (2026-12-02; `APP_VERSION` set, splash banner "New: Place
-Starports on Regional Maps", `changelog.md` and `README.md` dated `2026-12-02` with items 1–14
-identical, `faq.md` updated with new §15 World Places; Sean shipping manually). Its subject is
-**World Places release 1** (§0.0.D, `directives/world_places_spec.md`). Last releases:
+**Version:** **v0.20.1 ready to ship** (2026-12-04; `APP_VERSION`, README header, splash
+"v0.20.1" + banner "New: Zoom From Orrery to Surface", help screen all set; `changelog.md` and
+`README.md` items 1–7 identical (item 5, places on the globe, item 6, the seamless orrery hand-off, and item 7, the shorter orrery header, added 2026-12-06; `faq.md` §9 step 3,
+§14 "Opening one" and §15 updated for it the same day, and §9 step 2 / §14 corrected from the old
+scroll-to-open to click-to-land); `faq.md` §9 has "Zooming down to a world" and "Where am I? The
+breadcrumb trail", with pointers from §9's orrery list, §13 and §14). Its subject is the **zooming
+updates** (§0.0.D "TWO VIEW FEATURES"). **v0.20.0** (2026-12-02, shipped) was **World Places
+release 1** (`directives/world_places_spec.md`). Earlier releases:
 **v0.19.0.2** (2026-11-28: terrain field version 3, corrected regional terrain), **v0.19.0.1** (2026-11-24: Expand
 trade-code options, Expand replaces the whole system, System Editor fixes) and **v0.19.0**
 (2026-11-19: wiki-published systems, MgT2E System Editor fixes and rings). Earlier: v0.18.3
@@ -48,7 +52,16 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-12-02)
+## 0.0 COLD START — read this first (updated 2026-12-06)
+
+**v0.20.1 IS BUILT, TRIED BY SEAN AND COMMITTED (2026-12-06), NOT YET RELEASED.** Its seven
+changelog items (identical in `changelog.md` and `README.md`): orrery → globe zoom, globe →
+regional map, breadcrumb trail, usage counter, places on the globe (with a **Places** box,
+2026-12-06), the seamless orrery hand-off (item 6) and the shorter orrery/globe headers (item 7).
+§0.0.D "TWO VIEW FEATURES" → "Live globe" has the rulings and as-built notes. The step 5
+cleanup was done 2026-12-06 and is **not yet committed**. **Next: release v0.20.1** with the
+`new_version` skill (§0.0.D "Live globe", next step 5). The version strings are already set
+(see **Version** at the top).
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
@@ -130,6 +143,301 @@ gate for any terrain change. What exists now:
   the fix off). **Not fixed (deliberately, option C):** after a reload, `mgtSocio`/`mgt2eData` are
   separate copies of the mainworld, and inline MgT2E-tree edits of *any* field reach only
   `mgtSystem`; Tutin's stale `"3139"` copies there are that issue. Raise it only if Sean asks.
+
+#### ANONYMOUS USAGE COUNTER (rulings, Sean, 2026-12-05) — BUILT AND DEPLOYED 2026-12-05
+
+Purpose: learn (a) whether anyone uses the live app and (b) which edition and generation type.
+**Rulings — settled, do not reopen:**
+* Own Cloudflare Worker + D1 (`worker/`), not GoatCounter, not KV (KV loses concurrent
+  increments). Stores only (UTC day, event name, count): no IP, User-Agent, hash or referrer.
+* **Page loads only — no unique-visitor estimate**, nothing saved in the browser.
+* **No in-app off switch.** Disclosure is `faq.md` question 22. The client honours Do Not Track
+  and Global Privacy Control. **Only the GitHub Pages site counts** (Sean, 2026-12-05: the
+  Netlify site is a test copy): the client sends only when the host is
+  `bartlebythecoder.github.io` (`USAGE_COUNTER_HOST`), and the Worker accepts only that origin.
+* Events are the generate menu ids without `ctx-` (`gen-*`, `gen-sys-*`, `full-*`, `expand-*`,
+  24 in all) plus `load`. The four Ctrl+Alt shortcuts send their menu twin (`full-ct`,
+  `full-mgt2e`, `full-t5`, `full-rtt-bu`). The Worker accepts only names on its `EVENTS` list:
+  **a new generate menu item must be added there** and the Worker redeployed.
+* No stats endpoint or secret: read the counts with SQL (`worker/README.md`).
+
+As built: `countUsage()` + `USAGE_COUNTER_URL` in `js/core.js`; capture listener at the top of
+`setupContextMenu()` in `js/ui_menus.js`; four lines in `js/keyboard_shortcuts.js`.
+Deployed 2026-12-05 as Worker `aasb-usage-counter` at
+`https://aasb-usage-counter.cincisean.workers.dev/hit`, D1 database `aasb-usage` (id in
+`worker/wrangler.toml`). `USAGE_COUNTER_URL` in `core.js` points there; set it to `""` to turn
+counting off. Counts reach D1 only once the change is pushed to GitHub Pages.
+
+#### TWO VIEW FEATURES (Sean, 2026-12-04) — BOTH BUILT 2026-12-04, no release assigned
+
+The next work. Both make zooming from the sector map down to a world one continuous path:
+
+1. [x] **Breadcrumb trail. BUILT 2026-12-04, not yet released.** `SystemViewer.breadcrumb(hexId,
+   level, opts)` in `system_viewer.js` builds it (`level` = system / world / surface); it replaces
+   the orrery's old `SYSTEM <hex>` title and the globe's `APPROACH <hex>` title, and goes above the
+   regional map's title via `TerrainPanel.open(..., {crumbs})`. The System crumb reads
+   `Name (0103)`; unnamed sector/subsector fall back to `Sector 18` / `Subsector A`. Subsector /
+   Sector use `_fitMapTo` (captureSubsector's geometry, 0.92 fill). World →
+   `ApproachViewer.closeRegional()`; System → `ApproachViewer.close()`. Verified in the browser
+   on solo_6 and the v0.13.3 save. Original brief: **Breadcrumb trail in the orrery header.** Sector › Subsector › System › World, each step
+   clickable to zoom back out to that level. Subsector names already exist (v0.18.1.4). Navigator's
+   `Breadcrumb` (`Solo 6 › Kidderminster › Tutin › Tutin II › Surface`) is the model.
+   **Ruled (Sean, 2026-12-04):** clicking Sector or Subsector closes the orrery (and any globe /
+   regional map over it) and zooms the hex map so that whole subsector or sector fills the
+   screen, centred on it. System returns to the orrery. (`captureSubsector` in `renderer.js`
+   already computes a fit-to-subsector camera.) **The trail shows in three headers:** orrery
+   `Sector › Subsector › System`; globe `… › System › World`; regional map opened from the globe
+   `… › World › Surface`. Each earlier crumb zooms back out to that level.
+2. [x] **Orrery → globe → regional map. BUILT 2026-12-04, not yet released.** As built:
+   * `system_viewer.js`: a click (press + release within 4 px) on a rocky world/moon, or a
+     scroll in while already at `_MAX_ZOOM` with one under the cursor, calls `_openGlobe` →
+     `ApproachViewer.open({world, sys, hexId, seedFallback})`. "Rocky" = `ExportCore.canRenderImage`
+     (the exporters' gate) minus size-0. `seedFallback` is the exporters' `w<wi>` / `w<wi>-m<mi>`.
+     Orrery zoom/pan is untouched, so leaving the globe returns to the same view.
+   * `approach_viewer.js`: was seeded off the bare hex id (every body the same planet) and fed
+     the normalised world raw — now `PlanetRenderer.imageSeed` + `ExportCore.rendererData`, like
+     `system_sheet.js` `drawDisc`. Scrolling in until the disc fills the screen opens
+     `TerrainPanel.open(..., {at:{lat,lon}})` at the ground under the screen centre
+     (`facingLatLon()`, read off the frame on screen); the globe stays open beneath. Scroll out
+     below zoom 1 closes it. `SurfaceViewer` now has no caller at all (moved to `js/archive/surface_viewer.js` on 2026-12-06, step 5 cleanup).
+   * `terrain_panel.js`: optional 5th arg `opts.at` overrides the first-place start; new
+     `isOpen()` so Escape on the regional map does not also close the globe.
+   * Verified in the browser 2026-12-04 (solo_6, 18-A-0103): click and scroll triggers, a
+     System Editor-added world, drag and gas-giant clicks do NOT open, hand-off lands at the
+     dragged lat/lon (e.g. 11.94°, −60°), Escape layering, no console errors.
+   * ~~Keep the scroll hand-off at `_MAX_ZOOM` (5000)~~ — **superseded 2026-12-05** by "grow and
+     open" below; do not restore it.
+   * **Grow and open (Sean, 2026-12-05, option B of an investigation borrowing Navigator's
+     `SystemViewController.TryOpenPlanet`). BUILT 2026-12-05, in v0.20.1's changelog item 1.**
+     In `system_viewer.js`:
+     * `_bodyGrowth()` = `max(1, _viewZoom)` scales world/moon discs, moon distances and ring
+       offsets (`_drawWorld`), so past zoom 1 the worlds enlarge exactly as their orbits do.
+       Stars stay fixed. Sizes are still by type, not UWP size (engineering call, unchanged look
+       at zoom 1).
+     * **Live viewer only:** `_growBodies` is in the render state; `renderSnapshot` passes none,
+       so the exporters' orrery image keeps fixed sizes. Proven: 250 solo_6 snapshots identical
+       with the live view zoomed in; with growth leaking, 3 compact systems (fit zoom > 1)
+       changed. The GIF copies the live state, so it grows (it matches the screen).
+     * **Follow:** scrolling in over a disc sets `_follow`; each frame `_applyFollow` eases its
+       anchor to the screen centre and re-draws so it never lags; the zoom pivots on it. The
+       pick (`_findDiscUnderCursor`) prefers the disc actually under the cursor, else the
+       nearest (a planet's padded hit area used to win over its lunar mainworld). A different
+       body is picked only if the cursor moved since the last scroll (moons gliding under a
+       still cursor stole the follow). A drag or zooming out to ≤1 lets go.
+     * **Open:** a followed rocky body with drawn radius ≥ `0.12 × canvasH` (the globe's own
+       opening disc, so it hands off at the same size and place) opens the globe; ~16–26 ticks
+       from full view. `_globeArmed` stops an instant reopen after scrolling out of the globe
+       until the body is zoomed back below that size. The `_MAX_ZOOM` path stays as a fallback.
+     * Verified 2026-12-05 in the browser on solo_6 (lunar mainworld 18-A-0103, 19 ticks) and
+       the v0.13.3 save (18-B-1107, 16 ticks): follow centring, re-arm, drag release, click,
+       gas giants grow but never open, no console errors. **The pane throttles to ~2 fps when
+       hidden: wheel tests then pick from stale positions; show the pane first.**
+   * ~~Known limits: ±23° reachable latitude; the 24 frames take ~10 s~~ — addressed by "Click to
+     land" below.
+   * **Click to land (Sean, 2026-12-05, Step 1 = options A + B of an investigation). BUILT
+     2026-12-05, in v0.20.1's changelog item 2.** All in `approach_viewer.js`; the renderer is
+     untouched.
+     * **Ruling:** scrolling in on the globe **no longer opens the regional map**; it stops at the
+       largest size (disc radius 0.92 × canvas height). A **click** (press + release within 4 px)
+       on the sphere opens it at the clicked lat/lon, after a 380 ms dive (the view swells about
+       the spot and fades). Lands where the button went **down**. A crosshair shows the lat/lon
+       under the cursor. Do not restore the scroll hand-off.
+     * `_latLonAt(x, y)`: lon = frameLon + atan2(nx, nz), lat = −asin(ny), on the frame actually
+       drawn (`_shownIdx`), with the sphere's true radius (`FRAME_SPHERE`, 146/150 of the clip).
+       Direction proven against the renderer's own frames (frame 0 at +sin 15° matches frame 1's
+       centre; the mirror point does not).
+     * Step 1's slide-the-disc drag, 24 pre-rendered frames and frame cache were **replaced the
+       same day by Step 2** below; don't restore them.
+   * **Live globe (Sean, 2026-12-05, "Step 2"). BUILT 2026-12-05, in v0.20.1's changelog item 2.**
+     * **Rulings:** Sean approved adding a new drawing function to `planet_renderer.js` on the
+       condition that existing ones stay untouched. **Auto-rotation is dropped**: the globe only
+       turns when dragged.
+     * `planet_renderer.js`: new public `renderApproachView(imageData, worldData, seed,
+       {cx, cy, r, lon, lat, rowStart, rowEnd})`. `_renderHemisphereView` is a **copy** of
+       `_renderHemisphere`'s per-pixel body with a pitch by `lat` (and the specular view vector
+       following it); no city lights (renderApproachFrame passes none). `_viewSetup` memoises the
+       per-world setup (grid, seeds, plates, CDF, clouds, palette, craters), last 4 worlds.
+       **Nothing existing changed**, so no world image can; untilted output is byte-identical to
+       `renderApproachFrame` (27 cases, field versions 1–3, wet/dry/airless, whole and in bands).
+     * `approach_viewer.js`: no frames. Drag: one disc radius = one radian; vertical tilts to ±90°.
+       Each view change draws a **preview** of ~20,000 sphere pixels (~40–90 ms) over the visible
+       part of the disc; after 220 ms at rest a **sharp** pass draws in row bands, one band of
+       ~24 ms per animation frame (half resolution, then full = min(dpr, 2)); any change drops
+       it; none runs while dragging or during the dive. Click lat/lon is the exact inverse of
+       the renderer's mapping. The preview isn't drawn under a finished sharp pass (stretching it
+       every frame halved the frame rate).
+     * **Screen-fixed sun (Sean, 2026-12-05, "next step 2"):** `renderApproachView` takes an
+       optional `view.lightDir` (world space; absent = `renderApproachFrame`'s world-fixed light,
+       so byte identity holds). The viewer passes `EYE_LIGHT` (screen x −0.45, y −0.35 up,
+       z 0.82 toward the viewer, normalised) rotated into world space for each view, so the
+       ground in view is always day side with a night crescent at the lower right, matching the
+       terminator shading drawn over the disc. Checked: ≥ 91% of the disc is day in 20
+       orientations (control: the world-fixed light leaves one 13% day), and the viewer's light
+       keeps the same angle to the view centre and screen-up at open, after turning and over
+       both poles.
+     * **Measured headless (software canvas):** planet in ~0.05–0.13 s; full sharp at zoom 1 in
+       ~0.4–0.5 s; at full zoom (whole 1600×957 screen) half-res ~1 s, full 2–10 s depending
+       on load. A Web Worker could speed the full-screen pass further; not built.
+     * Check: `node utilities/approach_viewer_check.js` (50 checks, both solo_6 saves, ~2 min):
+       renderer identity with a tilt control that must differ, tilt direction ±50° against an
+       equatorial view (mirror must not match), preview/sharp timing, scroll cap, drag, click
+       lat/lon at the pressed point, both poles, no sharp work while dragging, Escape. The
+       lat/lon check was seen to fail on a real bug (release point instead of press point).
+     * **Verification state:** checked headless in Playwright on 2026-12-05, and **Sean tried
+       it in a real browser on 2026-12-06** (next step 1 done; sharpening fast enough). Committed by Sean (he said so on 2026-12-06).
+     * **Next steps for the globe, in this order (proposed 2026-12-05; Sean asked for step 2 on
+       2026-12-06 and has not ruled on 3–5 yet):**
+       1. [x] **Sean tries it in a real browser** (a few worlds, full zoom, poles). If full-screen
+          sharpening feels slow, that decides step 4. **Done (Sean, 2026-12-06).**
+       2. [x] **Places on the globe. BUILT 2026-12-06, v0.20.1 changelog item 5; Sean tried
+          it 2026-12-06.** All in `approach_viewer.js`, plus one line in `terrain_panel.js`:
+          * **Markers:** `_screenOf(lat, lon)` is the exact inverse of `_latLonAt` (checked to
+            1e-12°). Near-side places only, faded at the limb, drawn in CSS px in the sheet's
+            marker style (category icon and colour, ring for a capital, name else category
+            label, `[GM]` suffix). Not `WorldPlaces.drawSheetMarkers` itself: it resets the
+            transform to device pixels, so on a HiDPI screen its markers would come out half size.
+            Places are re-read each frame, so edits made on the regional map show on return.
+          * **Places box (Sean, 2026-12-06, like the world image's Show places):** "Places" in
+            the globe header, ticked at every open, never saved. Unticked: `_visiblePlaces()`
+            returns none, so no markers and no marker clicks (a click lands on the ground);
+            the survey outline and readout stay; the GM box is disabled and greyed, keeping its
+            tick. The regional map is unchanged (gets `gm` as before). Checks added to
+            `globe_places_check.js` (now 57; the 3 hide/cursor/ground-click checks per save
+            were shown to fail with the gate off). The check now finds both boxes by label.
+          * **GM-only:** a "GM-only places" box in the globe header, off at every open, never
+            saved. **`TerrainPanel.open` takes `opts.gm`** to start its own "Show GM-only
+            places" box ticked, so a GM-only place landed on from the globe is shown there. Any
+            other caller (the World Map's button) still starts it off.
+          * **Click on a marker** (within 13 px) lands on the place's own lat/lon, not on the
+            pressed ground; the dive starts from the marker. Over a marker the cursor is a
+            pointer and the outline and readout move to the place.
+          * **Survey outline:** the window's width and the world's radius come from
+            `TerrainFrame.sheetSetup` (called once at open, the panel's own source). The border
+            of the width × ⅔ window, in the map's azimuthal-equidistant frame
+            (`TerrainField.projector`), is traced onto the globe in the locator's red. Under
+            10 px across, it is scaled up about its centre so it can be seen; the readout adds
+            the true width (e.g. "165 km"). Not drawn if it runs over the limb.
+          * **Fixed on the way (engineering, no ruling needed): which name the places are
+            filed under.** The globe and the regional map it opened used the orrery body's name.
+            The Hex Editor's mainworld image uses the hex record's name, which for RTT is the
+            system ("Tambacounda" vs "Tambacounda V-e"). So the globe showed none of an RTT
+            mainworld's places, its regional map filed new ones apart, and that map seeded
+            different feature names from the in-app one. `_placeOwnerName` now uses the record's
+            name for a `Mainworld` (planet or lunar), unless only the body's own name holds
+            places. Elsewhere the two names agree.
+          * Check: `node utilities/globe_places_check.js` (57 checks since the Places box; was 43; both solo_6 saves plus
+            generated RTT systems, ~2 min). Shown to fail: 4 checks with the marker-click
+            landing off, 2 with the RTT name lookup off. `approach_viewer_check.js` still
+            50/50. Committed by Sean (2026-12-06).
+       3. [x] **Seamless orrery hand-off. BUILT 2026-12-06, v0.20.1 changelog item 6; Sean tried
+          it 2026-12-06, along with the header fix (item 7) and the Places box.** As built:
+          * `approach_viewer.js`: new public `renderOpeningDisc(world, hexId, seedFallback,
+            radiusPx)` (the globe's opening view: lat/lon 0/0, `EYE_LIGHT` via
+            `_eyeToWorldAt`, same `imageSeed` + `rendererData` as `open`) and
+            `drawDiscOverlays(ctx, x, y, r)` (the limb ring + terminator, moved out of
+            `_drawPlanet` unchanged, now shared). Renderer untouched.
+          * `system_viewer.js`: `_planetDiscFor` / `_drawBodyDisc`. Only `_follow.body`, only
+            `_isTerrestrial`. Cross-fades flat → planet from drawn radius 24 to 36 px
+            (`DISC_SWITCH_R` / `DISC_SOLID_R`); the mainworld ring and label fade out from 36
+            px to the hand-off size. One cached picture (`_discCache`), rendered at 1.6× the
+            drawn size, capped at the globe's preview budget (20,000 sphere px, r ≈ 80 device
+            px): **3 renders over a whole zoom**, none at rest. A throw is logged once and
+            leaves the flat disc. Gated by `planetDiscs` in the render state (like
+            `growBodies`): `renderSnapshot` has none; **the GIF copies the live state, so a
+            GIF recorded while zoomed in shows the planet, matching the screen** (not
+            recorded in a test).
+          * **Found and fixed on the way (engineering): the hand-off was not at the same size
+            and place.** The orrery header wraps tall (the hint text is squeezed into a
+            narrow column: 329 px at 1600 wide and at 1024 wide), so the orrery canvas is
+            671 px tall where the globe's is ~957: the orrery handed off at r ≈ 80 and the
+            globe opened at r 115, ~140 px higher. `ApproachViewer.open` now takes optional
+            `from: {x, y, r}` (page px; `_openGlobe` passes where the orrery drew the body,
+            click opens too): the disc starts there and glides to its own place and size in
+            350 ms (`_arrive`, ease-out; stars fade in; a press or scroll ends it). Callers
+            without `from` are unchanged.
+          * **Headers fixed (Sean, 2026-12-06: "Yes, fix the header").** Orrery
+            (`system_viewer.js` `_buildOverlay`): two rows, top = breadcrumb, edition, star
+            line (no shrink, max 40% wide), hint (one line, "…", full text on hover), ✕;
+            bottom = the controls, wrapping. Header 329 → 75 px at 1600–1920 wide, 101 px at
+            850–1280; no sideways overflow, every button on screen. Globe
+            (`approach_viewer.js`): every item one line, hint `flex: 1 1 0` with "…", the row
+            wraps only when the fixed items don't fit: 43 px down to 1024 wide, 68 px at 850.
+            Now the orrery hands off at r 114–124 and the globe opens at 115 (centres 17 px
+            apart), so the glide is small. All three checks re-run: 50/50, 43/43, 30/30.
+          * Check: `node utilities/orrery_handoff_check.js` (30 checks, both solo_6 saves, ~2
+            min): no render below the switch, rendered from it, flat-disc vs planet pixel
+            spread, only the followed body rendered, ≤ 6 renders, none at rest, globe starts
+            at the orrery's disc, glide finished in 0.5 s, orrery last frame vs globe picture
+            (mean diff ~2 vs mirrored ~28), 250 `renderSnapshot` images identical with the
+            planet showing, no errors. Shown to fail: follow-only gate off (2308 renders),
+            `from` off, cache off (246–290 renders, re-renders at rest).
+            `approach_viewer_check.js` 50/50, `globe_places_check.js` 43/43 (57/57 after the Places box). Looked at in the
+            browser pane on solo_6 18-A-0103 (cross-fade, planet with neighbours flat, globe).
+            Committed by Sean (2026-12-06).
+          * The original design follows. Once a followed world has grown large in the orrery, draw
+          it with `renderApproachView`'s quick preview instead of its flat type-coloured disc,
+          so the disc becomes the planet before the globe takes over (they already open at the
+          same size and place). **Design as explained to Sean (engineering choices, no game
+          facts; none is a ruling yet, so he may change any):**
+          * **Only the followed body** (`_follow.body` in `system_viewer.js`), and only rocky
+            ones the globe opens on (`ExportCore.canRenderImage` minus size-0, as
+            `_openGlobe`). Every other body keeps its flat disc.
+          * **Switch-over** once its drawn disc is about 40–60 px across; below that no detail
+            shows. Hand-off size stays `0.12 × canvasH`, unchanged.
+          * **Speed:** a preview costs ~40–90 ms, and the orrery redraws every frame while
+            zooming. Render once into an offscreen canvas and draw that scaled; re-render only
+            when the drawn size has grown well past the cached one (e.g. ×1.5–2). Never per frame.
+          * **Same picture as the globe's first frame:** the same `PlanetRenderer.imageSeed(hexId,
+            world, seedFallback)` + `ExportCore.rendererData`, view lat/lon 0/0 (the globe opens
+            there: `_resetView`), and the globe's screen-fixed `EYE_LIGHT` rotated to world
+            space (`_eyeToWorld` in `approach_viewer.js`; at lat/lon 0 it is a fixed vector).
+            So in the last moments the planet may not face its star. Ideally the globe's limb
+            ring and terminator overlay are matched too, so nothing pops at the switch.
+          * **Live viewer only:** gate it like `_growBodies`, which `renderSnapshot` leaves off,
+            so the exporters' orrery image and the GIF's fixed-size frames don't change. (The GIF
+            copies the live state, so check what it should do and say so.) Re-run the 250-snapshot
+            identity proof from "Grow and open" above.
+          * **Renderer untouched:** call `renderApproachView`, never change it (Constraints
+            below; `approach_viewer_check.js` byte identity must hold).
+          * **Checks to run after:** `node utilities/approach_viewer_check.js` (50),
+            `node utilities/globe_places_check.js` (43), plus a new check: the followed disc
+            switches to the planet at the threshold, other bodies don't, snapshots identical,
+            no per-frame re-render (count `renderApproachView` calls while zooming), no console
+            errors. Then look at the zoom yourself in screenshots, both solo_6 saves.
+       4. ~~**Web Worker(s) for the sharp pass**~~ — **not needed (Sean, 2026-12-06: full-screen
+          sharpening is fast enough in a real browser). Do not build it.** Was: only if step 1 shows it is needed. Costly: the
+          renderer depends on page globals that a worker would have to load separately.
+       5. **Cleanup DONE 2026-12-06 (Sean asked); release v0.20.1 is NEXT** (`new_version` skill).
+          * Done: `js/surface_viewer.js` moved to `js/archive/` (it saved nothing; its
+            `<script>` tag in `hex_map.html`, the three guarded `SurfaceViewer.close()` lines in
+            `io_manager.js` `clearCanvas` and `otu_importer.js` (both bulk-import resets), and
+            the orrery's Escape check removed). `ApproachViewer.handleWheel` removed (no
+            caller; `SystemViewer.handleWheel` stays, `canvas_input.js` uses it).
+            `renderApproachFrame` kept (the byte-identity reference). Checked: the three globe
+            checks 50/50, 57/57, 30/30; Clear Canvas with the orrery and globe open closes both,
+            no errors. The bulk-import resets were not run (same guarded one-line removal).
+            **Not yet committed** (ask Sean): `hex_map.html`, `js/approach_viewer.js`,
+            `js/system_viewer.js`, `js/io_manager.js`, `js/otu_importer.js`,
+            `js/surface_viewer.js` → `js/archive/surface_viewer.js`, this manifest.
+          * Release: v0.20.1's seven changelog items are all built, tried by Sean and
+            committed; none is released. Version strings are already set (see **Version** at
+            the top), so it is mostly a final check and dating the entry. Nothing since
+            v0.19.0.2 touched the terrain field or the renderer's existing functions, so the
+            long terrain checks are recommended skipped; that is Sean's call (CLAUDE.md:
+            ask before long checks). The cleanup adds no changelog item (nothing visible).
+
+**Rulings for item 2 (Sean, 2026-12-04) — settled:**
+* `ApproachViewer` was **not** disconnected on purpose: reuse it.
+* The globe leads to the **regional map**, not the `SurfaceViewer` panorama (its skyline is a
+  random sine profile unrelated to the terrain field). Since 2026-12-05 it opens at the
+  **clicked spot** (see "Click to land"), no longer at the spot facing the viewer on scroll.
+* The trigger is **both** scrolling in (since 2026-12-05: until the world is drawn at globe
+  size) and click.
+
+**Constraints:** display-only, saves nothing, so no save-compatibility work. `renderApproachFrame`
+is behind the frozen terrain field (§0.0.A, `terrain_spec.md` §3): call it, never change it.
+The same goes for `_renderHemisphere`; the globe's own copy (`_renderHemisphereView`, 2026-12-05)
+must keep its untilted output byte-identical to `renderApproachFrame`.
 
 #### v0.20.0 — REGIONAL MAP REWORK: PLACES REPLACE PINS (rulings, Sean, 2026-11-29) — BUILT 2026-11-30
 

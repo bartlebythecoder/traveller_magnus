@@ -5,7 +5,32 @@
 // -----------------------------------------------------------------------------
 // Global Constants
 // -----------------------------------------------------------------------------
-const APP_VERSION = "v0.20.0";
+const APP_VERSION = "v0.20.1";
+
+// -----------------------------------------------------------------------------
+// Anonymous usage counting (faq.md question 22; server side in worker/)
+// -----------------------------------------------------------------------------
+// Sends one fixed name per event (a page load, or the id of a generate menu item without
+// "ctx-"). Nothing about the user or the map is sent. Only the GitHub Pages site sends:
+// every other copy (localhost, file://, the dev server, Playwright, the Netlify test copy)
+// sends nothing. Also skipped when the browser sends Do Not Track or Global Privacy Control.
+// Fails silently (ad blockers, offline).
+const USAGE_COUNTER_URL = "https://aasb-usage-counter.cincisean.workers.dev/hit";   // "" turns counting off
+const USAGE_COUNTER_HOST = "bartlebythecoder.github.io";   // must match ALLOWED_ORIGINS in worker/
+
+function countUsage(name) {
+    try {
+        if (!USAGE_COUNTER_URL || location.protocol !== 'https:') return;
+        if (location.hostname !== USAGE_COUNTER_HOST) return;
+        if (navigator.globalPrivacyControl === true) return;
+        if (navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+        fetch(USAGE_COUNTER_URL + '?e=' + encodeURIComponent(name), {
+            method: 'POST', mode: 'no-cors', keepalive: true,
+            credentials: 'omit', referrerPolicy: 'no-referrer',
+        }).catch(() => {});
+    } catch (_) { /* counting must never affect the app */ }
+}
+window.addEventListener('load', () => countUsage('load'));
 
 // -----------------------------------------------------------------------------
 // Application State

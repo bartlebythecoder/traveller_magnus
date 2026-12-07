@@ -4,8 +4,10 @@
 // Supports MgT2E, CT, and T5 systems via normalisation.
 // Exposes window.SystemViewer  { open, close, isOpen, handleWheel }
 //
-// Zoom model: SEMANTIC ZOOM — orbital radii scale with _viewZoom,
-// but star/planet body sizes stay constant in screen pixels.
+// Zoom model: SEMANTIC ZOOM — orbital radii scale with _viewZoom. Stars stay
+// constant in screen pixels. In the live viewer worlds, moons and rings grow
+// with zoom past 1 (_bodyGrowth); off-screen snapshots (the exporters' orrery
+// image) keep the fixed sizes.
 // =============================================================================
 
 'use strict';
@@ -57,6 +59,25 @@ const SystemViewer = (() => {
     let _hideHZ                 = false;
     let _hideMainworldHighlight = false;
 
+    // Zooming into a world (Sean, 2026-12-05, after Navigator's system view):
+    // worlds grow with zoom; the world zoomed toward is followed and glides to
+    // the screen centre; once it reaches the globe's opening size the globe
+    // opens. Display only.
+    let _growBodies  = true;   // live viewer; render states without it draw fixed sizes
+    let _follow      = null;   // { body, ax, ay }: followed world/moon and its screen anchor
+    let _globeArmed  = true;   // false after a size hand-off until the world is below that size again
+
+    // Seamless hand-off (2026-12-06, globe next step 3): once the followed
+    // rocky world has grown, it is drawn as the planet the globe opens on
+    // (ApproachViewer.renderOpeningDisc) instead of a flat disc. Display only.
+    let _planetDiscs = true;   // live viewer; render states without it keep flat discs
+    let _discCache   = null;   // { body, hexId, r, canvas } | { body, hexId, failed }
+    let _discRenders = 0;      // renderOpeningDisc calls, for the check
+    const DISC_SWITCH_R  = 24;     // CSS px radius where the planet starts to show
+    const DISC_SOLID_R   = 36;     // ...and from here it is wholly the planet
+    const DISC_AHEAD     = 1.6;    // render this much bigger than drawn, to re-render rarely
+    const DISC_PREVIEW_PX = 20000; // sphere pixels at most: the globe's own preview budget
+
     let _animFrameId   = null;
     let _lastFrameTime = 0;
 
@@ -92,7 +113,7 @@ const SystemViewer = (() => {
         M: '#b82800', D: '#6070a0', BD: '#7a4010'
     };
 
-    // ── Fixed body sizes (never scale with zoom) ──────────────────────────────
+    // ── Body sizes (stars fixed; worlds scaled by _bodyGrowth when drawn) ─────
 
     function _starBodyRadius(s) {
         const cls = s.sClass || 'V';
@@ -104,6 +125,13 @@ const SystemViewer = (() => {
         if (s.sType === 'M')  return 8;
         if (s.sType === 'K')  return 10;
         return 14;
+    }
+
+    // How much worlds, moons and rings are scaled at the current zoom: 1 up to
+    // zoom 1 (today's fixed sizes), then the zoom itself, so past zoom 1 the
+    // worlds and their moon systems enlarge exactly as their orbits do.
+    function _bodyGrowth() {
+        return _growBodies ? Math.max(1, _viewZoom) : 1;
     }
 
     function _worldBodyRadius(w) {
@@ -938,13 +966,168 @@ const SystemViewer = (() => {
         return { edition: 'AoW', age: sys.systemAge ?? null, hzAU, stars, worlds };
     }
 
-    // ── Surface viewer helpers ────────────────────────────────────────────────
+    // ── Globe hand-off helpers (orrery → ApproachViewer, Sean 2026-12-04) ─────
 
+    // A body the globe can draw: ExportCore.canRenderImage's test (a UWP, and
+    // not a gas giant, belt or empty slot — the exporters' own gate, so the
+    // orrery never offers a globe for a world that has no image), plus no
+    // size-0 belt mainworld.
     function _isTerrestrial(w) {
-        if (w.type === 'Gas Giant')      return false;
-        if (w.type === 'Planetoid Belt') return false;
+        if (!w) return false;
+        if (window.ExportCore && typeof ExportCore.canRenderImage === 'function') {
+            if (!ExportCore.canRenderImage(w)) return false;
+        } else {
+            if (w.type === 'Gas Giant')      return false;
+            if (w.type === 'Planetoid Belt') return false;
+            if (w.type === 'Empty')          return false;
+        }
         if (w.uwp && w.uwp[1] === '0')  return false;   // size-0 belt mainworld
         return true;
+    }
+
+    // The exporters' positional seed suffix for an unnamed body: `w<wi>` for a
+    // world, `w<wi>-m<mi>` for a moon, indexed in the normalised lists the
+    // orrery and the exporters share. Bodies are matched by identity.
+    function _seedFallbackFor(body) {
+        const worlds = (_sys && _sys.worlds) || [];
+        for (let wi = 0; wi < worlds.length; wi++) {
+            if (worlds[wi] === body) return `w${wi}`;
+            const mi = (worlds[wi].moons || []).indexOf(body);
+            if (mi >= 0) return `w${wi}-m${mi}`;
+        }
+        return undefined;
+    }
+
+    function _openGlobe(body) {
+        if (!body || !window.ApproachViewer || !_hexId) return false;
+        _hideTooltip();
+        // Where this frame drew it, in page px: the globe starts its disc there.
+        let from;
+        const hit = _hitBodies.slice().reverse().find(b =>
+            b.body === body && b.bodyR !== undefined && b.innerR === undefined);
+        if (hit && _orrCanvas) {
+            const cr = _orrCanvas.getBoundingClientRect();
+            from = { x: cr.left + hit.cx, y: cr.top + hit.cy, r: hit.bodyR };
+        }
+        ApproachViewer.open({ world: body, sys: _sys, hexId: _hexId,
+                              seedFallback: _seedFallbackFor(body), from });
+        return true;
+    }
+
+    // ── Zooming into a world (Sean, 2026-12-05) ──────────────────────────────
+
+    // The globe's disc radius when it opens (ApproachViewer._discRadius at
+    // zoom 1): a world drawn this big hands off to the globe at the same size.
+    function _globeOpenRadius() {
+        return _canvasH * 0.12;
+    }
+
+    // A world or moon disc (not a ring or belt) under the point, any type. The
+    // hit areas are padded, so a planet's overlaps its close moons: the body
+    // whose drawn disc holds the point wins, else the nearest centre.
+    function _findDiscUnderCursor(mx, my) {
+        let best = null, bestD = Infinity, bestInDisc = false;
+        _hitBodies.forEach(b => {
+            if (b.kind !== 'world' && b.kind !== 'moon') return;
+            if (b.innerR !== undefined || b.bodyR === undefined) return;
+            const d = Math.hypot(mx - b.cx, my - b.cy);
+            if (d > b.r) return;
+            const inDisc = d <= b.bodyR;
+            if ((inDisc && !bestInDisc) || (inDisc === bestInDisc && d < bestD)) {
+                best = b; bestD = d; bestInDisc = inDisc;
+            }
+        });
+        return best;
+    }
+
+    // Where the followed body was drawn in the last frame.
+    function _followHit() {
+        if (!_follow) return null;
+        for (let i = _hitBodies.length - 1; i >= 0; i--) {
+            const b = _hitBodies[i];
+            if (b.body === _follow.body && b.bodyR !== undefined && b.innerR === undefined) return b;
+        }
+        return null;
+    }
+
+    // Keep the followed body on its anchor (which eases toward the screen
+    // centre) by moving the view. Returns true when the view moved.
+    function _applyFollow(dtSec) {
+        const hit = _followHit();
+        if (!hit) { _follow = null; return false; }
+        const k = 1 - Math.exp(-4 * Math.max(0, dtSec));
+        _follow.ax += (_canvasW / 2 - _follow.ax) * k;
+        _follow.ay += (_canvasH / 2 - _follow.ay) * k;
+        const dx = _follow.ax - hit.cx, dy = _follow.ay - hit.cy;
+        if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return false;
+        _viewOffX += dx;
+        _viewOffY += dy;
+        return true;
+    }
+
+    // The followed world's planet picture for a disc drawn at radius r (CSS
+    // px), or null to draw the flat disc. `alpha` fades the planet in from
+    // DISC_SWITCH_R to DISC_SOLID_R; `fadeOut` runs from there to the globe's
+    // opening size, for the mainworld ring and label the globe doesn't have.
+    // The picture is rendered once into _discCache and drawn scaled; it is
+    // rendered again only when the disc outgrows it, up to the globe's
+    // preview budget (then the globe's first frame is the same picture).
+    function _planetDiscFor(body, r) {
+        if (!_planetDiscs || !_follow || body !== _follow.body || r < DISC_SWITCH_R) return null;
+        if (!_isTerrestrial(body) || !window.ApproachViewer ||
+            typeof ApproachViewer.renderOpeningDisc !== 'function') return null;
+        const capR = Math.sqrt(DISC_PREVIEW_PX / Math.PI);
+        const need = Math.min(capR, r * (window.devicePixelRatio || 1));
+        let c = _discCache;
+        if (!c || c.body !== body || c.hexId !== _hexId) c = null;
+        if (c && c.failed) return null;
+        if (!c || c.r < need * 0.999) {
+            try {
+                const out = ApproachViewer.renderOpeningDisc(body, _hexId, _seedFallbackFor(body),
+                                                              Math.min(capR, need * DISC_AHEAD));
+                _discRenders++;
+                c = { body, hexId: _hexId, r: out.r, canvas: out.canvas };
+            } catch (e) {
+                console.warn('[SystemViewer] planet disc not drawn:', e);
+                c = { body, hexId: _hexId, failed: true };
+            }
+            _discCache = c;
+            if (c.failed) return null;
+        }
+        const clamp01 = v => Math.max(0, Math.min(1, v));
+        return {
+            cache:   c,
+            alpha:   clamp01((r - DISC_SWITCH_R) / (DISC_SOLID_R - DISC_SWITCH_R)),
+            fadeOut: clamp01((r - DISC_SOLID_R) / Math.max(1, _globeOpenRadius() - DISC_SOLID_R)),
+        };
+    }
+
+    // A world or moon disc: flat in `color`, or (pd from _planetDiscFor)
+    // the planet cross-faded over it, with the globe's limb and terminator.
+    function _drawBodyDisc(ctx, x, y, r, color, pd) {
+        if (!pd || pd.alpha < 1) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        if (!pd) return;
+        const c = pd.cache;
+        const k = r / c.r;                  // CSS px per cached pixel
+        const half = c.canvas.width / 2 * k;
+        ctx.save();
+        ctx.globalAlpha = pd.alpha;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'low';
+        ctx.drawImage(c.canvas, x - half, y - half, half * 2, half * 2);
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = pd.alpha;
+        ApproachViewer.drawDiscOverlays(ctx, x, y, r);
+        ctx.restore();
     }
 
     function _findTerrestrialUnderCursor(mx, my) {
@@ -956,6 +1139,117 @@ const SystemViewer = (() => {
             if (Math.sqrt(dx * dx + dy * dy) <= b.r) return b.body;
         }
         return null;
+    }
+
+    // ── Breadcrumb trail (Sean, 2026-12-04) ──────────────────────────────────
+    //
+    // Sector › Subsector › System [› World [› Surface]], shown in the orrery,
+    // globe and regional-map headers. Every crumb but the last zooms back out:
+    // Sector / Subsector close every view and fit the hex map to that area;
+    // System returns to the orrery; World returns to the globe. Display only.
+
+    function _hexParts(hexId) {
+        const m = /^(\d+)-([A-P])-(\d{4})$/.exec(hexId || '');
+        return m ? { sector: parseInt(m[1], 10), sub: m[2], code: m[3] } : null;
+    }
+
+    // Fit the hex map's camera to one subsector (sub = 'A'..'P') or, with sub
+    // null, to the whole sector — the same geometry captureSubsector uses.
+    function _fitMapTo(sectorNum, sub) {
+        if (typeof gridWidth === 'undefined' || typeof baseHexSize === 'undefined') return;
+        const sectorX = (sectorNum - 1) % gridWidth;
+        const sectorY = Math.floor((sectorNum - 1) / gridWidth);
+        let q0 = sectorX * 32, r0 = sectorY * 40, qN = 32, rN = 40;
+        if (sub) {
+            const i = sub.charCodeAt(0) - 65;
+            q0 += (i % 4) * 8;  r0 += Math.floor(i / 4) * 10;  qN = 8;  rN = 10;
+        }
+        const size = baseHexSize, wStep = 1.5 * size, hStep = Math.sqrt(3) * size;
+        const margin = size * 1.5;
+        const leftX  = wStep * q0 - margin;
+        const rightX = wStep * (q0 + qN - 1) + margin;
+        const topY   = hStep * r0 - margin;
+        const botY   = hStep * (r0 + rN - 1 + 0.5) + margin;
+        const W = window.innerWidth, H = window.innerHeight;
+        const z = Math.min(W / (rightX - leftX), H / (botY - topY)) * 0.92;
+        zoom    = z;
+        cameraX = (leftX + rightX) / 2 - (W / 2) / z;
+        cameraY = (topY + botY) / 2  - (H / 2) / z;
+        if (typeof draw === 'function') requestAnimationFrame(draw);
+    }
+
+    function _backToMap(sectorNum, sub) {
+        if (window.ApproachViewer && ApproachViewer.isOpen()) ApproachViewer.close();
+        close();
+        _fitMapTo(sectorNum, sub);
+    }
+
+    // level: 'system' (orrery), 'world' (globe) or 'surface' (regional map).
+    // opts.worldName names the World crumb; opts.light picks the print palette.
+    function breadcrumb(hexId, level, opts) {
+        opts = opts || {};
+        const light = !!opts.light;
+        const C = light ? { link: '#0d6b64', cur: '#1a1a2e', sep: '#6b7280' }
+                        : { link: '#66fcf1', cur: '#c5c6c7', sep: '#55686b' };
+        const p = _hexParts(hexId);
+        const st = (typeof hexStates !== 'undefined') ? hexStates.get(hexId) : null;
+        let sysName = '';
+        try { if (st && window.ExportCore) sysName = ExportCore.resolveSystemName(st, null, p && p.code); }
+        catch (e) { /* fall back to the hex code */ }
+        if (!sysName || sysName === 'Unnamed') sysName = p ? p.code : (hexId || '');
+        // Keep the hex code on screen: the old title was "SYSTEM <hexId>".
+        else if (p) sysName = `${sysName} (${p.code})`;
+
+        const steps = [];
+        if (p) {
+            const secName = (window.sectorNames && window.sectorNames[p.sector]) || `Sector ${p.sector}`;
+            const subName = (window.subsectorNames && window.subsectorNames[`${p.sector}-${p.sub}`])
+                            || `Subsector ${p.sub}`;
+            steps.push({ key: 'sector',    label: secName, go: () => _backToMap(p.sector, null) });
+            steps.push({ key: 'subsector', label: subName, go: () => _backToMap(p.sector, p.sub) });
+        }
+        steps.push({ key: 'system', label: sysName,
+                     go: () => { if (window.ApproachViewer) ApproachViewer.close(); } });
+        if (level === 'world' || level === 'surface') {
+            steps.push({ key: 'world', label: opts.worldName || 'World',
+                         go: () => { if (window.ApproachViewer) ApproachViewer.closeRegional(); } });
+        }
+        if (level === 'surface') steps.push({ key: 'surface', label: 'Surface' });
+
+        const wrap = document.createElement('span');
+        wrap.className = 'zoom-breadcrumb';
+        Object.assign(wrap.style, {
+            display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px',
+            fontSize: '13px', whiteSpace: 'nowrap',
+        });
+        steps.forEach((s, i) => {
+            if (i) {
+                const sep = document.createElement('span');
+                sep.textContent = '›';
+                sep.style.color = C.sep;
+                wrap.appendChild(sep);
+            }
+            const last = i === steps.length - 1;
+            const el = document.createElement(last ? 'span' : 'button');
+            el.textContent = s.label;
+            el.dataset.crumb = s.key;
+            if (s.key === 'system' && hexId) el.title = hexId;
+            Object.assign(el.style, {
+                background: 'transparent', border: 'none', padding: '0',
+                fontFamily: 'inherit', fontSize: 'inherit',
+                color: last ? C.cur : C.link,
+                fontWeight: last ? 'bold' : 'normal',
+                cursor: last ? 'default' : 'pointer',
+                textDecoration: 'none',
+            });
+            if (!last) {
+                el.addEventListener('mouseenter', () => { el.style.textDecoration = 'underline'; });
+                el.addEventListener('mouseleave', () => { el.style.textDecoration = 'none'; });
+                el.addEventListener('click', e => { e.stopPropagation(); s.go(); });
+            }
+            wrap.appendChild(el);
+        });
+        return wrap;
     }
 
     // ── Centre-hex detection ──────────────────────────────────────────────────
@@ -1011,6 +1305,9 @@ const SystemViewer = (() => {
         _viewZoom    = 1.0;
         _viewOffX    = 0;
         _viewOffY    = 0;
+        _follow      = null;
+        _globeArmed  = true;
+        _discCache   = null;
         _gameYear    = (window.orreryDefaultYear !== undefined) ? window.orreryDefaultYear : 0;
         _gameDay     = (window.orreryDefaultDay  !== undefined) ? window.orreryDefaultDay  : 1;
         _paused      = false;
@@ -1037,6 +1334,9 @@ const SystemViewer = (() => {
         _viewZoom    = 1.0;
         _viewOffX    = 0;
         _viewOffY    = 0;
+        _follow      = null;
+        _globeArmed  = true;
+        _discCache   = null;
         _dragging      = false;
         _dragLast      = null;
         _animFrameId   = null;
@@ -1089,34 +1389,54 @@ const SystemViewer = (() => {
             color: P.text, userSelect: 'none'
         });
 
+        // Two rows (2026-12-06): what is shown on top, the controls below. In
+        // one row the hint was squeezed into a column a few words wide, which
+        // made the header ~330 px tall and the orrery that much shorter.
         const header = document.createElement('div');
         Object.assign(header.style, {
-            display: 'flex', alignItems: 'center', gap: '14px',
+            display: 'flex', flexDirection: 'column', gap: '6px',
             padding: '8px 18px', flexShrink: '0',
             borderBottom: `1px solid ${P.border}`
         });
+        const topRow = document.createElement('div');
+        Object.assign(topRow.style, {
+            display: 'flex', alignItems: 'center', gap: '14px', minWidth: '0'
+        });
+        const ctrlRow = document.createElement('div');
+        Object.assign(ctrlRow.style, {
+            display: 'flex', alignItems: 'center', flexWrap: 'wrap',
+            columnGap: '14px', rowGap: '6px'
+        });
 
-        const title = document.createElement('span');
-        Object.assign(title.style, { color: P.accent, fontSize: '15px', fontWeight: 'bold' });
-        title.textContent = `SYSTEM  ${hexId}`;
+        // Breadcrumb trail in place of the old "SYSTEM <hex>" title; the hex id
+        // is the System crumb's tooltip.
+        const title = breadcrumb(hexId, 'system', { light: _lightMode });
+        Object.assign(title.style, { whiteSpace: 'nowrap', flexShrink: '0' });
 
         const editionBadge = document.createElement('span');
         Object.assign(editionBadge.style, {
             fontSize: '10px', color: P.badge,
-            border: `1px solid ${P.badgeBorder}`, padding: '1px 6px'
+            border: `1px solid ${P.badgeBorder}`, padding: '1px 6px',
+            whiteSpace: 'nowrap', flexShrink: '0'
         });
         editionBadge.textContent = edition;
 
+        // One line each; cut short with "…" (full text on hover) when narrow.
+        const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: '0' };
+
         const sub = document.createElement('span');
-        Object.assign(sub.style, { fontSize: '12px', color: P.sub });
+        Object.assign(sub.style, { fontSize: '12px', color: P.sub }, oneLine,
+                      { flexShrink: '0', maxWidth: '40%' });   // only a long star line is cut
         sub.textContent = `${starLine}   ·   Age ${age} Gyr`;
+        sub.title = sub.textContent;
 
         const hint = document.createElement('span');
         Object.assign(hint.style, {
             fontSize: '11px', color: P.hint,
-            marginLeft: 'auto', marginRight: '12px'
-        });
-        hint.textContent = 'Scroll to zoom orbits  ·  Drag to pan  ·  Scroll out at full view or ESC to return';
+            marginLeft: 'auto', flex: '0 1 auto', textAlign: 'right'
+        }, oneLine);
+        hint.textContent = 'Scroll over a world to zoom in on it  ·  Drag to pan  ·  Zoom close or click a world for its globe  ·  Scroll out at full view or ESC to return';
+        hint.title = hint.textContent;
 
         // Year input
         const yearWrap = document.createElement('span');
@@ -1199,6 +1519,8 @@ const SystemViewer = (() => {
             _viewZoom = 1.0;
             _viewOffX = 0;
             _viewOffY = 0;
+            _follow   = null;
+            _globeArmed = true;
         });
         linearWrap.append(linearCheck, linearLbl);
 
@@ -1348,8 +1670,11 @@ const SystemViewer = (() => {
             fontFamily: 'inherit', fontSize: '13px'
         });
         closeBtn.addEventListener('click', close);
+        closeBtn.style.flexShrink = '0';
 
-        header.append(...[title, editionBadge, sub, hint, yearWrap, dayWrap, speedWrap, linearWrap, orbitWrap, hideMoonsWrap, hideHZWrap, hideHighlightWrap, _pauseBtn, sheetBtn, gifBtn, editBtn, closeBtn].filter(Boolean));
+        topRow.append(title, editionBadge, sub, hint, closeBtn);
+        ctrlRow.append(...[yearWrap, dayWrap, speedWrap, linearWrap, orbitWrap, hideMoonsWrap, hideHZWrap, hideHighlightWrap, _pauseBtn, sheetBtn, gifBtn, editBtn].filter(Boolean));
+        header.append(topRow, ctrlRow);
         _overlay.appendChild(header);
 
         _orrCanvas = document.createElement('canvas');
@@ -1403,8 +1728,11 @@ const SystemViewer = (() => {
                 while (_gameDay < 1)   { _gameDay += 365; _gameYear--; }
                 _updateDateDisplay();
             }
+            const dtSec = (now - _lastFrameTime) / 1000;
             _lastFrameTime = now;
             _drawOrrery();
+            // Following a world: re-anchor it and draw again, so it never lags a frame.
+            if (_follow && !_dragging && _applyFollow(dtSec)) _drawOrrery();
             _animFrameId = requestAnimationFrame(tick);
         }
         _animFrameId = requestAnimationFrame(tick);
@@ -1705,26 +2033,30 @@ const SystemViewer = (() => {
     }
 
     function _drawWorld(ctx, w, px, py, elapsed_years, wIdx) {
-        const r     = _worldBodyRadius(w);
+        const g     = _bodyGrowth();
+        const baseR = _worldBodyRadius(w);
+        const r     = baseR * g;
         const color = (_hideMainworldHighlight && w.type === 'Mainworld') ? '#a0a0b0' : _worldColor(w);
+        const pd    = _planetDiscFor(w, r);
+        const markA = pd ? 1 - pd.fadeOut : 1;   // mainworld ring + label fade before the globe
 
-        if (w.type === 'Mainworld' && !_hideMainworldHighlight) {
+        if (w.type === 'Mainworld' && !_hideMainworldHighlight && markA > 0) {
+            ctx.save();
+            ctx.globalAlpha = markA;
             ctx.beginPath();
             ctx.arc(px, py, r + 5, 0, Math.PI * 2);
             ctx.strokeStyle = _lightMode ? '#0d6b64' : '#66fcf1';
             ctx.lineWidth   = 1.5;
             ctx.stroke();
+            ctx.restore();
         }
 
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fill();
+        _drawBodyDisc(ctx, px, py, r, color, pd);
 
         const moons = (w.moons || []).filter(m => m.type !== 'Empty');
         if (!_hideMoons) moons.forEach((m, mi) => {
             // T5 moons are drawn by orbit letter (`ring`, _t5MoonRings); others by list order
-            const mDist = r + 10 + (m.ring != null ? m.ring : mi) * 6;
+            const mDist = (baseR + 10 + (m.ring != null ? m.ring : mi) * 6) * g;
 
             // A Ring (CT: size === 'R', from either generation path — Bottom-Up also sets
             // type:'Ring' but Top-Down doesn't, so size is the one field both paths agree on)
@@ -1742,23 +2074,27 @@ const SystemViewer = (() => {
             const mx          = px + mDist * Math.cos(mAngle);
             const my          = py + mDist * Math.sin(mAngle);
             const isMainworld = m.type === 'Mainworld';
-            const moonR       = isMainworld ? 5 : 3;
+            const moonR       = (isMainworld ? 5 : 3) * g;
+            const mpd         = _planetDiscFor(m, moonR);
+            const mMarkA      = mpd ? 1 - mpd.fadeOut : 1;
 
-            if (isMainworld && !_hideMainworldHighlight) {
+            if (isMainworld && !_hideMainworldHighlight && mMarkA > 0) {
+                ctx.save();
+                ctx.globalAlpha = mMarkA;
                 ctx.beginPath();
                 ctx.arc(mx, my, moonR + 3, 0, Math.PI * 2);
                 ctx.strokeStyle = _lightMode ? '#0d6b64' : '#66fcf1';
                 ctx.lineWidth   = 1.2;
                 ctx.stroke();
+                ctx.restore();
             }
 
-            ctx.fillStyle = (isMainworld && !_hideMainworldHighlight) ? '#4fc3a1' : '#6a7070';
-            ctx.beginPath();
-            ctx.arc(mx, my, moonR, 0, Math.PI * 2);
-            ctx.fill();
+            _drawBodyDisc(ctx, mx, my, moonR,
+                (isMainworld && !_hideMainworldHighlight) ? '#4fc3a1' : '#6a7070', mpd);
 
-            if (isMainworld && m.name && !_hideMainworldHighlight) {
+            if (isMainworld && m.name && !_hideMainworldHighlight && mMarkA > 0) {
                 ctx.save();
+                ctx.globalAlpha = mMarkA;
                 ctx.fillStyle = _lightMode ? '#0d6b64' : '#66fcf1';
                 ctx.font      = '10px "Share Tech Mono", monospace';
                 ctx.textAlign = 'center';
@@ -1766,7 +2102,7 @@ const SystemViewer = (() => {
                 ctx.restore();
             }
 
-            _hitBodies.push({ kind: 'moon', body: m, cx: mx, cy: my, r: Math.max(moonR + 6, 9) });
+            _hitBodies.push({ kind: 'moon', body: m, cx: mx, cy: my, r: Math.max(moonR + 6, 9), bodyR: moonR });
         });
 
         // MgT2E rings: RAW's "moon-size roll comes up Ring" outcome is stored on the planet
@@ -1779,13 +2115,14 @@ const SystemViewer = (() => {
         // ring could never be hovered. The planet disc itself (within r + 3) still hits the world.
         const ringHits = [];
         if (!_hideMoons) rings.forEach((rg, ri) => {
-            const rDist = r + 6 + ri * 5;
+            const rDist = (baseR + 6 + ri * 5) * g;
             _drawStaticRing(ctx, px, py, rDist);
             ringHits.push({ kind: 'ring', body: rg, parent: w, ringIdx: ri, ringCount: rings.length, cx: px, cy: py, r: rDist + 3, innerR: rDist - 3 });
         });
 
-        if (w.type === 'Mainworld' && w.name && !_hideMainworldHighlight) {
+        if (w.type === 'Mainworld' && w.name && !_hideMainworldHighlight && markA > 0) {
             ctx.save();
+            ctx.globalAlpha = markA;
             ctx.fillStyle = _lightMode ? '#0d6b64' : '#66fcf1';
             ctx.font      = '11px "Share Tech Mono", monospace';
             ctx.textAlign = 'center';
@@ -1793,7 +2130,7 @@ const SystemViewer = (() => {
             ctx.restore();
         }
 
-        _hitBodies.push({ kind: 'world', body: w, cx: px, cy: py, r: Math.max(r + 9, 14) });
+        _hitBodies.push({ kind: 'world', body: w, cx: px, cy: py, r: Math.max(r + 9, 14), bodyR: r });
         ringHits.forEach(h => _hitBodies.push(h));
     }
 
@@ -1824,6 +2161,42 @@ const SystemViewer = (() => {
         let   mx        = e.clientX - rect.left;
         let   my        = e.clientY - rect.top;
 
+        // Scrolling in over a world or moon follows it: the zoom centres on it
+        // from then on, wherever its orbit carries it (Navigator's zoom focus).
+        // A different body is picked only if the cursor has moved since the
+        // last scroll: the followed world glides away from a still cursor, and
+        // its own moons passing under it must not take over.
+        const aimed = !_follow || !_follow.cursor ||
+            Math.hypot(mx - _follow.cursor.x, my - _follow.cursor.y) > CLICK_SLOP_PX;
+        if (direction > 0 && aimed) {
+            const under = _findDiscUnderCursor(mx, my);
+            if (under && (!_follow || under.body !== _follow.body)) {
+                _follow = { body: under.body, ax: under.cx, ay: under.cy };
+            }
+        }
+        if (_follow) _follow.cursor = { x: mx, y: my };
+        const followed = _followHit();
+        if (!followed) _follow = null;
+
+        // A rocky world drawn at the globe's own opening size (or at max zoom)
+        // opens its globe. Zoom and pan are untouched, so scrolling out of the
+        // globe returns to exactly this view; it opens again only once the
+        // world has been zoomed back below that size.
+        if (direction > 0 && followed && _isTerrestrial(followed.body) && _globeArmed &&
+            (followed.bodyR >= _globeOpenRadius() || _viewZoom >= _MAX_ZOOM)) {
+            if (_openGlobe(followed.body)) { _globeArmed = false; return; }
+        }
+        if (direction > 0 && !followed && _viewZoom >= _MAX_ZOOM) {
+            const body = _findTerrestrialUnderCursor(mx, my);
+            if (body && _openGlobe(body)) return;
+        }
+
+        if (followed) {
+            // Zoom about the followed body, where the last frame drew it.
+            mx = followed.cx;
+            my = followed.cy;
+        }
+
         // Snap to the exact center when the cursor is within a tight tolerance. Mouse
         // coordinates are always whole pixels, but a canvas with an odd width/height has
         // a fractional center (e.g. 357.5) — that sub-pixel gap gets multiplied by `factor`
@@ -1831,8 +2204,10 @@ const SystemViewer = (() => {
         // enough to fling the primary off-screen well before reaching deep zoom levels,
         // even though the cursor never actually moved off center.
         const SNAP_PX = 3;
-        if (Math.abs(mx - cx) <= SNAP_PX) mx = cx;
-        if (Math.abs(my - cy) <= SNAP_PX) my = cy;
+        if (!followed) {
+            if (Math.abs(mx - cx) <= SNAP_PX) mx = cx;
+            if (Math.abs(my - cy) <= SNAP_PX) my = cy;
+        }
 
         if (direction > 0) {
             const newZoom = Math.min(_viewZoom * factor, _MAX_ZOOM);
@@ -1846,10 +2221,18 @@ const SystemViewer = (() => {
             if (newZoom < 0.5) {
                 close();
             } else {
+                const growthBefore = _bodyGrowth();
                 const ratio = newZoom / _viewZoom;
                 _viewOffX = mx - cx - (mx - cx - _viewOffX) * ratio;
                 _viewOffY = my - cy - (my - cy - _viewOffY) * ratio;
                 _viewZoom = newZoom;
+                // Below the opening size again: the next time it reaches it, the globe opens.
+                if (!followed ||
+                    followed.bodyR * _bodyGrowth() / growthBefore < _globeOpenRadius()) {
+                    _globeArmed = true;
+                }
+                // Back out to the whole system: stop following.
+                if (_viewZoom <= 1) _follow = null;
                 _redraw();
             }
         }
@@ -1857,15 +2240,25 @@ const SystemViewer = (() => {
 
     // ── Drag-to-pan ───────────────────────────────────────────────────────────
 
+    // A press that ends within CLICK_SLOP_PX of where it started, on a rocky
+    // world, is a click: it opens that world's globe. Anything further is a pan.
+    const CLICK_SLOP_PX = 4;
+    let _downAt = null;
+
     function _onMouseDown(e) {
         if (e.button !== 0) return;
         _dragging = true;
         _dragLast = { x: e.clientX, y: e.clientY };
+        _downAt   = { x: e.clientX, y: e.clientY };
         _orrCanvas.style.cursor = 'grabbing';
     }
 
     function _onWindowMouseMove(e) {
         if (!_dragging) return;
+        if (_downAt && Math.hypot(e.clientX - _downAt.x, e.clientY - _downAt.y) > CLICK_SLOP_PX) {
+            _downAt = null;
+            _follow = null;   // a pan lets go of the followed world
+        }
         _viewOffX += e.clientX - _dragLast.x;
         _viewOffY += e.clientY - _dragLast.y;
         _dragLast  = { x: e.clientX, y: e.clientY };
@@ -1873,10 +2266,16 @@ const SystemViewer = (() => {
         _redraw();
     }
 
-    function _onWindowMouseUp() {
+    function _onWindowMouseUp(e) {
         if (!_dragging) return;
         _dragging = false;
         if (_orrCanvas) _orrCanvas.style.cursor = 'crosshair';
+        const down = _downAt;
+        _downAt = null;
+        if (!down || !_orrCanvas || !e) return;
+        if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) return;
+        const rect = _orrCanvas.getBoundingClientRect();
+        _openGlobe(_findTerrestrialUnderCursor(e.clientX - rect.left, e.clientY - rect.top));
     }
 
     // ── Hover / tooltip ───────────────────────────────────────────────────────
@@ -2033,7 +2432,6 @@ const SystemViewer = (() => {
         if (e.key === 'Escape' && _gifDialog) { _closeGifDialog(); return; }
         if (e.key === 'Escape' && isOpen() &&
             !(window.SystemSheet    && window.SystemSheet.isOpen()) &&
-            !(window.SurfaceViewer  && window.SurfaceViewer.isOpen()) &&
             !(window.ApproachViewer && window.ApproachViewer.isOpen())) close();
     });
 
@@ -2136,6 +2534,8 @@ const SystemViewer = (() => {
             hideMoons:              _hideMoons,
             hideHZ:                 _hideHZ,
             hideMainworldHighlight: _hideMainworldHighlight,
+            growBodies:             _growBodies,
+            planetDiscs:            _planetDiscs,
         };
     }
 
@@ -2157,6 +2557,11 @@ const SystemViewer = (() => {
         _hideMoons              = s.hideMoons;
         _hideHZ                 = s.hideHZ;
         _hideMainworldHighlight = s.hideMainworldHighlight;
+        // Absent (renderSnapshot's state, i.e. the exporters' orrery image) = fixed sizes.
+        _growBodies             = !!s.growBodies;
+        // Absent = flat discs only (the exporters' image). The GIF copies the
+        // live state, so like growth it matches the screen.
+        _planetDiscs            = !!s.planetDiscs;
     }
 
     // Draws one frame with `state` installed and always restores the live
@@ -2557,6 +2962,27 @@ const SystemViewer = (() => {
     // reuse the GM image — it has to be re-rendered. The DECISION about which
     // level warrants which labels stays in the exporter; this function only
     // obeys, the same split that puts hexPoly() in renderer.js (WP3).
+    // Read-only view of the hand-off picture, for utilities/orrery_handoff_check.js.
+    function debugDisc() {
+        const hit = _followHit();
+        return {
+            renders:  _discRenders,
+            followed: _follow ? (_follow.body.name || _follow.body.type || '') : null,
+            drawnR:   hit ? hit.bodyR : 0,
+            cx:       hit ? hit.cx : 0,
+            cy:       hit ? hit.cy : 0,
+            cacheR:   (_discCache && !_discCache.failed) ? _discCache.r : 0,
+            failed:   !!(_discCache && _discCache.failed),
+            switchR:  DISC_SWITCH_R, solidR: DISC_SOLID_R, globeR: _globeOpenRadius(),
+            zoom:     _viewZoom, canvasW: _canvasW, canvasH: _canvasH,
+            discs:    _hitBodies.filter(b => (b.kind === 'world' || b.kind === 'moon') &&
+                                             b.bodyR !== undefined && b.innerR === undefined)
+                                .map(b => ({ name: b.body.name || '', type: b.body.type || '',
+                                             cx: b.cx, cy: b.cy, r: b.bodyR,
+                                             rocky: _isTerrestrial(b.body) })),
+        };
+    }
+
     async function renderSnapshot(state, width, height, opts) {
         width  = width  || 900;
         height = height || 500;
@@ -2653,7 +3079,7 @@ const SystemViewer = (() => {
     // are expected to check `orbitId != null` themselves first (loose, because
     // legacy saves omit the key entirely -- see project_manifest.md).
     return { open, close, isOpen, refresh, handleWheel, normalizeSystem, renderSnapshot,
-             renderGif, orbitToAU: _orbitToAU };
+             renderGif, orbitToAU: _orbitToAU, breadcrumb, debugDisc };
 
 })();
 

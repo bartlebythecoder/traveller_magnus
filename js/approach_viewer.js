@@ -18,7 +18,7 @@
 // globe does not turn on its own (Sean, 2026-12-05: auto-rotation dropped).
 // The sun is fixed to the screen, not the world (EYE_LIGHT), so the ground
 // in view is always lit.
-// Exposes window.ApproachViewer  { open, close, isOpen, handleWheel, ... }
+// Exposes window.ApproachViewer  { open, close, isOpen, ... }
 // =============================================================================
 
 const ApproachViewer = (() => {
@@ -953,8 +953,6 @@ const ApproachViewer = (() => {
 
     function isOpen() { return _overlay !== null; }
 
-    function handleWheel(direction) { if (direction < 0 && _approachZoom <= 1.0) close(); }
-
     function _resetView() {
         _approachZoom = 1.0;
         _viewLon      = 0;
@@ -1052,7 +1050,7 @@ const ApproachViewer = (() => {
                                                                nz: m.nz })) : [] };
     }
 
-    return { open, close, closeRegional, isOpen, handleWheel, facingLatLon, debugState,
+    return { open, close, closeRegional, isOpen, facingLatLon, debugState,
              renderOpeningDisc, drawDiscOverlays,
              latLonAt: (x, y) => _latLonAt(x, y), screenOf: (la, lo) => _screenOf(la, lo) };
 

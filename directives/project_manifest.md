@@ -54,14 +54,14 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ## 0.0 COLD START — read this first (updated 2026-12-06)
 
-**THE ZOOMING UPDATES ARE BUILT (2026-12-04), not yet released or versioned.** §0.0.D "TWO VIEW
-FEATURES" has the rulings and the as-built notes (breadcrumb trail; orrery → globe → regional
-map). **Sean tried them in a real browser (2026-12-06): fine, sharpening fast enough.** Since
-then: places on the globe (2026-12-06, item 5) and the seamless orrery hand-off (2026-12-06,
-item 6). **Next: the globe's step 5, cleanup then release v0.20.1** (§0.0.D "Live globe", next
-steps). **Changelog:** a `v0.20.1` entry dated 2026-12-04
-(3 items) is in `changelog.md` and `README.md` (Sean: v0.20.0 has shipped), and the version
-update is done (see **Version** at the top).
+**v0.20.1 IS BUILT, TRIED BY SEAN AND COMMITTED (2026-12-06), NOT YET RELEASED.** Its seven
+changelog items (identical in `changelog.md` and `README.md`): orrery → globe zoom, globe →
+regional map, breadcrumb trail, usage counter, places on the globe (with a **Places** box,
+2026-12-06), the seamless orrery hand-off (item 6) and the shorter orrery/globe headers (item 7).
+§0.0.D "TWO VIEW FEATURES" → "Live globe" has the rulings and as-built notes. The step 5
+cleanup was done 2026-12-06 and is **not yet committed**. **Next: release v0.20.1** with the
+`new_version` skill (§0.0.D "Live globe", next step 5). The version strings are already set
+(see **Version** at the top).
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
@@ -199,7 +199,7 @@ The next work. Both make zooming from the sector map down to a world one continu
      `system_sheet.js` `drawDisc`. Scrolling in until the disc fills the screen opens
      `TerrainPanel.open(..., {at:{lat,lon}})` at the ground under the screen centre
      (`facingLatLon()`, read off the frame on screen); the globe stays open beneath. Scroll out
-     below zoom 1 closes it. `SurfaceViewer` now has no caller at all (file left in place).
+     below zoom 1 closes it. `SurfaceViewer` now has no caller at all (moved to `js/archive/surface_viewer.js` on 2026-12-06, step 5 cleanup).
    * `terrain_panel.js`: optional 5th arg `opts.at` overrides the first-place start; new
      `isOpen()` so Escape on the regional map does not also close the globe.
    * Verified in the browser 2026-12-04 (solo_6, 18-A-0103): click and scroll triggers, a
@@ -284,15 +284,13 @@ The next work. Both make zooming from the sector map down to a world one continu
        lat/lon at the pressed point, both poles, no sharp work while dragging, Escape. The
        lat/lon check was seen to fail on a real bug (release point instead of press point).
      * **Verification state:** checked headless in Playwright on 2026-12-05, and **Sean tried
-       it in a real browser on 2026-12-06** (next step 1 done; sharpening fast enough). As of
-       2026-12-05 uncommitted (Sean commits by hand; ask him what is committed now): `js/approach_viewer.js`, `js/planet_renderer.js`,
-       `utilities/approach_viewer_check.js` (new), `changelog.md`, `README.md`, this manifest.
+       it in a real browser on 2026-12-06** (next step 1 done; sharpening fast enough). Committed by Sean (he said so on 2026-12-06).
      * **Next steps for the globe, in this order (proposed 2026-12-05; Sean asked for step 2 on
        2026-12-06 and has not ruled on 3–5 yet):**
        1. [x] **Sean tries it in a real browser** (a few worlds, full zoom, poles). If full-screen
           sharpening feels slow, that decides step 4. **Done (Sean, 2026-12-06).**
-       2. [x] **Places on the globe. BUILT 2026-12-06, v0.20.1 changelog item 5; Sean has not
-          tried it yet.** All in `approach_viewer.js`, plus one line in `terrain_panel.js`:
+       2. [x] **Places on the globe. BUILT 2026-12-06, v0.20.1 changelog item 5; Sean tried
+          it 2026-12-06.** All in `approach_viewer.js`, plus one line in `terrain_panel.js`:
           * **Markers:** `_screenOf(lat, lon)` is the exact inverse of `_latLonAt` (checked to
             1e-12°). Near-side places only, faded at the limb, drawn in CSS px in the sheet's
             marker style (category icon and colour, ring for a capital, name else category
@@ -330,10 +328,9 @@ The next work. Both make zooming from the sector map down to a world one continu
           * Check: `node utilities/globe_places_check.js` (57 checks since the Places box; was 43; both solo_6 saves plus
             generated RTT systems, ~2 min). Shown to fail: 4 checks with the marker-click
             landing off, 2 with the RTT name lookup off. `approach_viewer_check.js` still
-            50/50. Uncommitted: `js/approach_viewer.js`, `js/terrain_panel.js`,
-            `utilities/globe_places_check.js` (new), `changelog.md`, `README.md`, this manifest.
-       3. [x] **Seamless orrery hand-off. BUILT 2026-12-06, v0.20.1 changelog item 6; Sean has
-          not tried it yet.** As built:
+            50/50. Committed by Sean (2026-12-06).
+       3. [x] **Seamless orrery hand-off. BUILT 2026-12-06, v0.20.1 changelog item 6; Sean tried
+          it 2026-12-06, along with the header fix (item 7) and the Places box.** As built:
           * `approach_viewer.js`: new public `renderOpeningDisc(world, hexId, seedFallback,
             radiusPx)` (the globe's opening view: lat/lon 0/0, `EYE_LIGHT` via
             `_eyeToWorldAt`, same `imageSeed` + `rendererData` as `open`) and
@@ -376,9 +373,7 @@ The next work. Both make zooming from the sector map down to a world one continu
             `from` off, cache off (246–290 renders, re-renders at rest).
             `approach_viewer_check.js` 50/50, `globe_places_check.js` 43/43 (57/57 after the Places box). Looked at in the
             browser pane on solo_6 18-A-0103 (cross-fade, planet with neighbours flat, globe).
-            Uncommitted: `js/approach_viewer.js`, `js/system_viewer.js`,
-            `utilities/orrery_handoff_check.js` (new), `changelog.md`, `README.md`, this
-            manifest.
+            Committed by Sean (2026-12-06).
           * The original design follows. Once a followed world has grown large in the orrery, draw
           it with `renderApproachView`'s quick preview instead of its flat type-coloured disc,
           so the disc becomes the planet before the globe takes over (they already open at the
@@ -412,10 +407,24 @@ The next work. Both make zooming from the sector map down to a world one continu
        4. ~~**Web Worker(s) for the sharp pass**~~ — **not needed (Sean, 2026-12-06: full-screen
           sharpening is fast enough in a real browser). Do not build it.** Was: only if step 1 shows it is needed. Costly: the
           renderer depends on page globals that a worker would have to load separately.
-       5. **Cleanup, then release v0.20.1** (`new_version` skill): remove `SurfaceViewer` (no
-          caller since 2026-12-04) and the globe's leftover `handleWheel`. Keep
-          `renderApproachFrame`: the check uses it as the byte-identity reference. v0.20.1's
-          seven changelog items are all built and none is released.
+       5. **Cleanup DONE 2026-12-06 (Sean asked); release v0.20.1 is NEXT** (`new_version` skill).
+          * Done: `js/surface_viewer.js` moved to `js/archive/` (it saved nothing; its
+            `<script>` tag in `hex_map.html`, the three guarded `SurfaceViewer.close()` lines in
+            `io_manager.js` `clearCanvas` and `otu_importer.js` (both bulk-import resets), and
+            the orrery's Escape check removed). `ApproachViewer.handleWheel` removed (no
+            caller; `SystemViewer.handleWheel` stays, `canvas_input.js` uses it).
+            `renderApproachFrame` kept (the byte-identity reference). Checked: the three globe
+            checks 50/50, 57/57, 30/30; Clear Canvas with the orrery and globe open closes both,
+            no errors. The bulk-import resets were not run (same guarded one-line removal).
+            **Not yet committed** (ask Sean): `hex_map.html`, `js/approach_viewer.js`,
+            `js/system_viewer.js`, `js/io_manager.js`, `js/otu_importer.js`,
+            `js/surface_viewer.js` → `js/archive/surface_viewer.js`, this manifest.
+          * Release: v0.20.1's seven changelog items are all built, tried by Sean and
+            committed; none is released. Version strings are already set (see **Version** at
+            the top), so it is mostly a final check and dating the entry. Nothing since
+            v0.19.0.2 touched the terrain field or the renderer's existing functions, so the
+            long terrain checks are recommended skipped; that is Sean's call (CLAUDE.md:
+            ask before long checks). The cleanup adds no changelog item (nothing visible).
 
 **Rulings for item 2 (Sean, 2026-12-04) — settled:**
 * `ApproachViewer` was **not** disconnected on purpose: reuse it.

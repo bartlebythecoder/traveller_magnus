@@ -436,7 +436,6 @@ async function clearCanvas() {
     // post-wipe) stays on screen, making it look like Clear Canvas did nothing. Closed
     // innermost-first since each viewer's own close() may assume the one above it is gone.
     if (typeof ApproachViewer !== 'undefined' && ApproachViewer.isOpen()) ApproachViewer.close();
-    if (typeof SurfaceViewer  !== 'undefined' && SurfaceViewer.isOpen())  SurfaceViewer.close();
     if (typeof SystemViewer   !== 'undefined' && SystemViewer.isOpen())   SystemViewer.close();
 
     // Wipe IndexedDB so the next startup doesn't reload old data

@@ -502,7 +502,6 @@
         // Leave the System Viewer stack if open — its system belongs to a hex
         // that is about to be wiped. Innermost first, as in clearCanvas.
         if (typeof ApproachViewer !== 'undefined' && ApproachViewer.isOpen()) ApproachViewer.close();
-        if (typeof SurfaceViewer  !== 'undefined' && SurfaceViewer.isOpen())  SurfaceViewer.close();
         if (typeof SystemViewer   !== 'undefined' && SystemViewer.isOpen())   SystemViewer.close();
 
         // Wipe IndexedDB before clearing memory so no stale data remains.
@@ -547,7 +546,6 @@
         // Leave the System Viewer stack if open — its hex may be about to be
         // wiped. Innermost first, as in clearCanvas.
         if (typeof ApproachViewer !== 'undefined' && ApproachViewer.isOpen()) ApproachViewer.close();
-        if (typeof SurfaceViewer  !== 'undefined' && SurfaceViewer.isOpen())  SurfaceViewer.close();
         if (typeof SystemViewer   !== 'undefined' && SystemViewer.isOpen())   SystemViewer.close();
 
         // Not undoable, for the same reason as runImport() — see the comment there.

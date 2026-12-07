@@ -2432,7 +2432,6 @@ const SystemViewer = (() => {
         if (e.key === 'Escape' && _gifDialog) { _closeGifDialog(); return; }
         if (e.key === 'Escape' && isOpen() &&
             !(window.SystemSheet    && window.SystemSheet.isOpen()) &&
-            !(window.SurfaceViewer  && window.SurfaceViewer.isOpen()) &&
             !(window.ApproachViewer && window.ApproachViewer.isOpen())) close();
     });
 

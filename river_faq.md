@@ -162,8 +162,18 @@ A river can end in:
 - **the sea**;
 - **a lake that overflows**: the river carries on out of it (river → lake → river → sea);
 - **a lake with no outlet** (dry and drier worlds);
-- **a salt flat**: a dry basin where water collects and evaporates (dry worlds);
+- **a salt flat**: a dry basin where water collects and evaporates (dry worlds). Since a basin like this holds no lake, the water
+  reaching it can't last all year, so the channels running into it are drawn as **dry washes**
+  (see below);
 - **the edge of the sheet** (see [question 11](#11-why-does-a-river-stop-at-the-edge-of-the-map)).
+
+**Dry washes (v4).** A channel whose water ends in a dry basin is drawn as a thin **dashed** line, the
+usual map sign for a stream that runs only after rain (a wadi or arroyo). The rule comes from the
+lake model itself: if water reached the basin all year, the evaporation balance would keep a lake
+there. On our test sheets this turns about 85% of the channels on a hydrographics-1 world into
+washes, 15–30% on a hydrographics-4 world, almost none at 6 and none at 7 or above. Every channel
+that reaches a lake, the sea or the edge of the sheet is still a river. This changes only the
+drawing: the valleys, lakes and the rest of the land are the same.
 
 ---
 
@@ -193,7 +203,7 @@ v4 does the same. A hollow is compared with how deep a gap the world can cut thr
 | **v1 Classic** | None. |
 | **v2 Tectonic** (v0.18) | Rivers and lakes added. Rivers can climb out of hollows; lakes can stand above their shore. |
 | **v3 Tectonic (corrected)** (v0.19.0.2) | Regional maps match the world image; lakes kept within their basins and never above their shore. Rivers can still climb out of hollows. |
-| **v4 Flowing rivers** (v0.21.0) | Rivers always run downhill; wet worlds cut gaps to the sea; dry worlds keep closed basins and salt flats. |
+| **v4 Flowing rivers** (v0.21.0) | Rivers always run downhill; wet worlds cut gaps to the sea; dry worlds keep closed basins and salt flats, with the channels that end in them drawn as dashed dry washes. Each river is drawn as wide as its catchment calls for. |
 
 **A released look never changes.** World images and maps are recomputed from the seed every time
 you look at them, so changing an old look would silently redraw every map made with it. That is
@@ -211,8 +221,11 @@ Because the drainage itself changed:
 - **Rivers no longer cross ridges** they would have had to climb. Some v3 rivers ran straight over
   a range; on v4 that river either finds a gap or ends in the basin before it.
 - **Wet worlds** have about as many rivers as before, with some new gaps through the hills.
-- **Dry worlds** have fewer, shorter rivers, ending in salt flats or lakes with no outlet. On a
+- **Dry worlds** have fewer, shorter rivers, ending in lakes with no outlet, and dashed dry washes
+  running into salt flats. On a
   hydrographics 1 test world, river length fell by 50–60%.
+- **Rivers are thinner**: each is drawn as wide as the ground it drains calls for, roughly half
+  as wide as before (see [question 12](#12-why-is-this-small-stream-not-drawn)).
 - **Lakes are a little smaller**: about 11% less lake area than v3 on our test sheets, more on a
   few very wet worlds.
 - **Places** made on the old look stay where they were but are marked **⚠ moved**, because the
@@ -240,6 +253,17 @@ scale. This keeps the map to rivers rather than every rivulet.
 
 Smaller streams still shape the land: they carve their valleys and, on v4, they get a falling
 bed too (anything carrying at least a quarter of the drawn-river threshold).
+
+**How wide is a river drawn? (v4)** As wide as the ground it drains calls for. The width comes from
+the way real rivers on Earth widen with their catchment (a river draining 1,000 km² is about 60 m
+across), drawn **4 times wider** than that, as maps do so rivers stay visible. A river is never
+drawn thinner than about one pixel, which is 120–170 m on a regional sheet, so the smallest streams
+come out a little wider still. The same river is the same width on every sheet. On our test sheets
+the biggest rivers are drawn 300–380 m wide and the smallest 170–240 m.
+
+Older looks size each river against the biggest one on the same sheet, with a broad soft edge, so
+every sheet's main river is equally wide whatever it drains. Measured on the same sheets, that made
+rivers about 12 times wider than real; v4 is about 6 times.
 
 ---
 
@@ -276,6 +300,8 @@ All made by Sean on 2026-12-07 unless noted. The full working is in
 | 6 | **Wet worlds drain to the sea, scaled by hydrographics**, by **cutting gaps**, not by filling basins. | Filling every hollow to overflowing put up to a third of a temperate sheet under lakes (Earth: about 2%). Earth's humid regions drain through river gaps. |
 | 7 | **Lake area about 10–11% below v3: accepted for now**, to be confirmed in testing. | Most of the original loss (up to 75%) was traced and fixed; the rest comes from the steps that stop lakes standing above their shores. |
 | 8 | **Ideas only from World Orogen** (`carve.js`, `finish-basins.js`), no code copied. | It is GPL-3.0. |
+| 9 | **Dry washes** (Rule A): a channel whose water ends in a dry basin is drawn dashed. | A basin the evaporation balance leaves dry can't be fed all year; a blue river stopping in open ground looked wrong (Tutin, 2026-12-07). |
+| 10 | **Rivers drawn as wide as their catchment**, 4 times a real river's width (2026-12-08). | Measured at about 12 times real width before, with every sheet's main river equally wide; they read as long lakes. |
 
 **Engineering choices made along the way** (no game facts involved):
 

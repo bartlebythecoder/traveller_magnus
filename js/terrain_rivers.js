@@ -404,16 +404,67 @@ const TerrainRivers = (() => {
         // Overlapping strokes along a shared trunk are invisible (identical
         // pixels, identical widths, since flow is read per cell), so the
         // redundancy costs nothing but a little drawing.
+        //
+        // DRY WASHES (field version 4 only, `opts.dryWashes`; Sean's Rule A,
+        // 2026-12-07). A channel whose water ends in a dry inland basin (no
+        // lake, not the sea, not the sheet edge) is the lake model's own
+        // verdict that the water does not last: if it flowed all year the
+        // evaporation balance would have kept a lake there. Such a line is
+        // marked `dry` and drawn as a dashed wash. Every other line is
+        // untouched. Because a dash pattern restarts on every line, a dry
+        // line stops at the first cell an earlier dry line already drew, so
+        // a shared trunk is dashed once rather than filled in by overlapping
+        // dash phases. Without the flag nothing here runs.
+        const dryOpt = !!o.dryWashes;
+        let endDry = null, drawnDry = null;
+        if (dryOpt) {
+            endDry = new Int8Array(N);              // 0 unknown, 1 dry end, 2 wet end
+            drawnDry = new Uint8Array(N);
+        }
+        function endsDry(i) {
+            const path = [];
+            let c = i, r = 2, guard = 0;
+            while (guard++ < N) {
+                if (endDry[c]) { r = endDry[c]; break; }
+                path.push(c);
+                if (elev[c] < waterM(c)) { r = 2; break; }
+                const d = down[c];
+                if (d < 0) {
+                    const y = (c / W) | 0, x = c - y * W;
+                    r = 1;
+                    if (x === 0 || y === 0 || x === W - 1 || y === H - 1) r = 2;
+                    else {
+                        for (let dy = -1; dy <= 1 && r === 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                            const j = c + dy * W + dx;
+                            if (elev[j] < waterM(j)) { r = 2; break; }
+                        }
+                    }
+                    break;
+                }
+                c = d;
+            }
+            for (const p of path) endDry[p] = r;
+            return r === 1;
+        }
         const lines = [];
         let maxF = 1;
         for (let i = 0; i < N; i++) {
             if (!isCh[i] || hasUp[i]) continue;
+            const dry = dryOpt && endsDry(i);
             const pts = [];
-            let cur = i, guard = 0;
+            let cur = i, guard = 0, joined = false;
             const onPath = new Set();
             while (cur >= 0 && guard++ < N) {
                 if (onPath.has(cur)) break;          // cycle guard only
                 onPath.add(cur);
+                if (dry && drawnDry[cur]) {
+                    // Joined a wash already drawn: end on the shared cell.
+                    const y = (cur / W) | 0;
+                    pts.push({ x: cur - y * W, y, flow: flow[cur] });
+                    joined = true;
+                    break;
+                }
+                if (dry) drawnDry[cur] = 1;
                 const y = (cur / W) | 0, x = cur - y * W;
                 if (elev[cur] < waterM(cur)) {
                     // REACHED THE SEA. Ending on this cell's centre overshoots
@@ -439,7 +490,14 @@ const TerrainRivers = (() => {
                 if (flow[cur] > maxF) maxF = flow[cur];
                 cur = down[cur];
             }
-            if (pts.length >= 4) lines.push(smoothLine(pts, 2));
+            // A wash tributary cut short at its confluence would have passed
+            // the 4-point floor traced to its end, as a river does, so a short
+            // stub that joined an earlier wash is still drawn.
+            if (pts.length >= 4 || (joined && pts.length >= 2)) {
+                const ln = smoothLine(pts, 2);
+                if (dry) ln.dry = true;
+                lines.push(ln);
+            }
         }
         return { lines, maxFlow: maxF };
     }
@@ -473,17 +531,84 @@ const TerrainRivers = (() => {
         g.lineCap = 'round';
         g.lineJoin = 'round';
 
+        // Catchment widths (version 4 only: the caller passes metresPerPx and
+        // cellKm2 only for a v4 sheet). Older looks size a river against the
+        // biggest channel on the sheet, so every sheet's trunk is drawn equally
+        // wide, and the soft edge adds 2-5 px: measured 2026-12-08 at a median
+        // 12x (8-21x) wider than a real river of the same catchment. Here the
+        // width follows the catchment itself: an Earth bankfull curve,
+        // 4.6 * area_km2^0.37 metres, exaggerated WIDTH_X times as maps do, with
+        // a floor so the thinnest stream still reads. An art choice, not a game
+        // rule.
+        const absW = o.metresPerPx > 0 && o.cellKm2 > 0;
+        const WIDTH_X = 4;
+        const MIN_RIVER_PX = 0.9, MIN_WASH_PX = 1.2;
+        function absCore(flow, dry) {
+            const m = WIDTH_X * 4.6 * Math.pow(Math.max(0, flow) * o.cellKm2, 0.37);
+            return Math.max(dry ? MIN_WASH_PX : MIN_RIVER_PX, m / o.metresPerPx);
+        }
         // Three passes, widest and faintest first: a cheap soft edge without
-        // needing a blur.
-        const passes = [
+        // needing a blur. The catchment-width look keeps the soft edge to
+        // about a pixel, so it no longer doubles a stream's width.
+        const passes = absW ? [
+            { pad: 1.0,         alpha: 0.18 },
+            { pad: 0.5,         alpha: 0.40 },
+            { pad: 0.0,         alpha: 1.00 },
+        ] : [
             { pad: 2.6 * scale, alpha: 0.22 },
             { pad: 1.3 * scale, alpha: 0.45 },
             { pad: 0.0,         alpha: 1.00 },
         ];
+        // A dry wash (a line marked `dry`, version 4 only) is drawn as a
+        // dashed channel, a little thinner than a river: the map convention for a stream
+        // that flows only after rain. The dash is laid along the line's own
+        // length so it stays even across the short smoothed segments, with
+        // flat ends so the gaps stay open.
+        const DASH_ON = 4 * scale, DASH_OFF = 3 * scale, DASH = DASH_ON + DASH_OFF;
+        function washSegment(a, b, s0) {
+            const L = Math.hypot(b.x - a.x, b.y - a.y);
+            if (L <= 0) return s0;
+            // Dash boundaries come from whole periods, never from a remainder,
+            // so rounding can't leave a zero-length step (an endless loop).
+            let s = s0;
+            const end = s0 + L;
+            for (let guard = 0; s < end && guard < 100000; guard++) {
+                const k = Math.floor(s / DASH);
+                const onEnd = k * DASH + DASH_ON;
+                const isOn = s < onEnd;
+                const runEnd = Math.min(end, isOn ? onEnd : (k + 1) * DASH);
+                if (runEnd <= s) { s += 1e-6; continue; }
+                if (isOn) {
+                    const u0 = (s - s0) / L, u1 = (runEnd - s0) / L;
+                    g.beginPath();
+                    g.moveTo(a.x + (b.x - a.x) * u0, a.y + (b.y - a.y) * u0);
+                    g.lineTo(a.x + (b.x - a.x) * u1, a.y + (b.y - a.y) * u1);
+                    g.stroke();
+                }
+                s = runEnd;
+            }
+            return s0 + L;
+        }
         let n = 0;
         for (const ps of passes) {
             g.globalAlpha = ps.alpha;
             for (const ln of local.lines) {
+                if (ln.dry) {
+                    g.lineCap = 'butt';
+                    let s = 0;
+                    for (let k = 1; k < ln.length; k++) {
+                        const a = ln[k - 1], b = ln[k];
+                        const t = Math.sqrt(Math.min(1, ((a.flow + b.flow) * 0.5) / local.maxFlow));
+                        g.strokeStyle = 'rgb(' + shallow[0] + ',' + shallow[1] + ',' + shallow[2] + ')';
+                        g.lineWidth = absW
+                            ? absCore((a.flow + b.flow) * 0.5, true) + ps.pad * 0.6
+                            : Math.max(1.1 * scale, t * 2.2 * scale) + ps.pad * 0.6;
+                        s = washSegment(a, b, s);
+                    }
+                    g.lineCap = 'round';
+                    if (ps.alpha === 1) n++;
+                    continue;
+                }
                 for (let k = 1; k < ln.length; k++) {
                     const a = ln[k - 1], b = ln[k];
                     const t = Math.sqrt(Math.min(1, ((a.flow + b.flow) * 0.5) / local.maxFlow));
@@ -493,7 +618,9 @@ const TerrainRivers = (() => {
                         Math.round(shallow[0] + (deep[0] - shallow[0]) * m) + ',' +
                         Math.round(shallow[1] + (deep[1] - shallow[1]) * m) + ',' +
                         Math.round(shallow[2] + (deep[2] - shallow[2]) * m) + ')';
-                    g.lineWidth = Math.max(0.6, t * 2.8 * scale) + ps.pad;
+                    g.lineWidth = absW
+                        ? absCore((a.flow + b.flow) * 0.5, false) + ps.pad
+                        : Math.max(0.6, t * 2.8 * scale) + ps.pad;
                     g.beginPath();
                     g.moveTo(a.x, a.y);
                     g.lineTo(b.x, b.y);

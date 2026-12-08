@@ -507,6 +507,45 @@ only, no code copied**.
   differences listed below (v0.21.0 not v0.21.1; Q2; v4 also changes globes/sheets for MgT2E
   split and climate codes, so Navigator's E6 port needs them). Lake area −11% was "accepted for
   now, to confirm when he tests"; v4 is frozen now.
+* **DRY WASHES, RULE A (Sean, 2026-12-07, after testing Tutin 18-J-1624; v4 reopened before his
+  commit).** Sean saw v4 rivers that "start and stop without going anywhere" (sheet and
+  Navigator). Cause: the drawing threshold (0.6% of the sheet) ignores hydrographics, while lakes
+  use the climate-scaled K, so a drawn river can end in a basin the balance leaves dry.
+  Measured (scratchpad scripts, not kept): balance-sized ponds are invisible on dry worlds
+  (hyd 4 median 0.09 km²; hyd 1 none); scaling the threshold by K deletes 96-100% of rivers at
+  hyd <=5 and adds 2-4x at hyd 8-9. **Ruling: Rule A alone** - a channel whose water ends in a
+  dry inland basin (no lake, not the sea, not the sheet edge) is drawn as a dashed **dry wash**;
+  every other channel is unchanged. No dryness curve (rejected: an invented exponent). Drawing
+  only, v4 only: terrain, flow, lakes and v1-v3 untouched. Measured share of channel km that
+  becomes wash: hyd 1 85%, hyd 4 15-29%, hyd 5 11%, hyd 6 0.1%, hyd 7-9 0. Navigator needs the
+  same rule in its E6 port.
+  **BUILT 2026-12-07:** `TerrainRivers.linesFromField(f, { dryWashes })` marks a line `dry` when
+  its trace ends on a cell with no downstream that is not on the sheet edge and has no sea or lake
+  neighbour; a dry line stops at the first cell an earlier dry line drew (one dash phase per
+  trunk; a stub that joined is kept from 2 points). `drawLocal` draws dry lines dashed (4 on / 3
+  off x widthScale, butt caps, width max(1.1, 2.2 t) x scale, the world's shallow water tone).
+  `terrain_frame.js` passes `dryWashes: ctx.fieldVersion >= 4` (the only caller; the panel and
+  both exporters go through `renderSheet`). Checked (scratchpad `wash_check.js`): v3 lines
+  identical with and without the code on 7 sheets; no blue line ends inland on v4 (Tutin 1, 5;
+  Weber V/III, Rutland, Igdir B-I-a, Chongzuo); with washes off the same check finds Tutin
+  site 1's 11 dead ends. A first dash loop could hang on float rounding (rendering never
+  finished); now stepped by whole periods. Sheets: `tmp/wash_tutin`, `tmp/wash_base`.
+* **RIVER WIDTHS BY CATCHMENT (Sean, 2026-12-08: "Keep"; v4 only, before his commit).** Sean
+  asked whether the sheets look like Earth. Measured (scratchpad `width_measure.js`, not kept)
+  on 7 v4 sheets, 293 rivers: drawn widths (core + the 0.45-alpha soft edge) were a median
+  **12x (8-21x)** wider than an Earth bankfull width for the same catchment (humid regional
+  curve, 4.6 x A_km2^0.37 m, good to about 2x). Causes: width was relative to the sheet's own
+  biggest channel (sqrt(flow/maxFlow)), so every sheet's trunk was equally wide; and the soft
+  edge added 1.8/3.6 px (240-470 m) to every line. **Ruling: keep catchment widths** (an art
+  choice, no game fact). **BUILT 2026-12-08:** `drawLocal` takes `metresPerPx` and `cellKm2`;
+  when both are set, core width = max(0.9 px river / 1.2 px wash, 4 x 4.6 x A^0.37 m / m-per-px)
+  (`WIDTH_X = 4`), soft-edge passes pad 1.0 / 0.5 px (alpha 0.18 / 0.40) instead of 2.6 / 1.3 x
+  widthScale. Colour still runs shallow to deep by sqrt(flow/maxFlow). `terrain_frame.js`
+  passes them only when `ctx.fieldVersion >= 4`; v1-v3 widths unchanged (Tutin site 1 v3 PNG
+  byte-identical to the pre-change render). Result: median **5.7x (4.8-9.1x)**; biggest trunks
+  300-380 m (was 615-965), smallest streams 170-240 m (pixel floor, 120-170 m/px). Sheets:
+  `tmp/narrow_tutin` (with before/after zoom), `tmp/narrow_base`. Navigator's 3D rivers have
+  their own widths and need the same rule in the E6 port (Navigator session only).
 
 **Picker as the plan proposes it (§2.1), beyond today's style-list rulings:** one line under
 the picker on an older look ("This map uses an older world look…") with an **Upgrade to

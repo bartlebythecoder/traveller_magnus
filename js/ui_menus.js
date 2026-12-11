@@ -462,11 +462,13 @@ function setupGenerationHandlers() {
         // only those need the trade-code choice (manifest §0.0.D, 2026-11-19).
         const needsSystem = hexList.filter(h => { const s = hexStates.get(h); return s && !s.mgtSystem; });
         let tcChoice = 'recalc';
+        let eaAnswers = null;
         const askItems = _expandItems(needsSystem, pickBase);
         if (askItems.length > 0) {
             tcChoice = await askExpandTradeCodeMode('MgT2E', askItems,
                 'Hexes that already have an MgT2E system keep their codes and placement; this choice is for the ones that don\'t.');
             if (!tcChoice) return;
+            eaAnswers = takeExpandEarthlikeAnswers();
         }
 
         saveHistoryState('Expand MgT2E Socioeconomics');
@@ -491,10 +493,12 @@ function setupGenerationHandlers() {
                     // No system yet (mainworld UWP only). Generate top-down first, which
                     // includes the socio pass, then surface the result.
                     beginExpandTradeCodes(tcChoice, baseData);
+                    beginExpandEarthlike(eaAnswers, baseData, _expandIsGarden(baseData));
                     try {
                         newSys = generateMgT2ESystemTopDown(hexId, baseData);
                     } finally {
                         endExpandTradeCodes();
+                        endExpandEarthlike();
                     }
                     // A new system replaces any other edition's (Sean, 2026-11-24).
                     if (newSys) clearOtherEditionSystems(stateObj, 'MgT2E');
@@ -698,6 +702,7 @@ function setupGenerationHandlers() {
         document.getElementById('context-menu').classList.remove('visible');
         const tcChoice = await askExpandTradeCodeMode('MgT2E', _expandItems(hexList, pickBase));
         if (!tcChoice) return;
+        const eaAnswers = takeExpandEarthlikeAnswers();
 
         saveHistoryState('Expand MgT2E System');
         if (window.isLoggingEnabled) window.batchLogData = [];
@@ -707,13 +712,16 @@ function setupGenerationHandlers() {
             let baseData = stateObj ? pickBase(stateObj) : null;
 
             if (baseData) {
-                // 1. Call the new Orchestrator, with the chosen trade-code mode in force
+                // 1. Call the new Orchestrator, with the chosen trade-code mode (and any
+                //    Earth-like answers) in force
                 beginExpandTradeCodes(tcChoice, baseData);
+                beginExpandEarthlike(eaAnswers, baseData, _expandIsGarden(baseData));
                 let newSys;
                 try {
                     newSys = generateMgT2ESystemTopDown(hexId, baseData);
                 } finally {
                     endExpandTradeCodes();
+                    endExpandEarthlike();
                 }
 
                 // 2. Map the data back to stateObj. A new system replaces any other
@@ -1505,6 +1513,25 @@ function _expandUwpCodes(edition, base) {
     return null;
 }
 
+// Earth-like (Ea) answers (Sean, 2026-12-10): asked once per MgT2E expand batch, only when a
+// hex in it carries Ea. The last answers are remembered for the session; nothing is pre-filled
+// before the user has typed a profile, because no rules table defines an "Earth" profile.
+let _lastEarthlikeAnswers = null;
+let _pendingEarthlikeAnswers = null;
+
+/** The Ea answers from the dialog just closed (then cleared), or null. */
+function takeExpandEarthlikeAnswers() {
+    const a = _pendingEarthlikeAnswers;
+    _pendingEarthlikeAnswers = null;
+    return a;
+}
+
+/** Does this mainworld's UWP qualify for the MgT2E Garden (Ga) code? */
+function _expandIsGarden(base) {
+    const check = _expandUwpCodes('MgT2E', base);
+    return !!check && check.codes.includes('Ga');
+}
+
 /** One warning line per hex whose codes need the user's attention under the keep options. */
 function _expandTradeCodeWarnings(edition, items) {
     const lines = [];
@@ -1570,6 +1597,39 @@ function askExpandTradeCodeMode(edition, items, note = '') {
                 ${listHtml(`Systems from other editions that will be removed:`, over.other)}
             </div>`;
 
+        // Earth-like section: MgT2E only, and only when a hex in the batch carries Ea.
+        _pendingEarthlikeAnswers = null;
+        const eaItems = edition === 'MgT2E' ? items.filter(it => hasEarthlikeCode(it.base)) : [];
+        const eaNonGarden = eaItems.filter(it => !_expandIsGarden(it.base));
+        const eaLabel = it => `${it.hexId.split('-').pop()} ${it.base.name || ''}`.trim();
+        const lastEa = _lastEarthlikeAnswers || {};
+        const eaHtml = eaItems.length === 0 ? '' : `
+            <div id="expand-ea-section" style="border-top:1px solid #2a3a3a; padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+                <div style="color:#66fcf1; font-size:0.88rem;">Earth-like worlds (Ea): ${eaItems.length} hex(es)</div>
+                <div style="color:#8b9398; font-size:0.76rem;">Ea mainworlds are placed at the centre of the habitable zone, and every one in this batch gets the life profile below. The Ea code is always kept.</div>
+                <label style="color:#c5c6c7; font-size:0.84rem; display:flex; gap:8px; align-items:center;">
+                    Life profile
+                    <input id="expand-ea-life" type="text" maxlength="4" spellcheck="false" placeholder="XXXX" value="${esc(lastEa.lifeProfile || '')}"
+                        style="width:70px; font-family:monospace; text-transform:uppercase; background:#0b0c10; color:#c5c6c7; border:1px solid #45a29e; border-radius:4px; padding:3px 6px;">
+                    <span style="color:#8b9398; font-size:0.74rem;">4 hex digits: biomass, biocomplexity, biodiversity, compatibility</span>
+                </label>
+                <div id="expand-ea-error" style="color:#ff8a7a; font-size:0.76rem; display:none;">Type four hex digits (0-9, A-F) for the life profile.</div>
+                ${eaNonGarden.length === 0 ? '' : `
+                <div style="color:#e0b04a; font-size:0.78rem;">These Ea worlds' UWPs don't qualify for Garden (Ga). Their UWPs are never changed:</div>
+                <ul style="margin:0; padding-left:18px; color:#c5c6c7; font-size:0.78rem; max-height:90px; overflow-y:auto;">
+                    ${eaNonGarden.slice(0, MAX_LINES).map(it => `<li>${esc(eaLabel(it))}</li>`).join('')}
+                    ${eaNonGarden.length > MAX_LINES ? `<li>…and ${eaNonGarden.length - MAX_LINES} more</li>` : ''}
+                </ul>
+                <label style="display:flex; gap:8px; align-items:center; cursor:pointer; color:#c5c6c7; font-size:0.84rem;">
+                    <input type="radio" name="expand-ea-nongarden" value="anyway" ${lastEa.nonGarden !== 'skip' ? 'checked' : ''} style="accent-color:#66fcf1;">
+                    Make them Earth-like anyway
+                </label>
+                <label style="display:flex; gap:8px; align-items:center; cursor:pointer; color:#c5c6c7; font-size:0.84rem;">
+                    <input type="radio" name="expand-ea-nongarden" value="skip" ${lastEa.nonGarden === 'skip' ? 'checked' : ''} style="accent-color:#66fcf1;">
+                    Expand them normally (Ea has no effect)
+                </label>`}
+            </div>`;
+
         const modal = document.createElement('div');
         modal.id = 'expand-tc-modal';
         modal.style.cssText = 'display:flex; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.75); z-index:2000; align-items:center; justify-content:center;';
@@ -1587,6 +1647,7 @@ function askExpandTradeCodeMode(edition, items, note = '') {
                         </label>`).join('')}
                 </div>
                 ${warnHtml}
+                ${eaHtml}
                 <div style="display:flex; gap:8px; justify-content:flex-end;">
                     <button id="expand-tc-cancel" class="menu-btn" style="padding:8px 20px;">Cancel</button>
                     <button id="expand-tc-go" class="menu-btn" style="padding:8px 20px; background:#45a29e; color:#0b0c10; border-color:#45a29e;">Expand</button>
@@ -1608,6 +1669,17 @@ function askExpandTradeCodeMode(edition, items, note = '') {
         modal.querySelector('#expand-tc-cancel').addEventListener('click', () => finish(null));
         modal.querySelector('#expand-tc-go').addEventListener('click', () => {
             const picked = modal.querySelector('input[name="expand-tc-mode"]:checked');
+            if (eaItems.length > 0) {
+                const life = modal.querySelector('#expand-ea-life').value.trim().toUpperCase();
+                if (!/^[0-9A-F]{4}$/.test(life)) {
+                    modal.querySelector('#expand-ea-error').style.display = 'block';
+                    modal.querySelector('#expand-ea-life').focus();
+                    return;
+                }
+                const ng = modal.querySelector('input[name="expand-ea-nongarden"]:checked');
+                _lastEarthlikeAnswers = { lifeProfile: life, nonGarden: ng ? ng.value : (lastEa.nonGarden || 'anyway') };
+                _pendingEarthlikeAnswers = { ..._lastEarthlikeAnswers };
+            }
             finish(picked ? picked.value : 'add');
         });
         modal.addEventListener('click', e => { if (e.target === modal) finish(null); });

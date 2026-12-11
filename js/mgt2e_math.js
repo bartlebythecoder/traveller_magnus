@@ -131,6 +131,19 @@ const MgT2EMath = {
         return (actingMassEarths * targetMathSize) / (3.2 * Math.pow(separationMkm, 3));
     },
 
+    /**
+     * WBH Star Tidal Effect (Surface Tidal Effects, p. 107; Sean, 2026-12-10):
+     * Star Mass (solar) × Size / (32 × AU³), in metres. Moons use the moon's Size.
+     * @param {number} starMassSolar - Mass of the star in Solar units.
+     * @param {number} targetMathSize - Size of the body feeling the pull.
+     * @param {number} au - Distance from the star in AU.
+     * @returns {number} Tidal effect amplitude (m).
+     */
+    calculateStarTidalEffect: function (starMassSolar, targetMathSize, au) {
+        if (!(au > 0)) return 0;
+        return (starMassSolar * targetMathSize) / (32 * Math.pow(au, 3));
+    },
+
     // -------------------------------------------------------------------------
     // THERMODYNAMICS
     // -------------------------------------------------------------------------

@@ -2302,7 +2302,9 @@
                 const dist = isMoon ? (body.pd * parent.diamKm / 1000000) : (body.au * 149.6);
 
                 if (isMoon) {
-                    let StarOnMoonEffect = MgT2EMath.calculateTidalEffect(star.mass, sVal, body.au * 149.6);
+                    // WBH Star Tidal Effect: solar mass, AU, constant 32 (Sean, 2026-12-10). The
+                    // old call used the moon formula (3.2, Mkm), which made star tides ~335,000x too small.
+                    let StarOnMoonEffect = MgT2EMath.calculateStarTidalEffect(star.mass, sVal, body.au);
                     total += StarOnMoonEffect;
 
                     if (!body.tidallyLocked) {
@@ -2328,7 +2330,7 @@
                     }
                 } else {
                     if (!body.tidallyLocked || body.Selected_Case !== 'Case A') {
-                        let StarEffect = MgT2EMath.calculateTidalEffect(star.mass, sVal, body.au * 149.6);
+                        let StarEffect = MgT2EMath.calculateStarTidalEffect(star.mass, sVal, body.au);
                         total += StarEffect;
                     }
 
@@ -2365,12 +2367,17 @@
             } else if (w.type !== 'Planetoid Belt' && w.size != 0 && w.size !== 'R') {
                 let dmResidual = 0;
                 if (isMoon) dmResidual += 1;
-                let numLargeMoons = w.moons ? w.moons.filter(m => m.size !== 'S' && m.size > 0).length : 0;
-                dmResidual += Math.min(12, numLargeMoons);
+                // WBH Residual Seismic Stress (Seismology, p. 125; Sean, 2026-12-10): DM+1 for each
+                // Size of each moon of Size 1 or more, max DM+12 (it was +1 per moon). Round down
+                // before squaring; under 1 counts as 0.
+                const moonSizeNum = m => typeof m.size === 'number' ? m.size
+                    : (typeof m.size === 'string' && /^[0-9A-F]$/i.test(m.size) ? fromEHex(m.size) : 0);
+                let moonSizeDM = w.moons ? w.moons.reduce((s, m) => s + (moonSizeNum(m) >= 1 ? moonSizeNum(m) : 0), 0) : 0;
+                dmResidual += Math.min(12, moonSizeDM);
                 if (density > 1.0) dmResidual += 2;
                 if (density < 0.5) dmResidual -= 1;
 
-                let aBasis = sizeValue - sysAgeSafe + dmResidual;
+                let aBasis = Math.floor(sizeValue - sysAgeSafe + dmResidual);
                 let compA = aBasis < 1 ? 0 : Math.pow(aBasis, 2);
 
                 let compB_raw = Math.floor(w.totalTidalAmplitude / 10);
@@ -2744,6 +2751,28 @@
     }
 
     /**
+     * Earth-like expand (Ea, Sean 2026-12-10): pins the user's life profile on the system's
+     * mainworld (a lunar mainworld too) as a manual field, after generateBiospherics has made
+     * every roll. Marking it manual means later regenerations keep it, as for a typed profile.
+     * @returns {boolean} true when a mainworld was found and the profile applied.
+     */
+    function pinMainworldLifeProfile(sys, profile) {
+        let mw = null;
+        const find = (list) => {
+            for (const w of (list || [])) {
+                if (w.type === 'Mainworld' || w.isLunarMainworld) { mw = w; return true; }
+                if (w.moons && find(w.moons)) return true;
+            }
+            return false;
+        };
+        find(sys && sys.worlds);
+        if (!mw || !applyLifeProfile(mw, profile)) return false;
+        if (typeof markManual === 'function') markManual(mw, 'lifeProfile');
+        tResult('Life Profile (Earth-like, Ea)', mw.lifeProfile);
+        return true;
+    }
+
+    /**
      * Evaluate candidates for Mainworld status based on World Builder's Handbook criteria.
      * Eligible types: Terrestrial Planet, Planetoid Belt, Satellite. Gas Giants excluded.
      * Primary Sort: Habitability (Descending)
@@ -2783,5 +2812,6 @@
     exports.generateRotationalDynamics = generateRotationalDynamics;
     exports.generateBiospherics = generateBiospherics;
     exports.applyLifeProfile = applyLifeProfile;
+    exports.pinMainworldLifeProfile = pinMainworldLifeProfile;
     exports.evaluateMainworldCandidates = evaluateMainworldCandidates;
 }));

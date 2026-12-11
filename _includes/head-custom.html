@@ -1,0 +1,10 @@
+{% comment %}
+  GitHub Pages only. The Primer theme calls this include from every page's <head>;
+  the theme's own copy holds nothing but comments, so overriding it loses nothing.
+  The theme also puts a site-title link ("traveller_magnus") at the top of every
+  page. Hide it on the FAQ, which the app's Help panel opens (Sean, 2026-12-10).
+  It is the first element in .markdown-body; the FAQ's own heading comes after it.
+{% endcomment %}
+{% if page.path == "faq.md" %}
+<style>.markdown-body > h1:first-child { display: none; }</style>
+{% endif %}

@@ -326,7 +326,8 @@
 
             // Trade Codes
             const expectedCodes = verifyTradeCodes(w);
-            const actualCodes = w.tradeCodes || [];
+            // The user-added Earth-like code (Ea) is not a rules code, so physics never expects it
+            const actualCodes = (w.tradeCodes || []).filter(c => c !== 'Ea');
 
             // Sort to compare
             const expSorted = [...expectedCodes].sort();

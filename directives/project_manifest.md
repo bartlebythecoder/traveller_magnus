@@ -32,8 +32,9 @@ in this document, not a neutral act.
 ---
 **Version:** **v0.21.0 "Updated World Images" IN PROGRESS, not yet released** (Sean,
 2026-12-08; pre-release checks all PASS 2026-12-10, release date and commit held by Sean).
-Prepared 2026-12-07: changelog and README entries dated, now items 1–10 (7–10 added
-2026-12-10: Ea worlds, star tides, residual seismic stress, orrery no-overlap), identical;
+Prepared 2026-12-07: changelog and README entries dated, now items 1–11 (7–11 added
+2026-12-10: Ea worlds, star tides, residual seismic stress, orrery no-overlap, FAQ link in
+Help), identical;
 `APP_VERSION`, README header, splash "v0.21.0" + banner, help screen all v0.21.0. Its subject is
 **world images**: the World Look picker, the new **v4 Flowing rivers** look (with dry washes and
 catchment widths, added 2026-12-07/08) and the MgT2E tidal-lock split (§0.0.D). **v4 is still
@@ -69,7 +70,7 @@ v0.21.0 entries: the **world image style list** rulings, the **MgT2E tidal-lock*
 and **"FLOWING RIVERS AND THE WORLD LOOK PICKER" (E1–E5)**. State at the end of 2026-12-07:
 E1–E4 built; E5 mostly built (v4 "Flowing rivers" is in the picker and is `CURRENT_LOOK`;
 climate codes always on at v4; breach depth 150 m scaled by hydrographics with widened gaps;
-lake loss ~11% accepted for now; `river_faq.md` written). **All of it is uncommitted** (Sean
+lake loss ~11% signed off (Sean, 2026-12-11); `river_faq.md` written). **All of it is uncommitted** (Sean
 commits by hand). **Next, in order:** Sean's verdict on the v4 side-by-side
 (`node utilities/look_compare.js --looks 3,4`): **"v4 looks right" (2026-12-07)**; the **MgT2E
 tidal-lock split** on v4: **BUILT 2026-12-07** (as-built under the item in §0.0.D; **"Looks great", Sean
@@ -81,13 +82,27 @@ a world image looks touches a renderer input or the terrain field: read §0.0.A 
 **Added 2026-12-10 (uncommitted, changelog v0.21.0 items 7–9):** the **Earth-like expand (Ea)**
 and the **WBH tidal/seismic fixes** (star tide, residual moon DM); both are in §0.0.D under
 "EARTH-LIKE EXPAND, THE "Ea" CODE". **Pre-release checks re-run 2026-12-10 on the final code
-(items 1–10), all PASS** — see "PRE-RELEASE CHECKS, 2026-12-10" at the top of §0.0.D. Not
+(items 1–10; item 11 is the FAQ link, below), all PASS** — see "PRE-RELEASE CHECKS, 2026-12-10" at the top of §0.0.D. Not
 re-run: `verify_field_v1.html` and `regional_baseline` (PASS 2026-12-07; nothing since touched
 the terrain field). **Left before release (Sean, 2026-12-10: held for now):** set the release
 date (changelog/README still say 2026-12-07), and Sean commits, including the three untracked
-checks `earthlike_expand_check.js`, `orrery_overlap_check.js`, `tidal_seismic_check.js`.
+checks `earthlike_expand_check.js`, `orrery_overlap_check.js`, `tidal_seismic_check.js`, and
+the new `_includes/` folder (see "FAQ LINK IN HELP" in §0.0.D).
 **The MgT2E tidal changes are NOT listed for Navigator** (Sean, 2026-12-10); its port rule
 covers v4 terrain only.
+
+**Test pass 2026-12-11 (`directives/v0.21.0_test_plan.md`, uncommitted, new):** Tier 1 (10 checks),
+Tier 2 minimum (2.1, 2.2, 2.4 `field_export_check` 19/19) and the scripted slice of Tier 3 all PASS;
+lake area -11% signed off. Two Tier 3 findings: (1) **FIXED, changelog item 12:** System Editor
+Save lost an MgT2E mainworld's hand-set/Ea life profile, Ea and (moon mainworlds) Sa — code changed
+**after** the 12-10 pre-release checks in `js/mgt2e_editor_adapter.js` and
+`js/mgt2e_bottomup_generator.js` (acts only on editor-seeded systems); new untracked check
+`utilities/editor_life_profile_check.js` 20/20; (2) T5 moons sharing an orbit letter overlap in the
+orrery: T5 is silent, Sean: orrery-only fix after v0.21.0 (open item 13). Open item 12 (MgT2E
+anomalous worlds to the WBH) also waits until after v0.21.0. **Next:** Sean's hands-on Tier 3 pass
+(orrery→globe feel, Ea dialog, picker wording; eye-check gallery `tmp/tier3/index.html`), then
+Tier 4, the release date and Sean's commits (add the new check and the test plan). Sean to decide
+whether changelog item 10 needs a T5 qualifier and whether any long check is re-run after item 12.
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
@@ -127,7 +142,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.21.0 in progress, not released (updated 2026-12-10). START HERE.
+### 0.0.D HANDOFF — v0.21.0 in progress, not released (updated 2026-12-11). START HERE.
 
 #### PRE-RELEASE CHECKS, 2026-12-10 — all PASS on the final v0.21.0 code (items 1–10)
 
@@ -148,6 +163,48 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
   (Sean's OK). Not covered: GIF export; CT/RTT/AoW in the export slice; a v4 map in
   `field_export_check` (it exports v2/v3 only).
 * The two scratch scripts used for the save and export slices were not added to `utilities/`.
+
+#### TIER 3 SCRIPTED CHECKS, 2026-12-11 — two findings, nothing fixed (`directives/v0.21.0_test_plan.md`)
+
+* **FIXED 2026-12-11 (Sean: "Yes, fix it"; changelog item 12): System Editor Preview + Save lost an
+  MgT2E mainworld's `lifeProfile`, its Ea code and, on a moon mainworld, Sa in the hex codes.**
+  Three causes: the adapter never seeded a manual `lifeProfile`; a regeneration keeps Ea only inside
+  an expand session; and bottom-up Phase 4's moon pass (generateAtmospherics) swaps in a processed
+  copy of each gas giant moon, so a seeded moon mainworld picked in Phase 3 left `sys.mainworld`
+  (and so `mgt2eData`) on a stale copy. Fixes: `_mgt2eLifeSeed` + a keep-code-only
+  `beginExpandEarthlike(null, …)` around `run()` (`mgt2e_editor_adapter.js`); re-link by `_id` after
+  Phase 4 (`mgt2e_bottomup_generator.js`; a no-op for fresh generation, where bottom-up never elects
+  a moon and top-down never splits). Check: `node utilities/editor_life_profile_check.js` (file://,
+  ~1 min) 20/20, proven to fail. Not changed: the editor recalculates codes from the UWP (imported
+  Pi/He/Ph/Px drop) and re-rolls a non-manual profile.
+* **T5 moons sharing an orbit letter overlap in the orrery** (18-A-0306 Dazhuang V-b/V-c, both S,
+  seed TravellerMagnus, subsectors A-B). Data question for Sean: may T5 put two satellites in
+  one orbit? Everything else in Tier 3's scripted slice PASSES.
+  **T5 rules bot (Sean, 2026-12-11), T5 Core Book 3:** satellites roll 2D (7- Close, 8+ Far), then Flux
+  on Table 2C (p. 24) for the letter, no DMs (Ay/Em/En/Zee only with a referee DM). **T5 is silent** on
+  two satellites sharing a letter, on what to do when a rolled letter is taken, on rings holding a
+  letter, and on satellite placement order. Its only duplicate rule is for planetary orbits (Chart G,
+  p. 29): "If an orbit is duplicated or precluded, adjust to an adjacent or the closest possible
+  orbit." So two moons in S is not against the book. Open: engine (adjacent-letter shift by analogy)
+  or orrery-only spread. **Ruling (Sean, 2026-12-11): orrery only, after v0.21.0** (open item 13).
+  The T5 engine stays as rolled.
+
+#### FAQ LINK IN HELP (Sean, 2026-12-10) — BUILT, changelog v0.21.0 item 11; uncommitted
+
+* `hex_map.html` Help & Shortcuts panel, under the version line: `#help-faq-link` opens
+  `https://bartlebythecoder.github.io/traveller_magnus/faq.html` in a new tab. **Absolute on
+  purpose:** GitHub Pages (Jekyll, Primer theme, no `_config.yml`) renders `faq.md` as
+  `faq.html`; a relative link 404s on a local `http.server`, which serves only the raw `.md`.
+  The link shows the FAQ as last pushed. Checked in the app: visible, clickable, no errors.
+* **Sean asked to remove the "traveller_magnus" site-title link** Primer puts at the top of
+  every page. New `_includes/head-custom.html` (overrides the theme's comment-only include)
+  adds `.markdown-body > h1:first-child { display: none; }` only when
+  `page.path == "faq.md"`; other Pages pages keep the header. Chosen over overriding
+  `_layouts/default.html`, because a broken layout copy would fail the Pages build that also
+  deploys the app. The CSS was checked on a copy of the live page (header hidden, FAQ title
+  first); **the Liquid condition is unverified until Sean pushes and Pages rebuilds**. If the
+  header still shows, check `page.path`. The footer's "Improve this page" GitHub link is kept
+  (Sean asked about the top link only).
 
 #### v0.21.0 — UPDATED WORLD IMAGES (opened 2026-12-07)
 
@@ -477,7 +534,7 @@ only, no code copied**.
   **Remaining lake loss** (not chased): mostly the first re-level after the pre-incision falling
   bed, where a raw hollow lower than a lake drains over its shore; plus E3's rerun lake model
   (smaller catchments once basins close).
-* **Lake area −10%: ACCEPTED for now (Sean, 2026-12-07), to confirm when he tests.**
+* **Lake area −10%: ACCEPTED for now (Sean, 2026-12-07), to confirm when he tests.** **Confirmed at −11% on the final code (Sean, 2026-12-11: "ok with 11% smaller"). Settled; v4 freezes with it at release.**
 * **Where v4 rivers end (measured 2026-12-07, `utilities/river_ends_check.js`, sites 1–2, share of
   land draining to sea / sheet edge / closed lake / dry basin):** hyd 9 (Mina VI, Grenville)
   mostly sea + edge, 0–9% closed lakes (Chongzuo 31–42%); **hyd 7 (Denjoy, Tinley Park,
@@ -546,7 +603,7 @@ only, no code copied**.
   after Navigator's E6a-E6c; Navigator has since ported them to its plate (E6d) and recorded
   the E1–E5 answers and plan differences in its plan §5 (DONE 2026-12-08; see "NAVIGATOR PORT"
   below, which also holds the rule for listing any further v4 change). Lake area −11% was "accepted for now, to confirm when he
-  tests"; it freezes with v4 at release.
+  tests"; **signed off by Sean 2026-12-11**, and it freezes with v4 at release.
 * **DRY WASHES, RULE A (Sean, 2026-12-07, after testing Tutin 18-J-1624; v4 still open before
   release).** Sean saw v4 rivers that "start and stop without going anywhere" (sheet and
   Navigator). Cause: the drawing threshold (0.6% of the sheet) ignores hydrographics, while lakes
@@ -795,6 +852,44 @@ gate for any terrain change. What exists now:
   M2 V + M1 V far companion) two P-Type worlds sit at 0.0199 AU, the same AU as the S-Type
   A-I, and in Jiangjiafan (18-I-0129) P-Type A-II shares A-I's 0.496 AU. Circumbinary worlds
   that close to the primary look wrong; not investigated.
+  **Investigated 2026-12-11 (read-only, nothing changed; Sector 18 MgT2E bottom-up, seed
+  TravellerMagnus):** these are Step 7 **anomalous worlds**, not circumbinary planets.
+  `mgt2e_stellar_engine.js` Step 7 puts every anomalous world on an existing primary slot's
+  exact `orbitId` (Trojan by design; Random, Eccentric, Inclined and Retrograde via the code's
+  "pick a random orbit from the primary's slots"), and Step 7b hard-codes `orbitType: 'P-Type'`
+  for all of them. `rules/mgt2e_data.js` has only the quantity and type tables, so neither
+  choice is in `rules/`. Counts: 200 anomalous worlds in 648 systems (Random 121, Eccentric 30,
+  Inclined 23, Retrograde 16, Trojan 10); **all 200 share their orbit with an S-Type world and
+  all 200 are P-Type**; 105 are in single-star systems; 53 have a companion inside their orbit,
+  so the P-Type branches (`mgt2e_world_engine.js`: orbit period, Hill sphere, preliminary
+  temperature, tidal lock; `determinePlanetEccentricity` +1) sum that companion's mass and
+  luminosity while the S-Type twin on the same orbit doesn't (e.g. Jiangjiafan A-II, K0 IV at
+  orbit 0.08). Toulon (18-N-1035) A-VI and A-IX are two more. **Open question for Sean:** where the
+  WBH places a non-Trojan anomalous world, and whether any anomalous world is P-Type. **Answered below; fix scheduled after v0.21.0 (Sean, 2026-12-11), open item 12.**
+  **WBH text (Sean's WBH bot, pasted 2026-12-11; WBH pp. 48-53, 108, 244; not in `rules/`, so
+  cite as Sean-supplied source, not RAW):** quantity and type tables as `rules/`. Random,
+  Eccentric, Inclined and Retrograde all use the **random orbit procedure**: in a multi-star
+  system assign the orbit to a random star or star pair with allowable orbits, then Orbit# =
+  2D-2 plus d10 as tenths (compact systems: the Referee may use spread as a multiplier, not
+  below 0.5); an unavailable result may be allowed or moved by ±1D, repeated, never below the
+  MAO or above 20.0. **Anomalous does not by itself make a world P-Type** (p. 50): it is P-Type
+  only when assigned to a star pair or orbiting outside several stars; then period and
+  temperature use the summed mass and luminosity of the interior stars (pp. 53, 108), and the
+  table's +1 per extra star directly orbited applies on top of the anomaly DM. Anomalous slots
+  join the star's orbit sequence before Step 8 and are filled in Step 8 (never Empty: roll
+  again); the terrestrial count rises by one per anomalous orbit, and past 13 terrestrials
+  each extra one adds a planetoid belt instead. Trojan: picks its slot with the placing-worlds
+  procedure after the other anomalous orbits; the slot can't be Empty (precedence inward,
+  outward, reroll); it is the less massive body, leads (1D 1-3) or trails (4-6) by 60°, and
+  shares its partner's Orbit#, eccentricity and inclination. **WBH silent:** what happens when
+  a rolled Orbit# equals an occupied one. Core Rulebook: none of this.
+  **Where the code differs (2026-12-11, read, not changed):** (1) non-Trojans reuse an existing
+  primary slot's exact `orbitId` instead of rolling 2D-2 + d10/10; (2) always the primary, never
+  a random star or pair; (3) always P-Type; (4) always a Terrestrial Planet built in Step 7b
+  outside Step 8, and no 13-terrestrial cap turning extras into belts (none found); (5) the
+  Trojan's slot is a uniform pick among primary slots, with no L4/L5 roll, and Step 7b sets
+  its eccentricity to 0 instead of its partner's. Fixing any of these changes newly generated
+  MgT2E systems that have anomalous worlds (about 1 in 6 roll 10+); saved systems keep their data.
 
 #### ANONYMOUS USAGE COUNTER (rulings, Sean, 2026-12-05) — BUILT AND DEPLOYED 2026-12-05
 
@@ -1543,6 +1638,98 @@ for canonical OTU systems as ordinary **T5** systems.
 9. [ ] **The 2026-11-19 MgT2E editor bug report (K7 V system, hex 0708):** both bugs are fixed
    (Derived Properties in v0.19.0.1; the ring build-up in v0.19.0). Replying to the user is
    Sean's — ask whether it has been sent before mentioning it again.
+10. [ ] **Player terrain editing on the regional map (future; recorded 2026-12-10, after
+    v0.21.0 ships).** Players reshape a world: raise or lower ground, add or remove water, paint
+    biomes (forest, snow and so on), with the change shown on the world image too and saved in
+    the `.json`. Investigated read-only on 2026-12-10; Sean chose this approach (option A) over a
+    paint overlay, per-world knobs or doing nothing. Nothing is built and no ruling is made yet.
+    * **The design:** each edit is a small vector stroke on the body, in sphere coordinates
+      (`{tool, lat, lon, radiusKm, amount}`), never a pixel raster (MBs per window; the chunked
+      save's size wall). Stored as an optional `state.terrainEdits["<body name>"]` on the hex
+      state, so it saves and autosaves whole like places (spec §8). Absent means no edits; it
+      must never join `HEX_VIEW_STATE_KEYS`; key by body name, never `orbitId`.
+    * **Where it hooks in:** one new module (e.g. `js/terrain_edits.js`) loaded before both
+      `terrain_field.js` and `planet_renderer.js`, guarded `if (window.TerrainEdits)` because
+      `verify_field_v1.html` loads the renderer alone. Both tiers already read one height
+      function of a sphere point (`planet_renderer.js` `_continentHeight`/`_remapHeight`;
+      `terrain_field.js` `buildRegional` `baseH`), so a stroke applied there reaches the world
+      image, the flat maps, the orbital globe, the locator preview, the regional sheet and every
+      export through the shared pipeline (spec §6). On the regional map apply it before erosion
+      and hydrology, so rivers and lakes respond.
+    * **Phases:** (1) height and water strokes on both tiers; (2) painted biomes. Forest and
+      similar do not exist yet: the world image has no biomes, and each new one needs the four
+      parts of spec §4.1 plus a twin colour in `planet_renderer.js` (spec §5).
+    * **Must hold:** a body with no edits renders byte-identically (the 30-image proof, spec §3.2,
+      and `regional_baseline --compare`); every renderer loop needs the hook, so check them all
+      (hemisphere, sinusoidal, Mercator, Mollweide, diamond, approach view, `buildGlobalPreview`).
+      Record seed and field version on the edit layer and show staleness as pins did (spec §8);
+      store water and biome edits as targets ("water here"), not offsets, so they survive a
+      World Look upgrade.
+    * **Known limits:** the flat world map is 800 px (~50 km/px on a size-8 world), so edits under
+      ~50 km show only on the globe and the regional map. The world image draws no lakes (spec
+      §1), so a regional lake shows there only if painted as water. A regional render takes
+      seconds, so painting needs a quick overlay while dragging and a full render on release.
+    * **Questions for Sean before building, one at a time:** (a) must Navigator show edited
+      terrain (it draws from the master seed, so it needs the same stroke logic in C#, done in a
+      Navigator session)? (b) is "no edits under ~50 km on the flat world map" acceptable?
+      (c) may a biome be painted anywhere, or only where the world could plausibly support it
+      (art, not a rule)? (d) is undo for painting needed in phase 1 (pins take no snapshot,
+      spec §8)?
+11. [ ] **Hex-map world editor (future; recorded 2026-12-11).** A Traveller-style hex map of a
+    world, one symbol per hex (like travellerworlds.com), that players can edit from a fixed
+    symbol list. Investigated read-only on 2026-12-11. Nothing is built and the questions
+    below are not ruled yet.
+    * **Sean's direction so far:** the hex map is **one more projection** beside Sinusoidal,
+      Mercator, Mollweide, Diamond and the globe. A player may choose it as a world's **final
+      map**, the one they see and export, and never look at a realistic map. **No other
+      projection is blocked or replaced.** For now, hex edits and item 10's painting share
+      **one edit layer** (the same optional `state.terrainEdits["<body name>"]`, the same
+      height hook), so the feature is built once with two ways to enter edits.
+    * **How it works:** the hex view is **derived** from the world's current terrain (each cell
+      classified from the field), so it starts as a faithful hex version of the realistic map.
+      Only the cells a player changes are saved. Absent means no edits; never join
+      `HEX_VIEW_STATE_KEYS`; key by body name, never `orbitId`.
+    * **Phases, each usable on its own:** (1) read-only hex projection: no field change, so no
+      versioning risk; (2) editing and saving cells, shown on the hex view only, which is all a
+      hex-only player needs; (3) feeding the edits into the realistic renderers and the regional
+      map, so their coasts and mountains follow the hex map. Phase 3 is the item 10 hook and
+      carries all of item 10's "must hold" rules (byte-identical unedited bodies, every renderer
+      loop, before erosion and hydrology).
+    * **What exists today:** nothing. `_drawHexGrid` (`planet_renderer.js`) only strokes
+      outlines in screen space on Sinusoidal and Diamond; a cell has no address and no point on
+      the sphere. The editor needs real sphere-anchored cells. `traveller_worlds_importer.js`
+      imports system data only, not maps. Scale is ~1,000 km per hex (`rules/t5_data.js`
+      Tz `MAP`), so a 120–220 km regional sheet sits inside one hex.
+    * **Also needed:** an optional per-world "which map is final" setting (absent = as today);
+      exporters put the hex image where the flat map goes, gated at generation time (spec §7).
+    * **Known risk:** in phase 3, hex-shaped edits make hex-shaped coasts unless they are
+      blended into smooth targets with the seeded detail kept inside each hex.
+    * **Rulings (Sean, 2026-12-11):**
+      * **Manual editing always wins.** Painted water beats the Hydrographics digit: the map
+        shows what the player painted, even where it disagrees with Hydro.
+      * **Navigator must show edited worlds.** The same edit logic is needed in C#, built in a
+        Navigator session (never from Magnus). This also answers item 10 (a).
+      * **The 20-triangle layout.** The hex map is the classic Traveller world map: the sphere
+        as an icosahedron, unfolded into five points top and bottom around a zigzag band, each
+        triangle filled with hexes. Chosen over a flat grid laid on a flat map.
+    * **Still open, one at a time:** (a) the symbol list: Sean will provide it (it resembles
+      T5's world-map terrain types, which `rules/` does not hold in full, so never fill it from
+      memory); (e) how many hexes run along each triangle edge for each Size digit: `rules/`
+      has no such table (checked 2026-12-11), so it comes from Sean, not memory.
+12. [ ] **MgT2E anomalous worlds to the WBH (after v0.21.0; Sean, 2026-12-11).** Every Step 7
+    anomalous world shares an existing slot's orbit, orbits the primary and is P-Type; the WBH
+    rolls a fresh Orbit#, picks a random star or pair, and makes it P-Type only around a pair.
+    The WBH text, the five code differences and the counts are under "ORRERY: BODIES NEVER
+    OVERLAP" in §0.0.D ("Seen in passing"). **Ruling: fix after v0.21.0 ships, not in it.**
+    Still open, one at a time: what to do when a rolled Orbit# lands on an occupied one (WBH
+    silent), and the order to fix the five differences.
+13. [ ] **T5 moons sharing an orbit letter: spread them in the orrery (after v0.21.0; Sean,
+    2026-12-11).** T5 is silent on two satellites in one letter, so the engine keeps them as rolled
+    (no house rule). Display-only: in `js/system_viewer.js` `_moonSlots`, moons with the same `ring`
+    slot get distinct drawn rings (like `drawPd`), never printed or exported as data. Test case
+    18-A-0306 Dazhuang V-b/V-c (both S; T5 macro, seed TravellerMagnus, subsectors A-B); rerun
+    `orrery_overlap_check` for T5 after. Changelog item 10's "moons never overlap" is not yet true
+    for this T5 case in v0.21.0.
 
 #### v0.18.3 — RULINGS AND AS-BUILT (Sean, 2026-11-14)
 

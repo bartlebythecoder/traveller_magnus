@@ -276,6 +276,26 @@
             });
         }
 
+        // Phase 4's moon pass (generateAtmospherics) puts a processed copy of each moon of a
+        // non-candidate world (a gas giant) back in its moons list. A moon mainworld picked in
+        // Phase 3 (the System Editor seeds one, by _mainworldRef) was then no longer the object in
+        // the tree: Phase 5 wrote the hex's mainworld record onto the stale one, which lost Sa and
+        // Ea (v0.21.0 Tier 3, 2026-12-11). Point sys.mainworld at the tree's copy, which holds
+        // everything the stale one did plus Phase 4's results.
+        if (sys.mainworld) {
+            let inTree = null, sameId = null;
+            const _find = (list) => (list || []).forEach(b => {
+                if (b === sys.mainworld) inTree = b;
+                else if (sys.mainworld._id != null && b._id === sys.mainworld._id) sameId = b;
+                _find(b.moons);
+            });
+            _find(sys.worlds);
+            if (!inTree && sameId) {
+                tResult('Mainworld Re-link', `${sameId.name || sameId._id}: tree copy after Phase 4`);
+                sys.mainworld = sameId;
+            }
+        }
+
         // =================================================================
         // PHASE 5: SOCIAL SWEEPS
         // =================================================================

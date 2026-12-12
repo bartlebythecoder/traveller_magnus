@@ -708,12 +708,15 @@ system.
 
 **Settings → Visual Options → World Image Generation** affects every world rendered afterwards:
 
-- **Terrain Model** — choose **Tectonic** (the default) or **Classic**; on Tectonic,
-  **Corrected regional terrain** sits under it. See [Classic vs Tectonic](#classic-vs-tectonic) below.
-- **Use Climate Codes** — Tectonic only; on for new maps, off for maps saved before v0.18.2.
+- **World Look** — which version of the terrain this map is drawn with. New maps start on the
+  current look; an older map keeps its own until you upgrade it. See
+  [World looks](#world-looks) below.
+- **Use Climate Codes** — v2 and v3 maps only; on for new maps, off for maps saved before v0.18.2.
+  On v4 climate codes are always on and the box is hidden.
   See [Do trade or climate codes change a world image?](#do-trade-or-climate-codes-change-a-world-image) below.
-- **Continental Definition** (default 0.55) — how sharply land masses separate from ocean
-- **Coastline Complexity** (default 0.45) — how intricate the coastlines are
+- **Advanced** (folded away):
+  - **Continental Definition** (default 0.55) — how sharply land masses separate from ocean
+  - **Coastline Complexity** (default 0.45) — how intricate the coastlines are
 
 ### Going closer
 
@@ -785,8 +788,8 @@ of the framing, so magnifying the window changed almost nothing you could see.
 
 Because it could not do anything, and the box says which reason applies:
 
-- **"Not available on Classic world images"** — the hydrology pass only runs on Tectonic terrain,
-  so choose **Tectonic** under **Terrain Model**.
+- **"Not available on the v1 Classic world look"** — rivers and lakes need a Tectonic look, so
+  upgrade the map under **World Look** (see [World looks](#world-looks)).
 - **"This world has no surface water"** — hydrographics 0. There is nothing to drain.
 
 ### Where are the cities, roads and starports?
@@ -797,37 +800,46 @@ add them as **Places** (see
 [question 15](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)). Roads and street
 grids are not drawn.
 
-### Classic vs Tectonic
+### World looks
 
-**Settings → Visual Options → World Image Generation → Terrain Model** picks how
-terrain is generated, and applies to world images and regional maps alike:
+**Settings → Visual Options → World Image Generation → World Look** picks which version of the
+terrain a map is drawn with, for world images and regional maps alike. Each look is numbered:
 
-- **Classic** — the original terrain. Every world looks exactly as it always has.
-- **Tectonic** — a plate model, producing linear mountain ranges, trenches and rift valleys. It also
-  brings green vegetation to warm, wet, breathable worlds and a distinct cold-desert palette to
-  frozen dry ones, and it is the only model on which rivers and lakes can be drawn.
+- **v1 Classic** — the original terrain. Every world looks exactly as it always has, and there are
+  no rivers or lakes.
+- **v2 Tectonic** (v0.18) — a plate model, producing linear mountain ranges, trenches and rift
+  valleys. It also brings green vegetation to warm, wet, breathable worlds and a distinct
+  cold-desert palette to frozen dry ones, and adds rivers and lakes to regional maps.
+- **v3 Tectonic (corrected)** (v0.19.0.2) — v2 with regional maps drawn from the same terrain as
+  the world image, so coastlines, seas and land line up; lakes stay in their basins, and suggested
+  sites keep off snow and polar ice. World images look the same as on v2.
+- **v4 Flowing rivers** (v0.21.0) — v3 with rivers that always run downhill, never climbing over
+  a ridge. How far they get depends on the world's hydrographics, as on Earth: on a wet world
+  rivers cut gaps through the hills and run on to the sea (through lakes on the way), while on a
+  dry one they can end in a salt flat or a lake with no outlet. No lake stands above its shore.
+  Climate codes are always on, and an MgT2E world tidally locked to its star is split into Baked,
+  Twilight and Frozen sides (see below). Lakes are somewhat smaller than on v3; world images change
+  only where climate codes apply or on those locked MgT2E worlds. This is the current look. How rivers and lakes are made, and the
+  decisions behind v4, are explained in [river_faq.md](river_faq.md).
 
 World images are never stored — they are recomputed from the seed every time you look at one — so
-changing the model changes every world on the map. That is exactly why the setting exists:
-**Classic is frozen**, so a map built before this feature arrived looks identical until you
-choose otherwise — such a file reopens with **Classic** already selected, whatever your default. The
-choice is saved with the map rather than with the browser, so a file always reopens under the
-model it was saved with, and a new map starts on Tectonic.
+changing the look changes every world on the map. That is why the look is saved with the map
+rather than with the browser: a file always reopens on the look it was saved with, and a map
+saved before v0.18 reopens on **v1 Classic**. **A released look never changes**, so a map stays
+exactly as you left it.
 
-### What does Corrected regional terrain change?
-
-It makes regional maps match the world image you opened them from, so coastlines, seas and land
-line up. New maps have it on. Maps saved before v0.19.0.2 open with it off, so their regional maps
-stay as they were. Tick it unless you have places (or converted pins) on an older map that you want
-to keep looking the same — toggling it rebuilds the regional terrain underneath them and flags
-existing places with **⚠**. World images are not affected.
+A new map starts on the current look, and only the current look is offered for it. An older map
+offers its own look and the current one, with an **Upgrade** button. Upgrading asks first, because
+it redraws every world on the map and rebuilds the ground under any places, which are then marked
+with **⚠**. Until you save, you can switch the map back to the look it was opened with.
 
 ### Do trade or climate codes change a world image?
 
 Trade codes do not. Codes such as De, Ic, Wa and Va come from the same Size, Atmosphere and
 Hydrographics digits the image is drawn from, so the image already agrees with them.
 
-Climate codes can, for **T5 worlds on Tectonic** with **Use Climate Codes** ticked. T5 records no
+Climate codes can, for **T5 worlds on Tectonic** with **Use Climate Codes** ticked (always, on
+v4). T5 records no
 temperature, so without the box every T5 world is drawn as Temperate. With it, the world's climate
 code stands in: **Tr** or **Ho** draws it Hot (almost no polar caps), **Tu** or **Co** Cold (large
 caps), and **Fr** Frozen (any seas frozen solid).
@@ -841,12 +853,21 @@ a desert survey, one on the Frozen side an ice survey. **Lk** (locked) moons are
 satellites no Twilight Zone. Other editions
 already draw from their own temperatures, so the box does not change their climates.
 
+On the **v4** look, an **MgT2E** planet tidally locked 1:1 to its star (a twilight-zone world;
+MgT2E has no trade code for it) with an atmosphere is split the same way, but its twilight band is
+worked out from the world itself, following the World Builder's Handbook: the Baked Lands start
+where the star's disk, raised by the air's refraction, stops setting (about 1° past the
+terminator for an Earth-like world), and the Frozen Lands start where astronomical twilight ends
+on the far side (about 19° for an Earth-like world, wider for a warm, low-gravity or large world,
+narrower for a cold, dense or small one). Moons locked to their planet are not split, and maps on
+v1 to v3 never split MgT2E worlds.
+
 The box also stops a frozen world that has an atmosphere, in any edition, from being drawn with
 craters; craters are kept for airless worlds.
 
 The box is saved with the map. A map saved before v0.18.2 reopens with it unticked, so its worlds
-look exactly as they did; a new map starts with it ticked. It is greyed out under Classic, which
-never uses trade or climate codes.
+look exactly as they did; a new map starts with it ticked. It is hidden on a **v1 Classic** map,
+which never uses trade or climate codes.
 
 ### Do regional maps appear in exports?
 
@@ -867,7 +888,7 @@ visible places included, and GM-only places left out unless **Show GM-only place
 ### One of my places has turned amber (⚠)
 
 The terrain underneath that place has changed since it was set down — either the map's **Generation
-Seed** changed, or **Corrected regional terrain** was toggled. A place stores a latitude and
+Seed** changed, or the map's **World Look** was changed. A place stores a latitude and
 longitude rather than a picture, and the surface is rebuilt from the seed every time you view it, so
 the coordinates are still valid while the ground beneath them no longer looks the same. Hover the
 place in the list for the exact reason, then edit it to move it (saving new coordinates re-anchors

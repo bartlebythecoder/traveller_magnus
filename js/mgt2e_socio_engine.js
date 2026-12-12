@@ -159,9 +159,14 @@
      */
     function mainworldTradeCodes(w) {
         const calculated = calculateMgT2ETradeCodes(w);
-        return (typeof resolveExpandTradeCodes === 'function')
+        const codes = (typeof resolveExpandTradeCodes === 'function')
             ? resolveExpandTradeCodes(calculated, [['Sa']])
             : calculated;
+        // The user-added Earth-like code (Ea) is kept in every trade-code mode (Sean, 2026-12-10)
+        if (typeof expandKeepsEarthlikeCode === 'function' && expandKeepsEarthlikeCode() && !codes.includes(EARTHLIKE_CODE)) {
+            codes.push(EARTHLIKE_CODE);
+        }
+        return codes;
     }
 
     /**

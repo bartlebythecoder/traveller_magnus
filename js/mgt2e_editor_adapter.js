@@ -103,6 +103,17 @@
         return snap;
     }
 
+    // A hand-set life profile (typed in the hex editor, or pinned by an Earth-like expand) is a
+    // manual field: generateBiospherics makes every roll, then puts the seeded profile back
+    // (runBody in mgt2e_world_engine.js). It only can when the seed carries the value, so it is
+    // copied from _raw whenever the body's own _manualFields lists it. A rolled profile is not
+    // seeded: it is re-rolled, as before.
+    function _mgt2eLifeSeed(raw, manualFields) {
+        if (!raw || !Array.isArray(manualFields) || !manualFields.includes('lifeProfile')) return {};
+        if (typeof raw.lifeProfile !== 'string' || !/^[0-9A-F]{4}$/i.test(raw.lifeProfile)) return {};
+        return { lifeProfile: raw.lifeProfile };
+    }
+
     window.SystemEditorAdapters = window.SystemEditorAdapters || {};
     window.SystemEditorAdapters.MgT2E = {
         detect(stateObj) {
@@ -183,6 +194,7 @@
                     ...uwpLock,
                     ...rotFields,
                     ...ggPhysFields,
+                    ..._mgt2eLifeSeed(b._raw, b._manualFields),
                     orbitId:       b.orbitId != null ? b.orbitId : null,
                     au:            b.orbitId != null ? (SE().orbitIdToAU(b.orbitId) ?? b.au ?? 1.0) : (b.au ?? 1.0),
                     orbitalRadius: b.orbitId != null ? (SE().orbitIdToAU(b.orbitId) ?? b.au ?? 1.0) : (b.au ?? 1.0),
@@ -211,6 +223,7 @@
                             uwp:          m.uwp  || null,
                             ...mUwpLock,
                             ...mRotFields,
+                            ..._mgt2eLifeSeed(m._raw, m._manualFields),
                             isMainworld:  !!m.isMainworld,
                             // Only written when true, so untouched moons save exactly as before.
                             ...(m.editorAdded && { editorAdded: true }),
@@ -230,8 +243,18 @@
 
         run(hexId, seedSys, stateObj) {
             let newSys = null;
-            if (typeof MgT2EBottomUpGenerator !== 'undefined') {
-                newSys = MgT2EBottomUpGenerator.generateSystem(hexId, seedSys);
+            // The user-added Earth-like code (Ea) is not a rules code, so a regeneration would
+            // drop it. Keep it when the mainworld had it, the way an expand does; this opens the
+            // Ea session in keep-the-code-only form (no orbit steering, no profile pinning: a
+            // pinned profile is kept as a manual field, above).
+            const keepEa = typeof beginExpandEarthlike === 'function';
+            if (keepEa) beginExpandEarthlike(null, stateObj.mgt2eData, false);
+            try {
+                if (typeof MgT2EBottomUpGenerator !== 'undefined') {
+                    newSys = MgT2EBottomUpGenerator.generateSystem(hexId, seedSys);
+                }
+            } finally {
+                if (keepEa && typeof endExpandEarthlike === 'function') endExpandEarthlike();
             }
             if (newSys) {
                 SE().clearSystemData(stateObj);

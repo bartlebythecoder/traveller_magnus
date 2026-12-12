@@ -150,6 +150,12 @@
             WorldEngine.generateBiospherics(sys, mainworldBase);
         }
 
+        // Earth-like expand (Ea): pin the life profile the user typed in the expand dialog
+        const earthlike = (typeof expandEarthlike === 'function') ? expandEarthlike() : null;
+        if (earthlike && WorldEngine && WorldEngine.pinMainworldLifeProfile) {
+            WorldEngine.pinMainworldLifeProfile(sys, earthlike.lifeProfile);
+        }
+
         // =================================================================
         // PHASE 6: SUBORDINATE SOCIAL SWEEP
         // =================================================================

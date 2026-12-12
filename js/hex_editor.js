@@ -755,7 +755,12 @@ function populateEditorAccordions(stateObj) {
                             const _phName  = (w.name || '').replace(/"/g, '&quot;');
                             const _phSize  = Number(w.size ?? 0).toString(16);
                             const _phUwp   = (w.uwpSecondary || w.uwp || '').replace(/"/g, '&quot;');
-                            html += `<button data-action="open-ph" data-ph-atm="${_phAtm}" data-ph-hydro="${_phHydro}" data-ph-temp="${_phTemp}" data-ph-temp-k="${_phTempK}" data-ph-name="${_phName}" data-ph-size="${_phSize}" data-ph-uwp="${_phUwp}" data-ph-seed-fb="w${realWidx}" style="margin-top:6px;width:100%;padding:4px 8px;background:transparent;border:1px solid #45a29e88;color:#66fcf1;cursor:pointer;font-family:'Share Tech Mono','Courier New',monospace;font-size:10px;letter-spacing:0.06em;border-radius:3px;">◎ &nbsp;VIEW WORLD IMAGE</button>`;
+                            // A star-locked world's twilight band (v0.21.0, drawn at field version 4).
+                            const _phStars = (stateObj.mgtSystem && stateObj.mgtSystem.stars) || [];
+                            const _phTzb   = (window.MgT2EMath && MgT2EMath.twilightBand)
+                                ? MgT2EMath.twilightBand(w, _phStars[w.parentStarIdx ?? 0] || _phStars[0]) : null;
+                            const _phTzbAttr = _phTzb ? ` data-ph-tzb="${_phTzb.brightDeg},${_phTzb.darkDeg}"` : '';
+                            html += `<button data-action="open-ph" data-ph-atm="${_phAtm}" data-ph-hydro="${_phHydro}" data-ph-temp="${_phTemp}" data-ph-temp-k="${_phTempK}" data-ph-name="${_phName}" data-ph-size="${_phSize}" data-ph-uwp="${_phUwp}"${_phTzbAttr} data-ph-seed-fb="w${realWidx}" style="margin-top:6px;width:100%;padding:4px 8px;background:transparent;border:1px solid #45a29e88;color:#66fcf1;cursor:pointer;font-family:'Share Tech Mono','Courier New',monospace;font-size:10px;letter-spacing:0.06em;border-radius:3px;">◎ &nbsp;VIEW WORLD IMAGE</button>`;
                         }
                     }
 
@@ -2253,6 +2258,10 @@ function openWorldImagePanel() {
         // A T5 mainworld's codes live on t5Data; its climate code stands in
         // for the temperature T5 does not record (v0.18.2, Tectonic only).
         tradeCodes:    src.tradeCodes || [],
+        // An MgT2E star-locked mainworld's twilight band (v0.21.0, field version 4).
+        tzBand:        (src === stateObj.mgt2eData && window.MgT2EMath && MgT2EMath.twilightBand)
+            ? MgT2EMath.twilightBand(src, ((stateObj.mgtSystem && stateObj.mgtSystem.stars) || [])[src.parentStarIdx ?? 0]
+                                         || ((stateObj.mgtSystem && stateObj.mgtSystem.stars) || [])[0]) : null,
     };
 
     const worldName = worldData.name || editingHexId;
@@ -2627,6 +2636,8 @@ function setupHexEditor() {
         const phUwp    = btn.dataset.phUwp || '';
         // Space-separated trade codes; only the T5 buttons write them (v0.18.2).
         const phTc     = (btn.dataset.phTc || '').split(/\s+/).filter(Boolean);
+        // An MgT2E star-locked world's twilight band, "bright,dark" in degrees (v0.21.0).
+        const phTzb    = (btn.dataset.phTzb || '').split(',').map(Number);
 
         if (!phTemp && phTempK > 0 && window.PlanetRenderer) {
             phTemp = PlanetRenderer.tempBandFromKelvin(phTempK);
@@ -2641,6 +2652,7 @@ function setupHexEditor() {
             size:          phSize,
             uwp:           phUwp,
             tradeCodes:    phTc,
+            tzBand:        phTzb.length === 2 && phTzb.every(isFinite) ? { brightDeg: phTzb[0], darkDeg: phTzb[1] } : null,
         };
 
         const label = phName || editingHexId;

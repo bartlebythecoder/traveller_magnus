@@ -419,7 +419,10 @@ const PlanetRenderer = (() => {
     const _CLIMATE_CODE_BAND = { Tr: 'hot', Ho: 'hot', Tu: 'cold', Co: 'cold', Fr: 'frozen' };
     // Tectonic AND the map's Use Climate Codes box. Also gates the no-craters
     // rule for ice worlds with air in _buildPalette (Sean, 2026-11-09).
+    // Field version 4 and up: always on, the box hidden (Sean, 2026-12-07).
+    // KEEP IDENTICAL to climateCodesOn() in terrain_render.js.
     function _climateCodesOn() {
+        if (_fieldVersion >= 4) return true;
         return _fieldVersion >= 2 && typeof window !== 'undefined' && window.terrainClimateCodes === true;
     }
     function _tempStrOf(worldData) {
@@ -453,11 +456,19 @@ const PlanetRenderer = (() => {
     //
     // KEEP IDENTICAL to tzSplit()/tzWeights() in terrain_render.js.
     const _TZ_SX = -Math.SQRT1_2, _TZ_SZ = -Math.SQRT1_2;  // star point, world space
+    //
+    // MgT2E (v0.21.0, Sean 2026-12-07, field version 4 only): a planet locked
+    // 1:1 to its star has no trade code, so its builder passes `tzBand`
+    // ({brightDeg, darkDeg}, MgT2EMath.twilightBand). Same zones and the same
+    // exclusions, but the edges are off-centre: Baked starts brightDeg into
+    // the star side, Frozen darkDeg into the far side. Each fades in over half
+    // the twilight width (at least 1°), an art choice, not a rule.
     function _tzSplit(worldData) {
         if (!_climateCodesOn()) return null;
         const tc = worldData.tradeCodes;
         const codes = Array.isArray(tc) ? tc : (typeof tc === 'string' ? tc.split(/[\s,]+/) : []);
-        if (codes.indexOf('Tz') < 0) return null;
+        const band = (codes.indexOf('Tz') < 0 && _fieldVersion >= 4) ? _tzBandOf(worldData) : null;
+        if (codes.indexOf('Tz') < 0 && !band) return null;
         const atm   = _parseStat(worldData.atmosphere);
         const hydro = _parseStat(worldData.hydrographics);
         const tempK = worldData.temperatureK || 0;
@@ -465,6 +476,7 @@ const PlanetRenderer = (() => {
         if (hydro === 15 || (hydro === 0 && tempK > 1000)) return null;          // molten
         if (hydro > 0 && ((tempK > 0 && tempK < 223)
                           || (tempK === 0 && _tempStrOf(worldData).includes('frozen')))) return null;  // all ice
+        if (band) return { band, wet: hydro > 0 };
         // Radius from the size code, the same formula as the regional sheet
         // (terrain_frame.js sheetSetup) and T5's own diameter (Size x 1,600 km).
         const radiusKm = Math.max(400, _parseStat(worldData.size) * 800);
@@ -474,10 +486,26 @@ const PlanetRenderer = (() => {
     // Weights of the Baked and Frozen zones at world-space point (wx, ·, wz);
     // the Twilight weight is what is left. `a` is the angular distance from
     // the terminator great circle, + toward the star.
+    // The MgT2E band in radians, or null when the world carries none.
+    function _tzBandOf(worldData) {
+        const b = worldData.tzBand;
+        if (!b || !(b.brightDeg >= 0) || !(b.darkDeg >= b.brightDeg)) return null;
+        const R = Math.PI / 180, cap = Math.PI / 2;
+        const ramp = Math.max(1, (b.darkDeg - b.brightDeg) / 2) * R;
+        const bake = Math.min(cap, b.brightDeg * R), freeze = Math.min(cap, b.darkDeg * R);
+        return { bakeLo: bake, bakeHi: Math.min(cap, bake + ramp),
+                 freezeLo: freeze, freezeHi: Math.min(cap, freeze + ramp) };
+    }
     function _tzWeights(split, wx, wz) {
         let d = wx * _TZ_SX + wz * _TZ_SZ;
         d = d > 1 ? 1 : (d < -1 ? -1 : d);
         const a  = Math.asin(d);
+        if (split.band) {
+            const b = split.band;
+            const ramp = (x, lo, hi) => { if (x <= lo) return 0; if (x >= hi) return 1;
+                                          const t = (x - lo) / (hi - lo); return t * t * (3 - 2 * t); };
+            return { baked: ramp(a, b.bakeLo, b.bakeHi), frozen: ramp(-a, b.freezeLo, b.freezeHi) };
+        }
         const lo = split.halfRad - split.blendRad / 2, hi = split.halfRad + split.blendRad / 2;
         const ss = x => { if (x <= lo) return 0; if (x >= hi) return 1;
                           const t = (x - lo) / (hi - lo); return t * t * (3 - 2 * t); };

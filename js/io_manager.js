@@ -617,9 +617,9 @@ function applyLoadedSettings(settings) {
     // every world in every map saved before v0.18 -- the exact outcome the
     // version flag exists to prevent.
     window.terrainFieldVersion = s.terrainFieldVersion ?? 1;
-    // Show the file's model on the Tectonic/Classic radios without the "model
+    // Show the file's look on the World Look picker without the "look
     // changed" toast a change event would raise -- nothing changed, a file was
-    // opened. syncTerrainModelControl sets both radios and the Corrected box.
+    // opened.
     if (typeof window.syncTerrainModelControl === 'function') {
         window.syncTerrainModelControl({ loaded: true });
     }

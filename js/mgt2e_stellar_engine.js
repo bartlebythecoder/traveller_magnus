@@ -1048,7 +1048,11 @@
 
         const tw = sys.totalWorlds;
         const primaryMAOEarly = primary.mao || 0.01;
-        const useMethod4 = mainworldBase != null && isMainworldInHZ(mainworldBase);
+        // Earth-like expand (Ea, Sean 2026-12-10): the mainworld is treated as in the HZ, and
+        // the baseline it anchors to is moved to the HZ centre once Method 4 has made its rolls.
+        const _earthlike = (mainworldBase != null && typeof expandEarthlike === 'function') ? expandEarthlike() : null;
+        const useMethod4 = mainworldBase != null && (isMainworldInHZ(mainworldBase) || !!_earthlike);
+        if (_earthlike) tResult('Earth-like (Ea)', 'mainworld steered to the habitable-zone centre', 'Expand dialog');
         tSection('Baseline Orbit Calculation');
 
         let baselineOrbit;
@@ -1069,6 +1073,10 @@
             const result = applyHzcoDeviation(sys.hzco, hzDeviation);
             baselineOrbit = result.orbit;
             writeLogLine(`Baseline Orbit Formula: ${result.formula} = ${baselineOrbit.toFixed(3)}`);
+            if (_earthlike) {
+                baselineOrbit = sys.hzco;
+                writeLogLine(`Earth-like (Ea): baseline moved to HZCO ${baselineOrbit.toFixed(3)}`);
+            }
 
         } else if (baselineNumber >= 1 && baselineNumber <= tw) {
             // Method 1: Standard — BN is between 1 and Total Worlds.
@@ -1448,6 +1456,27 @@
                 }
             }
             tResult('targetIdx Override', `Slot ${targetIdx} at Orbit ${slots[targetIdx]?.orbitId.toFixed(3)}`, `mainworld anchored at temperature orbit ${mainworldTargetOrbit.toFixed(3)}, not baseline ${baselineOrbit.toFixed(3)}`);
+        }
+
+        // Earth-like expand (Ea): the slot nearest the baseline can still be a whole spread step
+        // from the HZ centre, outside the Temperate band. Move the mainworld's slot onto HZCO when
+        // that keeps it between its primary-star neighbours and outside every forbidden zone, so
+        // the order of the primary's orbits never changes.
+        if (_earthlike && slots.length > 0 && slots[targetIdx] && slots[targetIdx].parentStarIdx === 0) {
+            const anchor = slots[targetIdx];
+            const primarySlots = slots.filter(s => s.parentStarIdx === 0);
+            const pos = primarySlots.indexOf(anchor);
+            const prev = pos > 0 ? primarySlots[pos - 1].orbitId : (primary.mao || 0.01);
+            const next = pos < primarySlots.length - 1 ? primarySlots[pos + 1].orbitId : Infinity;
+            const inFZ = (sys.forbiddenZones || []).some(fz => sys.hzco >= fz.min && sys.hzco <= fz.max);
+            if (sys.hzco > prev && sys.hzco < next && !inFZ) {
+                tResult('Earth-like (Ea) anchor', `Slot moved ${anchor.orbitId.toFixed(3)} → HZCO ${sys.hzco.toFixed(3)}`, 'Expand dialog');
+                anchor.orbitId = sys.hzco;
+                slots.sort((a, b) => a.orbitId - b.orbitId);
+                targetIdx = slots.indexOf(anchor);
+            } else {
+                tResult('Earth-like (Ea) anchor', `Kept at ${anchor.orbitId.toFixed(3)}: HZCO ${sys.hzco.toFixed(3)} ${inFZ ? 'is in a forbidden zone' : 'is past a neighbouring orbit'}`, 'Expand dialog');
+            }
         }
 
         // 7. Anomalous Worlds (MgT2E Step 7 — after slot allocation, before world placement)

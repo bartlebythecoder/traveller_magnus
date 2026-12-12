@@ -699,8 +699,11 @@ const TerrainFrame = (() => {
         // river cannot end up sitting on a ridge.
         let riverLocal = null;
         if (f.flow && window.TerrainRivers) {
+            // Dry washes are a version 4 look (Sean's Rule A, 2026-12-07);
+            // older looks draw every channel as a river, exactly as before.
             riverLocal = TerrainRivers.linesFromField(f,
-                { seaLevelM: o.planetReliefM * o.seaLevel });
+                { seaLevelM: o.planetReliefM * o.seaLevel,
+                  dryWashes: !!(o.ctx && o.ctx.fieldVersion >= 4) });
         }
 
         const out = TerrainRender.shade(f, o.ctx, {
@@ -729,6 +732,10 @@ const TerrainFrame = (() => {
             TerrainRivers.drawLocal(plate.getContext('2d'), riverLocal, {
                 shallow: wc.shallow, deep: wc.deep,
                 widthScale: Math.max(1, plate.width / 700),
+                // Version 4 sizes each river by its catchment, in metres on
+                // the ground; older looks keep the sheet-relative widths.
+                metresPerPx: (o.ctx && o.ctx.fieldVersion >= 4) ? f.metresPerPx : 0,
+                cellKm2: (o.ctx && o.ctx.fieldVersion >= 4) ? (f.metresPerPx / 1000) * (f.metresPerPx / 1000) : 0,
             });
         }
         if (o.labels) _drawLabels(plate, f, out, o);

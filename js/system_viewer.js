@@ -134,6 +134,137 @@ const SystemViewer = (() => {
         return _growBodies ? Math.max(1, _viewZoom) : 1;
     }
 
+    // ── No-overlap ring layout (2026-12-08, Sean: "We should never have systems
+    // that look like this. Those bodies are overlapping one another!") ───────
+    // The log scale puts orbits wherever log(1 + AU) says, but bodies are drawn at
+    // fixed pixel sizes (plus their moons and rings), so tight systems — every
+    // late M dwarf, whose whole system fits inside 0.03 AU — piled their worlds
+    // on top of each other and on the star. Zooming never helped: orbits and
+    // bodies grow by the same factor. Display only: AU, periods and the data are
+    // untouched; only where each ring is DRAWN moves.
+    //
+    // In the log view each orbit is pushed out until it clears the one inside it
+    // by both bodies' reach (disc, mainworld ring, moons, rings) plus a gap, and
+    // the first clears the star. Rings that far apart can't overlap at any orbital
+    // angle. If that layout would overflow the view, the bodies (not the star) are
+    // scaled down by _bodyFit until it fits. Linear (true scale) is left alone.
+    const _NO_OVERLAP  = true;
+    const _LAYOUT_GAP  = 3;     // px between neighbouring bodies' outer edges (scaled with bodies)
+    const _BELT_REACH  = 4;     // px either side of a belt's dashed line
+    const _MIN_BODY_FIT = 0.5;  // never shrink bodies further than this (past it, the view overflows)
+    const _STAR_CLEAR  = 1.5;   // keep clear of a star's disc and the bright core of its glow
+    let _bodyFit = 1;           // set per frame by _drawOrrery; 1 = full size
+
+    // Moon slots, outward: unscaled distance from the planet's centre and disc
+    // radius. Neighbouring slots are 6 px apart, which only fits two 3 px moons;
+    // a 5 px mainworld moon gets 2 px more on each side so it never touches them.
+    // T5 moons sit by orbit letter (`ring`, _t5MoonRings); others by list order.
+    function _moonSlots(w) {
+        const baseR = _worldBodyRadius(w);
+        const moons = (w.moons || []).filter(m => m.type !== 'Empty');
+        const slotOf = (m, mi) => (m.ring != null ? m.ring : mi);
+        const mwSlots = moons.filter(m => m.type === 'Mainworld' && m.size !== 'R')
+                             .map((m) => slotOf(m, moons.indexOf(m)));
+        return moons.map((m, mi) => {
+            const slot = slotOf(m, mi);
+            const isMW = m.type === 'Mainworld' && m.size !== 'R';
+            const before = mwSlots.filter(s => s < slot).length;
+            return {
+                moon: m, mi,
+                dist: baseR + 10 + slot * 6 + 4 * before + (isMW ? 2 : 0),
+                r:    m.size === 'R' ? 0 : (isMW ? 5 : 3),
+            };
+        });
+    }
+
+    // How far from its centre a world's drawing reaches, in px, at body scale gs.
+    function _worldReach(w, gs) {
+        const baseR = _worldBodyRadius(w);
+        let reach = baseR * gs + ((w.type === 'Mainworld' && !_hideMainworldHighlight) ? 6.5 : 0);
+        if (!_hideMoons) {
+            _moonSlots(w).forEach(s => {
+                const extra = (s.moon.type === 'Mainworld' && !_hideMainworldHighlight) ? 4 : 0.5;
+                reach = Math.max(reach, (s.dist + s.r) * gs + extra);
+            });
+            const nRings = (w.rings || []).length;
+            if (nRings) reach = Math.max(reach, (baseR + 6 + (nRings - 1) * 5) * gs + 1);
+        }
+        return reach;
+    }
+
+    // items [{ key, nat, reach }] in px. Each ring keeps its natural radius unless
+    // that is too close to the one inside it. Returns the radii, the outer edge,
+    // and [natural, drawn] pairs for mapping other radii (the HZ band).
+    function _pushRings(items, innerR, gap) {
+        const sorted = items.slice().sort((a, b) => a.nat - b.nat);   // stable: list order on ties
+        const radii = new Map();
+        const pairs = [[0, 0]];
+        let cursor = innerR + gap, outer = innerR;
+        sorted.forEach(it => {
+            const r = Math.max(it.nat, cursor + it.reach);
+            radii.set(it.key, r);
+            pairs.push([it.nat, r]);
+            cursor = r + it.reach + gap;
+            outer  = r + it.reach;
+        });
+        return { radii, outer, pairs };
+    }
+
+    // Navigator's layout constants (ss6_navigator SystemViewStyle), as fractions of the
+    // view radius: Navigator's outer orbit is 10 units, inner 2, min gap 0.55, etc.
+    const _NAV = { inner: 0.2, minGap: 0.055, logAu: 0.1,
+                   compInnerGap: 0.035, compGap: 0.03, compSpan: 0.09, compOutsideGap: 0.06 };
+
+    // Navigator's SystemLayout.OrbitRadii: log(1 + AU / 0.1) normalised to the
+    // outermost, spread from inner to outer, at least minGap apart, squeezed back
+    // inside outer if the gaps pushed past it. sortedAu ascending; px in, px out.
+    function _navOrbitRadii(sortedAu, inner, outer, minGap) {
+        const n = sortedAu.length, radii = new Array(n).fill(0);
+        if (!n) return radii;
+        const a0 = _NAV.logAu;
+        const maxLog = Math.log(1 + Math.max(sortedAu[n - 1], 1e-4) / a0);
+        for (let i = 0; i < n; i++) {
+            const t = maxLog > 0 ? Math.log(1 + Math.max(sortedAu[i], 0) / a0) / maxLog : 1;
+            radii[i] = n === 1 ? (inner + outer) / 2 : inner + (outer - inner) * t;
+        }
+        if (n > 1) radii[0] = Math.min(radii[0], inner);
+        radii[0] = Math.max(radii[0], inner);
+        for (let i = 1; i < n; i++) radii[i] = Math.max(radii[i], radii[i - 1] + minGap);
+        const last = radii[n - 1];
+        if (last > outer && last > inner) {
+            const k = (outer - inner) / (last - inner);
+            for (let i = 0; i < n; i++) radii[i] = inner + (radii[i] - inner) * k;
+        }
+        return radii;
+    }
+
+    // Navigator's RadiusAmongWorlds: a companion's radius between its neighbours' by log AU.
+    function _navAmongWorlds(au, wl, radii, inner) {
+        if (!wl.length || au <= (wl[0].au || 0)) return inner;
+        for (let i = 1; i < wl.length; i++) {
+            const a1au = wl[i].au || 0;
+            if (au > a1au) continue;
+            const a0 = Math.log(1 + (wl[i - 1].au || 0)), a1 = Math.log(1 + a1au);
+            const t = a1 > a0 ? (Math.log(1 + au) - a0) / (a1 - a0) : 0.5;
+            return radii[i - 1] + (radii[i] - radii[i - 1]) * t;
+        }
+        return radii[radii.length - 1];
+    }
+
+    // A natural radius through the layout's (natural → drawn) pairs: linear
+    // between them, a plain shift past the last.
+    function _mapRadius(pairs, x) {
+        for (let i = 1; i < pairs.length; i++) {
+            const [n1, d1] = pairs[i];
+            if (x <= n1) {
+                const [n0, d0] = pairs[i - 1];
+                return n1 > n0 ? d0 + (x - n0) / (n1 - n0) * (d1 - d0) : d1;
+            }
+        }
+        const [nl, dl] = pairs[pairs.length - 1];
+        return dl + (x - nl);
+    }
+
     function _worldBodyRadius(w) {
         if (w.type === 'Gas Giant') {
             if (w.ggType === 'GL') return 14;
@@ -298,13 +429,19 @@ const SystemViewer = (() => {
                 const moonIsMainworld = (mwId && m._id === mwId) || m.type === 'Mainworld';
                 return moonIsMainworld ? Object.assign({}, m, { type: 'Mainworld' }) : m;
             });
-            return Object.assign({}, w, {
+            const out = Object.assign({}, w, {
                 type,
                 moons,
                 orbitType:     w.orbitType     || 'S-Type',
                 parentStarIdx: w.parentStarIdx ?? 0,
                 travelZone:    w.travelZone    || w.travelCode || 'G',
             });
+            // A star-locked world's twilight band for the world images (v0.21.0;
+            // drawn at field version 4 only). Display only, never printed.
+            const tzBand = (window.MgT2EMath && MgT2EMath.twilightBand)
+                ? MgT2EMath.twilightBand(w, (sys.stars || [])[out.parentStarIdx] || (sys.stars || [])[0]) : null;
+            if (tzBand) out.tzBand = tzBand;
+            return out;
         });
         return Object.assign({}, sys, { edition: 'MgT2E', hzAU, worlds });
     }
@@ -1806,6 +1943,99 @@ const SystemViewer = (() => {
             _compRingR.set(s, Math.max(r, _COMP_ABS_MIN));
         });
 
+        // Orbit layout in the log view (2026-12-08, Sean: "Can we not replicate how
+        // Navigator handles it?"). Navigator's SystemLayout (OrbitRadii / BuildHierarchy):
+        // each star's own worlds are spread on their own log scale from 20% to 100% of
+        // the view with a minimum gap, a companion among them takes the radius its AU
+        // gives, one beyond them stacks outside — so a far companion no longer squeezes
+        // the inner worlds against the star. Then the no-overlap pass (_pushRings) pushes
+        // any ring whose bodies (with moons and rings) would touch its neighbour's, and
+        // the whole layout (companions too) is scaled to fit the view, as Navigator fits its
+        // content; bodies shrink (_bodyFit) only if the pushes alone overflow it. Zoom stays
+        // geometric.
+        let primaryRadii = null;
+        let subRadii     = new Map();   // companion star → its layout (radii: Map world → drawn radius)
+        let hzPairs      = null;
+        _bodyFit = 1;
+        if (_NO_OVERLAP && !_linearScale) {
+            const g     = _bodyGrowth();
+            const avail = _growBodies ? baseMaxR * _viewZoom : baseMaxR;
+            const byAu  = (a, b) => (a.au || 0) - (b.au || 0) || String(a.name || '').localeCompare(String(b.name || ''));
+            const layoutAt = (R, fit) => {
+                const gs = g * fit, gap = _LAYOUT_GAP * fit;
+                const subs = new Map();
+                const around = (sIdx, depth) => {
+                    const top  = sIdx === 0;
+                    const st   = stars[sIdx] || {};
+                    const wl   = (top ? primaryWorlds
+                                      : worlds.filter(w => w.orbitType === 'S-Type' && w.parentStarIdx === sIdx)).slice().sort(byAu);
+                    const core = _starBodyRadius(st) * _STAR_CLEAR;
+                    const inner = top ? Math.max(_NAV.inner * R, core + gap) : core + _NAV.compInnerGap * R;
+                    const outer = top ? R : inner + Math.max(_NAV.compSpan, (wl.length - 1) * _NAV.compGap) * R;
+                    const radii = _navOrbitRadii(wl.map(w => w.au || 0), inner, outer, (top ? _NAV.minGap : _NAV.compGap) * R);
+                    const items = wl.map((w, i) => ({
+                        key: w, world: true, nat: radii[i],
+                        reach: _isBeltBody(w) ? _BELT_REACH : _worldReach(w, gs),
+                    }));
+                    const lastAu = wl.length ? (wl[wl.length - 1].au || 0) : 0;
+                    let stackR = (wl.length ? radii[wl.length - 1] : core) + _NAV.compOutsideGap * R;
+                    if (depth < 4) stars.map((c, ci) => ({ c, ci, au: _starCompanionAU(c) }))
+                        .filter(x => x.ci !== 0 && x.ci !== sIdx && (x.c.parentStarIdx ?? 0) === sIdx)
+                        .sort((a, b) => a.au - b.au)
+                        .forEach(({ c, ci, au }) => {
+                            const sub = around(ci, depth + 1);
+                            if (sub.radii.size) subs.set(c, sub);
+                            const reach = Math.max(_starBodyRadius(c) * _STAR_CLEAR, sub.radii.size ? sub.outer : 0);
+                            let nat;
+                            if (wl.length && au <= lastAu) nat = _navAmongWorlds(au, wl, radii, inner);
+                            else { nat = stackR + reach; stackR = nat + reach + _NAV.compOutsideGap * R; }
+                            items.push({ key: c, nat, reach });
+                        });
+                    const lay = _pushRings(items, core, gap);
+                    lay.worldsOuter = 0;
+                    items.forEach(it => {
+                        if (it.world) lay.worldsOuter = Math.max(lay.worldsOuter, lay.radii.get(it.key) + it.reach);
+                    });
+                    if (top) {   // natural log radius → drawn, for the HZ band
+                        lay.pairs = [[0, 0]].concat(items.map(it => [
+                            it.world ? _scaleR(it.key.au || 0, maxAU, scaledMaxR) : _compRingR.get(it.key),
+                            lay.radii.get(it.key)]).sort((a, b) => a[0] - b[0]));
+                    }
+                    return lay;
+                };
+                const lay = around(0, 0);
+                lay.subs = subs;
+                return lay;
+            };
+            // Fit the whole layout to the view (Navigator fits its content radius).
+            let R = avail, lay = layoutAt(R, 1);
+            for (let k = 0; k < 6 && lay.outer > avail * 1.001; k++) {
+                R *= avail / lay.outer;
+                lay = layoutAt(R, 1);
+            }
+            let fit = 1;
+            if (lay.outer > avail * 1.001) {
+                let lo = _MIN_BODY_FIT, hi = 1;
+                for (let k = 0; k < 16; k++) {
+                    const mid = (lo + hi) / 2;
+                    if (layoutAt(R, mid).outer > avail) hi = mid; else lo = mid;
+                }
+                fit = lo;
+                lay = layoutAt(R, fit);
+            }
+            _bodyFit     = fit;
+            primaryRadii = lay.radii;
+            subRadii     = lay.subs;
+            hzPairs      = lay.pairs;
+            const all = [lay, ...lay.subs.values()];
+            stars.slice(1).forEach(s => {
+                const owner = all.find(l => l.radii.has(s));
+                if (owner) _compRingR.set(s, owner.radii.get(s));
+            });
+        }
+        const _compNatR = new Map(_compRingR);   // sub-systems are drawn by their own layout above
+
+
         // Companion star screen positions
         const companions = stars.slice(1);
         const starPos    = new Map();
@@ -1836,8 +2066,12 @@ const SystemViewer = (() => {
 
         // HZ band — hzAU is set by the normaliser for all editions
         const hzAU      = sys.hzAU !== undefined ? sys.hzAU : _orbitToAU(sys.hzco || 3);
-        const hzInnerPx = _scaleR(hzAU * 0.70, maxAU, scaledMaxR);
-        const hzOuterPx = _scaleR(hzAU * 1.55, maxAU, scaledMaxR);
+        let   hzInnerPx = _scaleR(hzAU * 0.70, maxAU, scaledMaxR);
+        let   hzOuterPx = _scaleR(hzAU * 1.55, maxAU, scaledMaxR);
+        if (hzPairs) {   // keep the band where the laid-out worlds are
+            hzInnerPx = _mapRadius(hzPairs, hzInnerPx);
+            hzOuterPx = _mapRadius(hzPairs, hzOuterPx);
+        }
         if (!_hideHZ) _drawHZBand(ctx, originX, originY, hzInnerPx, hzOuterPx);
 
         // Companion orbit rings + sub-orreries
@@ -1863,16 +2097,21 @@ const SystemViewer = (() => {
             );
             if (sWorlds.length > 0) {
                 const subMaxAU    = sWorlds.reduce((m, w) => Math.max(m, w.au || 0), 0.01) * 1.2;
-                const subMaxR     = orbitR * 0.28;
+                // From the natural ring radius, so pushing the companion out doesn't
+                // also inflate its sub-system past the reach the layout allowed it.
+                const subMaxR     = _compNatR.get(s) * 0.28;
                 const compStarMass = ((stars[sIdx] || {}).mass) || 1;
-                _drawWorldSet(ctx, sWorlds, pos.cx, pos.cy, subMaxAU, subMaxR, elapsed_years, compStarMass, worldIdxMap);
+                const sub = subRadii.get(s);
+                _drawWorldSet(ctx, sWorlds, pos.cx, pos.cy, subMaxAU, subMaxR, elapsed_years, compStarMass, worldIdxMap,
+                              sub ? sub.radii : null);
             }
         });
 
         // Primary worlds
         if (primaryWorlds.length > 0) {
             const primaryStarMass = ((stars[0] || {}).mass) || 1;
-            _drawWorldSet(ctx, primaryWorlds, originX, originY, maxAU, scaledMaxR, elapsed_years, primaryStarMass, worldIdxMap);
+            _drawWorldSet(ctx, primaryWorlds, originX, originY, maxAU, scaledMaxR, elapsed_years, primaryStarMass, worldIdxMap,
+                          primaryRadii);
         }
 
         // Stars — topmost layer
@@ -1897,13 +2136,19 @@ const SystemViewer = (() => {
         return false;
     }
 
-    function _drawWorldSet(ctx, worldList, cx, cy, maxAU, maxPx, elapsed_years, starMass, worldIdxMap) {
-        const isBelt = w => w.type === 'Planetoid Belt' || _isMainworldBelt(w);
-        const belts  = worldList.filter(isBelt);
-        const bodies = worldList.filter(w => !isBelt(w));
+    function _isBeltBody(w) {
+        return w.type === 'Planetoid Belt' || _isMainworldBelt(w);
+    }
+
+    // `radii` (optional): Map world → drawn ring radius from the no-overlap
+    // layout; without it each ring sits at its natural radius.
+    function _drawWorldSet(ctx, worldList, cx, cy, maxAU, maxPx, elapsed_years, starMass, worldIdxMap, radii) {
+        const ringR  = w => (radii && radii.has(w)) ? radii.get(w) : _scaleR(w.au || 0, maxAU, maxPx);
+        const belts  = worldList.filter(_isBeltBody);
+        const bodies = worldList.filter(w => !_isBeltBody(w));
 
         belts.forEach(w => {
-            const r      = _scaleR(w.au || 0, maxAU, maxPx);
+            const r      = ringR(w);
             const isMW   = _isMainworldBelt(w);
             const wIdx   = worldIdxMap.get(w) ?? 0;
             const period = _worldPeriodYears(w, starMass);
@@ -1925,7 +2170,7 @@ const SystemViewer = (() => {
         });
 
         if (_orbitOpacity > 0) bodies.forEach(w => {
-            const r = _scaleR(w.au || 0, maxAU, maxPx);
+            const r = ringR(w);
             if (r < 2) return;
             const worldAlpha = _lightMode ? _orbitOpacity * 0.65 : _orbitOpacity * 0.40;
             ctx.beginPath();
@@ -1936,7 +2181,7 @@ const SystemViewer = (() => {
         });
 
         bodies.forEach(w => {
-            const r      = _scaleR(w.au || 0, maxAU, maxPx);
+            const r      = ringR(w);
             const wIdx   = worldIdxMap.get(w) ?? 0;
             const period = _worldPeriodYears(w, starMass);
             const epoch  = _hashEpoch(_hexId + ':world:' + wIdx);
@@ -2033,7 +2278,7 @@ const SystemViewer = (() => {
     }
 
     function _drawWorld(ctx, w, px, py, elapsed_years, wIdx) {
-        const g     = _bodyGrowth();
+        const g     = _bodyGrowth() * _bodyFit;
         const baseR = _worldBodyRadius(w);
         const r     = baseR * g;
         const color = (_hideMainworldHighlight && w.type === 'Mainworld') ? '#a0a0b0' : _worldColor(w);
@@ -2053,10 +2298,10 @@ const SystemViewer = (() => {
 
         _drawBodyDisc(ctx, px, py, r, color, pd);
 
-        const moons = (w.moons || []).filter(m => m.type !== 'Empty');
-        if (!_hideMoons) moons.forEach((m, mi) => {
-            // T5 moons are drawn by orbit letter (`ring`, _t5MoonRings); others by list order
-            const mDist = (baseR + 10 + (m.ring != null ? m.ring : mi) * 6) * g;
+        // Slots from _moonSlots: by orbit letter for T5, list order otherwise,
+        // spaced so neighbouring moon discs never touch.
+        if (!_hideMoons) _moonSlots(w).forEach(({ moon: m, mi, dist }) => {
+            const mDist = dist * g;
 
             // A Ring (CT: size === 'R', from either generation path — Bottom-Up also sets
             // type:'Ring' but Top-Down doesn't, so size is the one field both paths agree on)
@@ -2980,6 +3225,13 @@ const SystemViewer = (() => {
                                 .map(b => ({ name: b.body.name || '', type: b.body.type || '',
                                              cx: b.cx, cy: b.cy, r: b.bodyR,
                                              rocky: _isTerrestrial(b.body) })),
+            // For utilities/orrery_overlap_check.js: star discs and belt lines.
+            stars:    _hitBodies.filter(b => b.kind === 'star')
+                                .map(b => ({ name: b.body.name || '', cx: b.cx, cy: b.cy,
+                                             r: _starBodyRadius(b.body) })),
+            belts:    _hitBodies.filter(b => b.kind === 'belt' || (b.kind === 'world' && b.innerR !== undefined))
+                                .map(b => ({ name: b.body.name || '', cx: b.cx, cy: b.cy, r: b.r - 7 })),
+            bodyFit:  _bodyFit,
         };
     }
 

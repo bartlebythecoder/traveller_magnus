@@ -5,7 +5,7 @@
 // -----------------------------------------------------------------------------
 // Global Constants
 // -----------------------------------------------------------------------------
-const APP_VERSION = "v0.20.1";
+const APP_VERSION = "v0.21.0";
 
 // -----------------------------------------------------------------------------
 // Anonymous usage counting (faq.md question 22; server side in worker/)
@@ -956,6 +956,52 @@ function resolveExpandTradeCodes(calculated, placementGroups) {
         calc.filter(c => group.includes(c)).forEach(c => { if (!codes.includes(c)) codes.push(c); });
     });
     return codes;
+}
+
+// =====================================================================
+// EARTH-LIKE EXPAND, the "Ea" code (Sean, 2026-12-10, MgT2E only)
+// =====================================================================
+// A mainworld whose trade codes include the user-added "Ea" is expanded as an Earth-like
+// world: its orbit is steered to the primary's habitable-zone centre and its life profile is
+// pinned to the one the user types in the expand dialog (one answer per batch). Every roll is
+// still made; the profile is set afterwards as a manual field, the same way a hand-typed
+// profile is (derived stats stay display-only, Sean 2026-11-29). "Ea" is not a rules code: it
+// is kept in the codes whatever the trade-code mode, and nothing in rules/ defines it.
+// answers: { lifeProfile: 'XXXX', nonGarden: 'anyway' | 'skip' }.
+
+const EARTHLIKE_CODE = 'Ea';
+let _expandEarthlikeSession = null;
+
+/** Does this mainworld record carry the user-added Ea code? */
+function hasEarthlikeCode(baseData) {
+    const codes = normalizeTradeCodeList(baseData ? baseData.tradeCodes : null);
+    return !!codes && codes.includes(EARTHLIKE_CODE);
+}
+
+/**
+ * Opens the Ea session for one hex's expand. isGarden says whether the UWP qualifies for Ga;
+ * a non-Garden world is steered and pinned only when the user chose 'anyway'.
+ * @returns {boolean} true when this hex is expanded as Earth-like.
+ */
+function beginExpandEarthlike(answers, baseData, isGarden) {
+    _expandEarthlikeSession = null;
+    if (!hasEarthlikeCode(baseData)) return false;
+    const active = !!answers && typeof answers.lifeProfile === 'string' &&
+        (isGarden || answers.nonGarden === 'anyway');
+    _expandEarthlikeSession = { keepCode: true, active, lifeProfile: active ? answers.lifeProfile : null };
+    return active;
+}
+
+function endExpandEarthlike() { _expandEarthlikeSession = null; }
+
+/** The Ea answers in force for the hex being expanded, or null. */
+function expandEarthlike() {
+    return (_expandEarthlikeSession && _expandEarthlikeSession.active) ? _expandEarthlikeSession : null;
+}
+
+/** True while expanding a mainworld that had Ea, so the code survives a recalculation. */
+function expandKeepsEarthlikeCode() {
+    return !!_expandEarthlikeSession && _expandEarthlikeSession.keepCode;
 }
 
 /**

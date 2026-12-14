@@ -32,7 +32,7 @@ in this document, not a neutral act.
 ---
 **Version:** **v0.21.1** (dated 2026-12-13; banner unchanged, "Updated World
 Images"). `APP_VERSION`, README header, splash and help screen all say v0.21.1. Changelog and
-README `### [v0.21.1] - 2026-12-13`, items 1–39, identical. **All v0.21.1 work is uncommitted**
+README `### [v0.21.1] - 2026-12-13`, items 1–41, identical. **All v0.21.1 work is uncommitted**
 (Sean commits by hand; ask him what is committed). **System Editor test plan (Sections A–F) is
 100% complete** (`directives/system_editor_test_plan.md`, §0.0 below).
 **v0.21.0 "Updated World Images"** (dated 2026-12-07, **released and committed**): the World Look
@@ -61,7 +61,7 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 ## 0.0 COLD START — read this first (updated 2026-12-12)
 
 **v0.21.0 is released and committed; v0.21.1 is in progress** (init 2026-12-12, all uncommitted).
-v0.21.1 is System Editor fixes, changelog items 1–39 so far: star type changes re-derive physics,
+v0.21.1 is System Editor fixes plus orrery zoom fixes, changelog items 1–41 so far: star type changes re-derive physics,
 HZCO and age; undo/redo, ↻ and drift fixes; old saves keep their UWPs, gas giants and orbits;
 and a zero-edit Edit System Save now keeps every body and the system's baseline/forbidden zones
 exactly as saved (items 22–23). Details and Sean's rulings: §0.0.D "v0.21.1".
@@ -119,7 +119,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
 
 ### 0.0.D HANDOFF — v0.21.1 in progress; v0.21.0 released (updated 2026-12-12). START HERE.
 
-#### v0.21.1 (init 2026-12-12) — System Editor fixes (changelog items 1–39, all uncommitted; Sean commits)
+#### v0.21.1 (init 2026-12-12) — System Editor & orrery zoom fixes (changelog items 1–41, all uncommitted; Sean commits)
 
 * **WHERE IT STANDS (2026-12-12, end of session):** Section A, Tier 1 and the A.9 check are done;
   B.1.1 is done: findings (2) and (3) fixed; the Save recount follows the WBH PBG rule (ruling

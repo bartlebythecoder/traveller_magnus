@@ -229,6 +229,30 @@
     }
 
     /**
+     * System Editor generation (seeded, no new bodies) skips allocateOrbits, the only place a
+     * world's own HZCO is set, so every world fell back to the system HZCO and a world past a
+     * Close/Near star, or around a secondary, got the wrong temperatures (test plan A.8 follow-up).
+     * Gives each seeded world worldHzco as allocateOrbits would. Skipped when the system HZCO is
+     * not the one the stars give (typed in the editor): then the typed value governs every world,
+     * as it did before.
+     */
+    function applySeededWorldHzco(sys) {
+        const primary = sys.stars && sys.stars[0];
+        if (!primary || primary.lum == null) return;
+        const comp = sys.stars.find((s, i) => i > 0 && s.separation === 'Companion' && s.parentStarIdx === 0);
+        const starHzco = convertAuToOrbit(Math.sqrt(primary.lum + (comp && comp.lum != null ? comp.lum : 0)));
+        if (sys.hzco == null || Math.abs(sys.hzco - starHzco) > 1e-6) {
+            tResult('World HZCO (seeded)', `skipped: system HZCO ${sys.hzco} is not the stars' ${starHzco.toFixed(3)}`, 'MgT2E 1.3: HZCO Formula');
+            return;
+        }
+        for (const w of (sys.worlds || [])) {
+            if (w.orbitId == null || !sys.stars[w.parentStarIdx || 0]) continue;
+            w.worldHzco = computeWorldHzco(w.orbitId, w.parentStarIdx || 0, sys);
+        }
+        tResult('World HZCO (seeded)', `${(sys.worlds || []).filter(w => w.worldHzco != null).length} world(s)`, 'MgT2E 1.3: HZCO Formula');
+    }
+
+    /**
      * Resolves a 'Special' primary star result from bottomUpPrimaryType.
      * Rolls luminosity class (bottomUpSpecialType → bottomUpGiantsType),
      * then spectral type (2d6+1 on primaryType) with class-specific adjustments.
@@ -637,6 +661,56 @@
     // =========================================================================
 
     /**
+     * System age from the primary star (MgT2E 1.1: Stellar Life Cycles). Moved out of
+     * generateStellarSystem unchanged, dice in the same order, so the System Editor can roll a
+     * new age after the primary's type changes (Sean, 2026-12-12). Uses the current rng.
+     */
+    function rollSystemAge(primary) {
+        let age = 0;
+        tSection('System Age');
+        let msLifespan      = 10 / Math.pow(primary.mass, 2.5);
+        let subgiantLifespan = msLifespan / (4 + primary.mass);
+        let giantLifespan    = msLifespan / (10 * Math.pow(primary.mass, 3));
+        tResult('Main Sequence Lifespan', msLifespan.toFixed(2) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
+
+        // Phase Variance — how far along the star is in its current phase
+        let phaseVariance;
+        if (primary.mass >= 0.9 && !['BD', 'L', 'T', 'Y'].includes(primary.sType)) {
+            let d6Roll  = tRoll1D('Age Variance (1D6)');
+            let d10Roll = Math.floor(rng() * 10) + 1;
+            phaseVariance = ((d6Roll - 1) + (d10Roll / 10)) / 6;
+            tResult('Phase Variance (High-Mass)', phaseVariance.toFixed(3), 'MgT2E 1.1: Stellar Life Cycles');
+        } else {
+            phaseVariance = (Math.floor(rng() * 100) + 1) / 100;
+            tResult('Phase Variance (Standard)', phaseVariance.toFixed(3), 'MgT2E 1.1: Stellar Life Cycles');
+        }
+
+        // Age by Luminosity Class
+        if (primary.sType === 'D') {
+            let r1 = tRoll1D('Age Base (1D*2)');
+            let r2 = Math.ceil(tRoll1D('Age Offset (1D3)') / 2);
+            age = (r1 * 2) + r2 - 1 + (Math.floor(rng() * 10) / 10);
+        } else if (primary.sClass === 'IV') {
+            tResult('Subgiant Lifespan', subgiantLifespan.toFixed(3) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
+            age = msLifespan + (subgiantLifespan * phaseVariance);
+        } else if (['III', 'II', 'Ib', 'Ia'].includes(primary.sClass)) {
+            tResult('Subgiant Lifespan', subgiantLifespan.toFixed(3) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
+            tResult('Giant Lifespan', giantLifespan.toFixed(3) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
+            age = msLifespan + subgiantLifespan + (giantLifespan * phaseVariance);
+        } else if (primary.mass < 0.9 || ['BD', 'L', 'T', 'Y'].includes(primary.sType)) {
+            let r1 = tRoll1D('Age Base (1D*2)');
+            let r2 = Math.ceil(tRoll1D('Age Offset (1D3)') / 2);
+            age = (r1 * 2) + r2 - 1 + (Math.floor(rng() * 10) / 10);
+        } else {
+            // Class V/VI high-mass main sequence
+            age = msLifespan * phaseVariance;
+        }
+        age = Math.max(0.1, age);
+        tResult('System Age', age.toFixed(2) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
+        return age;
+    }
+
+    /**
      * Step 1: Primary Star & System Age
      * Step 2: Additional Stars
      */
@@ -692,46 +766,7 @@
         primary.mao = getMAO(primary.sType, primary.subType, primary.sClass);
         sys.stars.push(primary);
 
-        tSection('System Age');
-        let msLifespan      = 10 / Math.pow(primary.mass, 2.5);
-        let subgiantLifespan = msLifespan / (4 + primary.mass);
-        let giantLifespan    = msLifespan / (10 * Math.pow(primary.mass, 3));
-        tResult('Main Sequence Lifespan', msLifespan.toFixed(2) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
-
-        // Phase Variance — how far along the star is in its current phase
-        let phaseVariance;
-        if (primary.mass >= 0.9 && !['BD', 'L', 'T', 'Y'].includes(primary.sType)) {
-            let d6Roll  = tRoll1D('Age Variance (1D6)');
-            let d10Roll = Math.floor(rng() * 10) + 1;
-            phaseVariance = ((d6Roll - 1) + (d10Roll / 10)) / 6;
-            tResult('Phase Variance (High-Mass)', phaseVariance.toFixed(3), 'MgT2E 1.1: Stellar Life Cycles');
-        } else {
-            phaseVariance = (Math.floor(rng() * 100) + 1) / 100;
-            tResult('Phase Variance (Standard)', phaseVariance.toFixed(3), 'MgT2E 1.1: Stellar Life Cycles');
-        }
-
-        // Age by Luminosity Class
-        if (primary.sType === 'D') {
-            let r1 = tRoll1D('Age Base (1D*2)');
-            let r2 = Math.ceil(tRoll1D('Age Offset (1D3)') / 2);
-            sys.age = (r1 * 2) + r2 - 1 + (Math.floor(rng() * 10) / 10);
-        } else if (primary.sClass === 'IV') {
-            tResult('Subgiant Lifespan', subgiantLifespan.toFixed(3) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
-            sys.age = msLifespan + (subgiantLifespan * phaseVariance);
-        } else if (['III', 'II', 'Ib', 'Ia'].includes(primary.sClass)) {
-            tResult('Subgiant Lifespan', subgiantLifespan.toFixed(3) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
-            tResult('Giant Lifespan', giantLifespan.toFixed(3) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
-            sys.age = msLifespan + subgiantLifespan + (giantLifespan * phaseVariance);
-        } else if (primary.mass < 0.9 || ['BD', 'L', 'T', 'Y'].includes(primary.sType)) {
-            let r1 = tRoll1D('Age Base (1D*2)');
-            let r2 = Math.ceil(tRoll1D('Age Offset (1D3)') / 2);
-            sys.age = (r1 * 2) + r2 - 1 + (Math.floor(rng() * 10) / 10);
-        } else {
-            // Class V/VI high-mass main sequence
-            sys.age = msLifespan * phaseVariance;
-        }
-        sys.age = Math.max(0.1, sys.age);
-        tResult('System Age', sys.age.toFixed(2) + " Gyr", 'MgT2E 1.1: Stellar Life Cycles');
+        sys.age = rollSystemAge(primary);
 
         if (primary.sType === 'D') { applyWhiteDwarfPhysics(primary, sys.age); }
 
@@ -868,6 +903,18 @@
     /**
      * Step 3: Total Worlds Inventory
      */
+    // A size-0 mainworld that is not a moon is an asteroid belt: the WBH counts it as one of
+    // the system's planetoid belts, never as a terrestrial planet, and its home belt is in
+    // total worlds (W) but not in the PBG's B (Sean, 2026-12-12). The moon test is the one
+    // allocateOrbits uses for isPreMoon, expand trade-code modes included.
+    function _isBeltMainworld(mw) {
+        if (!mw || !(mw.size === 0 || mw.size === '0')) return false;
+        const tcMode = (typeof expandTradeCodeMode === 'function') ? expandTradeCodeMode() : null;
+        const moon = tcMode ? expandOriginalHas('Sa')
+            : (mw.isMoon || (mw.tradeCodes && mw.tradeCodes.includes('Sa')));
+        return !moon;
+    }
+
     function generateSystemInventory(sys, mainworldBase) {
         tSection('System Inventory');
 
@@ -887,7 +934,10 @@
             sys.planetoidBelts = mainworldBase.planetoidBelts;
             tResult('Planetoid Belts (T5 Override)', sys.planetoidBelts, 'MgT2E 1.3: System Inventory');
 
-            sys.terrestrialPlanets = Math.max(0, mainworldBase.worldCount - sys.gasGiants - sys.planetoidBelts);
+            // W counts a belt mainworld's home belt but the PBG's B does not, so it comes off
+            // here too: it is a belt, not a terrestrial. Same bodies placed as before.
+            sys.terrestrialPlanets = Math.max(0, mainworldBase.worldCount - sys.gasGiants - sys.planetoidBelts
+                - (_isBeltMainworld(mainworldBase) ? 1 : 0));
             tResult('Terrestrial Planets (T5 Derived)', sys.terrestrialPlanets, 'MgT2E 1.3: System Inventory');
 
             sys.totalWorlds = mainworldBase.worldCount;
@@ -923,7 +973,10 @@
 
         // Planetoid Belts
         let pbRoll = tRoll2D('Planetoid Belt Presence (>= 8)');
-        let pbExists = pbRoll >= 8 || (mainworldBase && mainworldBase.size === 0);
+        // A size-0 mainworld does not force this roll: it decides the OTHER belts, and the
+        // mainworld's home belt is extra (WBH, Sean 2026-12-12; the PBG's B leaves it out).
+        // It used to be forced, so every belt-mainworld system got at least one other belt.
+        let pbExists = pbRoll >= 8;
         if (pbExists) {
             let pbQ = tRoll2D('PB Quantity');
             if (sys.gasGiants > 0) { tDM('GG Present', 1); pbQ += 1; }
@@ -959,6 +1012,11 @@
         tResult('Terrestrial Planets', sys.terrestrialPlanets, 'MgT2E 1.3: System Inventory');
 
         sys.totalWorlds = sys.gasGiants + sys.planetoidBelts + sys.terrestrialPlanets;
+        if (_isBeltMainworld(mainworldBase)) {
+            // The mainworld's home belt: a world in W, not one of the rolled terrestrials.
+            sys.totalWorlds += 1;
+            tResult('Belt Mainworld', 'Home belt +1 to Total Worlds (not a terrestrial)', 'MgT2E 1.3: System Inventory');
+        }
         tResult('Total Worlds', sys.totalWorlds, 'MgT2E 1.3: System Inventory');
         // Anomalous worlds are rolled and placed in Step 7 (allocateOrbits),
         // after regular slot allocation, per MgT2E rules sequence.
@@ -1596,7 +1654,10 @@
         for (let i = 0; i < sys.gasGiants; i++) queue.push({ type: 'Gas Giant' });
         for (let i = 0; i < sys.planetoidBelts; i++) queue.push({ type: 'Planetoid Belt' });
 
-        let terrToPlace = mainworldBase ? (sys.terrestrialPlanets - 1) : sys.terrestrialPlanets;
+        // A mainworld is one of the rolled terrestrials, except a belt mainworld, which is one
+        // of the belts (WBH, Sean 2026-12-12): then every rolled terrestrial is placed.
+        let terrToPlace = (mainworldBase && !_isBeltMainworld(mainworldBase))
+            ? (sys.terrestrialPlanets - 1) : sys.terrestrialPlanets;
         for (let i = 0; i < terrToPlace; i++) {
             queue.push({ type: 'Terrestrial Planet' });
         }
@@ -2058,6 +2119,8 @@
         logMgT2EBodyBiography,
         generateStarObject,
         getMAO,
+        rollSystemAge,
         convertAuToOrbit,
+        applySeededWorldHzco,
     };
 }));

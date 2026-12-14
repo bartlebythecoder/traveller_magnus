@@ -113,11 +113,12 @@ function setupCanvasEvents() {
                     _seState.mgt2eData || _seState.mgtSystem ||
                     _seState.t5Data || _seState.t5System ||
                     _seState.aowSystem || _seState.rttData));
-                // RTT/AoW System Editor support is still preliminary and slated for an overhaul —
-                // T5 was closed out 2026-07-16 (OW-19/42/43/44/45/46/47) and is now exposed too,
-                // matching the orrery's "Edit System" button gating in system_viewer.js.
-                const _seCanEdit = !!(_seState && (_seState.mgt2eData || _seState.mgtSystem ||
-                    _seState.ctData || _seState.ctSystem || _seState.t5Data || _seState.t5System));
+                // Shown only where the editor really opens: a full MgT2E, CT or T5 system
+                // (SystemEditor.canEdit). RTT/AoW editing stays off, matching the orrery's
+                // "Edit System" button in system_viewer.js. Was any mgt2eData/ctData/t5Data, which
+                // offered a dead item on UWP-only hexes and the AoW editor on AoW hexes (A.5).
+                const _seCanEdit = !!(typeof SystemEditor !== 'undefined' && SystemEditor.canEdit &&
+                    SystemEditor.canEdit(_seHexId));
                 if (createBtn) createBtn.style.display = _seHasSystem ? 'none' : 'block';
                 if (editBtn)   editBtn.style.display   = _seCanEdit ? 'block' : 'none';
             } else {

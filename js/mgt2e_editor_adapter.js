@@ -26,9 +26,33 @@
 (function () {
     function SE() { return window.SystemEditorShared; }
 
+    // A saved UWP string, digit by digit: starport, size, atm, hydro, pop, gov, law, "-", TL.
+    // Size is matched loosely (it is taken from the body's own size field, never from here).
+    const _UWP_STRING_RE = /^([A-HXY])(.)([0-9A-HJ-NP-Z])([0-9A-HJ-NP-Z])([0-9A-HJ-NP-Z])([0-9A-HJ-NP-Z])([0-9A-HJ-NP-Z])-([0-9A-HJ-NP-Z])$/;
+    function _eHexDigit(c) {
+        return (c >= '0' && c <= '9') ? Number(c) : 10 + 'ABCDEFGHJKLMNPQRSTUVWXYZ'.indexOf(c);
+    }
+
     function _mgt2eUwpLockFor(body) {
-        const raw = body._raw || {};
         if (!body.uwp || !body._raw) return { fields: {}, mf: [] };
+        // Bodies saved by older versions (the v0.13.3 and v0.18.3 test saves: every non-mainworld
+        // "Planet" and most moons) hold their UWP only as the string, with no atmCode/pop/gov/...
+        // fields. Without them nothing below locked, so any Edit System Save re-rolled those digits
+        // (test plan B.1.1, v0.21.1). Read each missing digit from the saved string; a field that
+        // is present always wins, so a body generated since then is unaffected. The string read is
+        // the saved body's own (_raw.uwp): ↻ strips _raw down to the hand-set fields, so there is
+        // none and only those lock, and the body still re-rolls (test plan A.2).
+        const m = (typeof body._raw.uwp === 'string') ? _UWP_STRING_RE.exec(body._raw.uwp.trim()) : null;
+        const raw = m ? Object.assign({
+            starport: m[1],
+            atmCode:  _eHexDigit(m[3]),
+            hydroCode: _eHexDigit(m[4]),
+            pop: _eHexDigit(m[5]),
+            gov: _eHexDigit(m[6]),
+            law: _eHexDigit(m[7]),
+            tl:  _eHexDigit(m[8]),
+        }, Object.fromEntries(Object.entries(body._raw).filter(([, v]) => v !== undefined)))
+            : body._raw;
         const fields = {};
         const mf = [];
         // Phase 1 physicals — size kept when !== undefined; no _manualFields needed
@@ -96,6 +120,17 @@
         'Im', 'ecoR', 'ecoL', 'ecoI', 'ecoE', 'RU', 'pcGWP', 'WTN', 'IR', 'DR',
         'resourceRating',
     ];
+
+    // A body's AU for the seed. An old-save body whose Orbit # is still the one readBodies
+    // converted from its saved AU keeps that AU exactly (no float drift through the table);
+    // once the Orbit # is changed, the AU follows it as for any other body.
+    function _mgt2eBodyAu(b) {
+        if (b._legacyOrbitId != null && b.orbitId === b._legacyOrbitId && b._legacyAu != null) {
+            return b._legacyAu;
+        }
+        return b.orbitId != null ? (SE().orbitIdToAU(b.orbitId) ?? b.au ?? 1.0) : (b.au ?? 1.0);
+    }
+
     function _mgt2eExtSocioSeedFor(raw) {
         if (!raw || raw.RU === undefined) return null;
         const snap = {};
@@ -132,11 +167,37 @@
                 const rawType     = isMainworld ? 'World' : (w.type || '');
                 const canon       = isMainworld ? 'World' : SE().canonType(rawType);
                 const au          = w.au ?? w.orbitalRadius ?? w.distAU ?? (w.orbitId != null ? SE().orbitIdToAU(w.orbitId) : null);
+                // Older saves (v0.13.3 and v0.18.3 alike) store the body's AU in `orbitId`
+                // (`orbitId === au` on every body). Read as an Orbit #, every world moved on
+                // any Save (Sean, 2026-12-12: convert it). Turn that AU into a real Orbit #;
+                // `_legacyAu`/`_legacyOrbitId` let write() keep the saved AU exactly while the
+                // Orbit # is left as converted. A fresh body with orbitId === au is a fixed
+                // point of the table, so converting it gives back the same number.
+                let orbitId       = w.orbitId ?? w.orbit ?? null;
+                let legacyOrbit   = null;
+                if (w.orbitId != null && w.au != null && w.orbitId === w.au && w.au > 0 &&
+                    typeof MgT2EStellarEngine !== 'undefined' && MgT2EStellarEngine.convertAuToOrbit) {
+                    orbitId     = MgT2EStellarEngine.convertAuToOrbit(w.au);
+                    legacyOrbit = orbitId;
+                }
+                // The host's Hill limit as saved (its saved AU, eccentricity, mass, diameter and
+                // the saved primary), with the engine's own formula. Each saved moon carries it
+                // into the seed, and the engine keeps a saved moon while the host's limit has not
+                // shrunk below it: older saves placed moons beyond the limit, and any edit to the
+                // host shredded them (test plan B.1.1; Sean: "Yes, keep as saved", 2026-12-13).
+                // Worked out from the saved map on every open, so nothing new is saved.
+                const savedPrimary = (raw.stars || [])[0];
+                const savedHill = (w.mass > 0 && w.diamKm > 0 && w.au > 0 && savedPrimary && savedPrimary.mass > 0
+                    && typeof MgT2EMath !== 'undefined')
+                    ? MgT2EMath.calculateHillSphereLimit(w.au, w.eccentricity, w.mass, savedPrimary.mass, w.diamKm)
+                    : null;
                 bodies.push({
                     _id: SE().uid('body'), type: canon,
                     ggType:        canon === 'Gas Giant' ? (w.ggType || SE().ggTypeFrom(rawType)) : null,
                     name: w.name || '', uwp: w.uwp || null, au,
-                    orbitId:       w.orbitId ?? w.orbit ?? null,
+                    orbitId,
+                    _legacyOrbitId: legacyOrbit,
+                    _legacyAu:      legacyOrbit != null ? w.au : null,
                     travelZone:    w.travelZone || w.travelCode || 'G',
                     parentStarId:  starIdByIdx(w.parentStarIdx ?? 0),
                     isMainworld,
@@ -147,9 +208,13 @@
                     // T5's equivalent fix (CT had the same gap, fixed 2026-07-07 as OW-12).
                     // Without this, no body shows the ★ highlight, wc.mainworldRef never
                     // resolves, and the next Preview/Save re-elects an entirely new mainworld.
-                    moons:         (w.moons || w.satellites || []).map(m => SE().buildMoon(
-                        Object.assign({}, m, { isMainworld: !!(m.isMainworld || m.type === 'Mainworld' || SE().isMW(m, mwRef)) })
-                    )),
+                    moons:         (w.moons || w.satellites || []).map(m => {
+                        const moon = SE().buildMoon(
+                            Object.assign({}, m, { isMainworld: !!(m.isMainworld || m.type === 'Mainworld' || SE().isMW(m, mwRef)) })
+                        );
+                        if (savedHill != null && m.pd != null) moon._savedHillPd = savedHill;
+                        return moon;
+                    }),
                     // Rings live on the planet (w.rings[]), not among its moons. Copied, so
                     // +Ring / ✕ in the editor never touch the saved map until Save.
                     rings:         (w.rings || []).map(r => Object.assign({}, r)),
@@ -169,7 +234,12 @@
                     : b.type === 'Gas Giant'    ? 'Gas Giant'
                     : b.type === 'Belt'         ? 'Planetoid Belt'
                     : 'Terrestrial Planet';
-                const { fields: uwpLock, mf: extraMF } = _mgt2eUwpLockFor(b);
+                // A body added this session keeps uwp null in the working copy (so its seed boxes
+                // stay), but after its first Preview its _raw is a generated body
+                // (backfillFromGenerated): lock its UWP fields from _raw.uwp as for a saved body.
+                const lockSrc = (!b.uwp && b._raw && b._raw.type !== undefined && b._raw.uwp)
+                    ? Object.assign({}, b, { uwp: b._raw.uwp }) : b;
+                const { fields: uwpLock, mf: extraMF } = _mgt2eUwpLockFor(lockSrc);
                 // Gas Giants: seed physical properties so sizeGasGiantBody preserves
                 // diameter/mass and the Hill Sphere stays stable across Preview.
                 const ggRaw = (b.type === 'Gas Giant' && b._raw) ? b._raw : null;
@@ -196,8 +266,8 @@
                     ...ggPhysFields,
                     ..._mgt2eLifeSeed(b._raw, b._manualFields),
                     orbitId:       b.orbitId != null ? b.orbitId : null,
-                    au:            b.orbitId != null ? (SE().orbitIdToAU(b.orbitId) ?? b.au ?? 1.0) : (b.au ?? 1.0),
-                    orbitalRadius: b.orbitId != null ? (SE().orbitIdToAU(b.orbitId) ?? b.au ?? 1.0) : (b.au ?? 1.0),
+                    au:            _mgt2eBodyAu(b),
+                    orbitalRadius: _mgt2eBodyAu(b),
                     parentStarIdx,
                     travelZone:    SE().normTz(b.travelZone),
                     _extSocioFrozen: _mgt2eExtSocioSeedFor(b._raw),
@@ -227,6 +297,8 @@
                             isMainworld:  !!m.isMainworld,
                             // Only written when true, so untouched moons save exactly as before.
                             ...(m.editorAdded && { editorAdded: true }),
+                            // A moon read from the saved map: the host's limit as saved (readBodies).
+                            ...(m._savedHillPd != null && { _savedHillPd: m._savedHillPd }),
                             pd:           m.pd,
                             pos:          m.pos,
                             eccentricity: m.eccentricity,
@@ -307,6 +379,20 @@
             wc.bodies.forEach(wcBody => {
                 const genBody = newSys.worlds.find(w => w._id === wcBody._id);
                 if (!genBody) return;
+                // A body added this session (+World/+GG/+Belt: _addBody gives it no UWP and a
+                // _raw with no generated type) is seeded with nothing, so every Preview rolled
+                // it fresh, and any edit that changed how many dice the generator rolls (a +GG,
+                // say) gave it a new UWP before Save (test plan A.4, fixed v0.21.1). After its
+                // first Preview, take its whole generated body as its _raw, so from then on
+                // write() seeds and locks it like a body read from a saved map (its UWP fields
+                // through _raw.uwp, see write()). wcBody.uwp stays null on purpose: it is what
+                // keeps the "Seed UWP digits" boxes showing, and typing a seed digit drops this
+                // _raw again so the body re-rolls once around the digit (system_editor.js).
+                // Display highlighting is unaffected: restoreManualFields re-stamps the body's
+                // own _manualFields after every generation, as it does for loaded bodies.
+                if (!wcBody._raw || wcBody._raw.type === undefined) {
+                    wcBody._raw = JSON.parse(JSON.stringify(genBody));
+                }
                 if (genBody.hillSpanPd !== undefined) {
                     wcBody._raw = wcBody._raw || {};
                     wcBody._raw.hillSpanPd = genBody.hillSpanPd;

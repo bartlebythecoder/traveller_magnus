@@ -310,9 +310,13 @@ function openHexEditor(hexId, e = null) {
     const pbgInput = document.getElementById('edit-pbg');
     const stellarInput = document.getElementById('edit-stellar');
 
+    const stellarNote = document.getElementById('edit-stellar-note');
+
     t5QuickStatsDiv.style.display = 'none';
     pbgInput.value = '';
     stellarInput.value = '';
+    stellarInput.readOnly = false;
+    if (stellarNote) stellarNote.style.display = 'none';
 
     if (data && data.popDigit !== undefined) {
         let belts = data.planetoidBelts !== undefined ? data.planetoidBelts : 0;
@@ -320,10 +324,39 @@ function openHexEditor(hexId, e = null) {
         pbgInput.value = `${toEHex(data.popDigit)}${toEHex(belts)}${toEHex(gasGiants)}`;
         stellarInput.value = data.homestar || (data.stars && data.stars[0] ? data.stars[0].name : '');
 
+        // Stellar is the star list Expand builds a new system from. Once the hex has a system it
+        // changed nothing visible, and a later Expand Physical replaced the system (Edit System
+        // work included). So show the system's real stars, read-only; saving leaves the stored
+        // homestar untouched (Sean, 2026-12-12). RTT/AoW-only hexes keep it editable.
+        const _edSys = _editableSystemOf(stateObj);
+        if (_edSys && Array.isArray(_edSys.stars) && _edSys.stars.length > 0) {
+            stellarInput.value = _edSys.stars.map(s => {
+                const t = s.sType || s.type || '';
+                const sub = s.subType ?? s.decimal;
+                const cls = s.sClass || s.size || '';
+                if (t === 'BD') return 'BD';
+                if (t === 'D' || cls === 'D') return t === 'D' ? 'D' : `${t}${sub ?? ''} D`;
+                return `${t}${sub ?? ''} ${cls}`.trim();
+            }).join(' ');
+            stellarInput.readOnly = true;
+            if (stellarNote) stellarNote.style.display = 'block';
+        }
+
         t5QuickStatsDiv.style.display = 'grid';
     }
 
     document.getElementById('hex-editor').classList.add('visible');
+}
+
+// One-line pointer shown above a system's star list in System Details: stars are changed in
+// Edit System, which recalculates what depends on them (Sean, 2026-12-12).
+function _starEditNote(text) {
+    return `<div class="star-edit-note" style="font-size: 0.8em; color: #c5c6c7; opacity: 0.8; margin: 4px 0 6px;">${text}</div>`;
+}
+
+// The hex's Edit-System system, if it has one (RTT and AoW have no Edit System yet).
+function _editableSystemOf(stateObj) {
+    return stateObj ? (stateObj.t5System || stateObj.mgtSystem || stateObj.ctSystem || null) : null;
 }
 
 function populateEditorAccordions(stateObj) {
@@ -444,10 +477,21 @@ function populateEditorAccordions(stateObj) {
             // ---- Input helpers (MgT2E) ----
             const _mgtMc = (obj, field) =>
                 (typeof isManual === 'function' && isManual(obj, field)) ? ' is-manual' : '';
+            const _UWP_MANUAL_FIELDS = ['uwpSecondary', 'starport', 'size', 'atmCode', 'hydroCode', 'pop', 'gov', 'law', 'techLevel'];
+            const _mgtUwpMc = (obj) =>
+                (typeof isManual === 'function' && _UWP_MANUAL_FIELDS.some(f => isManual(obj, f))) ? ' is-manual' : '';
             function _mgtStarNum(star, field, sidx, min, max) {
                 const raw = (star[field] !== undefined && star[field] !== null) ? star[field] : '';
                 const val = (raw !== '' && isFinite(raw)) ? Number(parseFloat(raw).toFixed(2)) : raw;
                 return `<input type="number" class="rtt-field-input${_mgtMc(star, field)}" data-mgt-field="${field}" data-mgt-sidx="${sidx}" value="${val}" min="${min}" max="${max}" step="any">`;
+            }
+            // A star's type and physics are shown, not edited, here: typing over them changed the
+            // number but recalculated nothing (HZCO, world temperatures). Edit System changes a
+            // star and everything that depends on it (Sean, 2026-12-12). Keeps the hand-set colour.
+            function _mgtStarLocked(star, field, decimals = 2) {
+                const raw = star[field];
+                const val = (raw != null && isFinite(raw)) ? Number(parseFloat(raw).toFixed(decimals)) : (raw ?? '—');
+                return `<strong class="${_mgtMc(star, field).trim()}">${val}</strong>`;
             }
             function _mgtStarText(star, field, sidx) {
                 const val = (star[field] !== undefined && star[field] !== null) ? String(star[field]).replace(/"/g, '&quot;') : '';
@@ -460,7 +504,8 @@ function populateEditorAccordions(stateObj) {
             }
             function _mgtText(obj, field, widx) {
                 const val = (obj[field] !== undefined && obj[field] !== null) ? String(obj[field]).replace(/"/g, '&quot;') : '';
-                return `<input type="text" class="rtt-field-input${_mgtMc(obj, field)}" data-mgt-field="${field}" data-mgt-widx="${widx}" value="${val}">`;
+                const mc = field === 'uwpSecondary' ? _mgtUwpMc(obj) : _mgtMc(obj, field);
+                return `<input type="text" class="rtt-field-input${mc}" data-mgt-field="${field}" data-mgt-widx="${widx}" value="${val}">`;
             }
             function _mgtTempC(obj, field, widx) {
                 const rawK = (obj[field] !== undefined && obj[field] !== null) ? obj[field] : 273;
@@ -550,6 +595,7 @@ function populateEditorAccordions(stateObj) {
             }
             html += `</div>`;
 
+            html += _starEditNote('The box beside each star is its name. To change a star\'s type, mass or luminosity, use Edit System.');
             html += `<div class="system-tree">`;
 
             // Compute AU for an MgT2E companion star from its orbitId
@@ -570,8 +616,8 @@ function populateEditorAccordions(stateObj) {
                 html += `<summary>${star.role || 'Star'} — ${starNameInput} <span class="sys-title-info">Star</span></summary>`;
                 html += `<div class="system-node">`;
                 html += `<div class="system-stats">`;
-                html += `<span>Mass (M☉): ${_mgtStarNum(star, 'mass', starIdx, 0, 100)}</span>`;
-                html += `<span>Lum (L☉): ${_mgtStarNum(star, 'lum', starIdx, 0, 100000)}</span>`;
+                html += `<span>Mass (M☉): ${_mgtStarLocked(star, 'mass')}</span>`;
+                html += `<span>Lum (L☉): ${_mgtStarLocked(star, 'lum')}</span>`;
 
                 const _specStr = `${star.sType || ''}${star.subType !== undefined ? star.subType : ''}${star.sClass ? ' ' + star.sClass : ''}`.trim();
                 if (_specStr) html += `<span>Spectral: <strong class="${_mgtMc(star, 'sType')}">${_specStr}</strong></span>`;
@@ -589,7 +635,7 @@ function populateEditorAccordions(stateObj) {
                     }
                     html += `<span>Ecc: ${_mgtStarNum(star, 'eccentricity', starIdx, 0, 1)}</span>`;
                     if (star.mao !== undefined) {
-                        html += `<span>MAO: ${_mgtStarNum(star, 'mao', starIdx, 0, 100)}</span>`;
+                        html += `<span>MAO: ${_mgtStarLocked(star, 'mao')}</span>`;
                     }
                 }
                 html += `</div>`;
@@ -749,8 +795,15 @@ function populateEditorAccordions(stateObj) {
                             const _phAtm    = (_phAtmRaw != null) ? Number(_phAtmRaw).toString(16) : (_phUwpRaw[2] || '0').toLowerCase();
                             const _phHydroCodeRaw = w.hydroCode ?? w.hydro;
                             const _phHydroCode = (_phHydroCodeRaw != null) ? Number(_phHydroCodeRaw) : parseInt(_phUwpRaw[3] || '0', 16);
-                            const _phHydro = w.hydroPercent ?? (_phHydroCode * 10);
-                            const _phTemp  = w.tempBand || '';
+                            // The UWP digit (×10; the click handler divides by 10), as the sheet, globe
+                            // and exports pass it (ExportCore.rendererData). hydroPercent/10 drew a 5%
+                            // world (digit 0) wet here and dry there (Sean, 2026-12-12).
+                            const _phHydro = _phHydroCode * 10;
+                            // A world with a temperature leaves the band blank, so the click handler
+                            // takes it from Kelvin, as the sheet, globe and exports do
+                            // (ExportCore.rendererData). tempBand is the orbital zone, not the
+                            // temperature, and set different ice caps here (Sean, 2026-12-12).
+                            const _phTemp  = Number(w.meanTempK) > 0 ? '' : (w.tempBand || '');
                             const _phTempK = w.meanTempK ?? '';
                             const _phName  = (w.name || '').replace(/"/g, '&quot;');
                             const _phSize  = Number(w.size ?? 0).toString(16);
@@ -791,7 +844,7 @@ function populateEditorAccordions(stateObj) {
                             if (isMoonMainworld) {
                                 html += `<div style="margin-bottom: 6px; font-family: monospace;">UWP: <strong style="color: ${mLabelColor}">${mUwp}</strong> <em style="color: #a0a8b0; font-size: 0.75em;">(edit via UWP panel)</em></div>`;
                             } else if (mUwp !== '-') {
-                                html += `<div style="margin-bottom: 6px; font-family: monospace;">UWP: <input type="text" class="rtt-field-input${_mgtMc(m, 'uwpSecondary')}" data-mgt-field="uwpSecondary" data-mgt-widx="${realWidx}" data-mgt-subarray="moons" data-mgt-midx="${moonIdx}" value="${mUwp.replace(/"/g, '&quot;')}"></div>`;
+                                html += `<div style="margin-bottom: 6px; font-family: monospace;">UWP: <input type="text" class="rtt-field-input${_mgtUwpMc(m)}" data-mgt-field="uwpSecondary" data-mgt-widx="${realWidx}" data-mgt-subarray="moons" data-mgt-midx="${moonIdx}" value="${mUwp.replace(/"/g, '&quot;')}"></div>`;
                             }
                             if (m.classifications && m.classifications.length > 0) {
                                 html += `<div style="margin-bottom: 6px; font-size: 0.85em; color: #a0a8b0;">Classification: <strong style="color: #66fcf1;">${m.classifications.join(', ')}</strong></div>`;
@@ -855,8 +908,8 @@ function populateEditorAccordions(stateObj) {
                                 const _mphAtm    = (_mphAtmRaw != null) ? Number(_mphAtmRaw).toString(16) : (_mphUwpRaw[2] || '0').toLowerCase();
                                 const _mphHydroCodeRaw = m.hydroCode ?? m.hydro;
                                 const _mphHydroCode = (_mphHydroCodeRaw != null) ? Number(_mphHydroCodeRaw) : parseInt(_mphUwpRaw[3] || '0', 16);
-                                const _mphHydro = m.hydroPercent ?? (_mphHydroCode * 10);
-                                const _mphTemp  = m.tempBand || '';
+                                const _mphHydro = _mphHydroCode * 10;  // UWP digit, as above
+                                const _mphTemp  = Number(m.meanTempK) > 0 ? '' : (m.tempBand || '');  // Kelvin band, as above
                                 const _mphTempK = m.meanTempK ?? '';
                                 const _mphName  = (m.name || '').replace(/"/g, '&quot;');
                                 const _mphSize  = Number(m.size ?? 0).toString(16);
@@ -980,15 +1033,6 @@ function populateEditorAccordions(stateObj) {
                 const val = Array.isArray(obj[field]) ? obj[field].join(' ') : (obj[field] || '');
                 return `<input type="text" class="rtt-field-input${_ctMc(obj, field)}" data-ct-field="${field}" data-ct-orbit="${orbit}" data-ct-captured="${captured}" data-ct-satidx="${sIdx}" data-ct-star-idx="${starIdx || 0}" value="${String(val).replace(/"/g, '&quot;')}">`;
             }
-            // ── Field builder helpers (star) ──────────────────────────────────
-            function _ctStarText(star, field, sidx) {
-                const val = (star[field] !== undefined && star[field] !== null) ? String(star[field]).replace(/"/g, '&quot;') : '';
-                return `<input type="text" class="rtt-field-input${_ctMc(star, field)}" data-ct-field="${field}" data-ct-sidx="${sidx}" value="${val}">`;
-            }
-            function _ctStarNum(star, field, sidx, min, max) {
-                const val = (star[field] !== undefined && star[field] !== null) ? star[field] : '';
-                return `<input type="number" class="rtt-field-input${_ctMc(star, field)}" data-ct-field="${field}" data-ct-sidx="${sidx}" value="${val}" min="${min}" max="${max}" step="any">`;
-            }
             html += `<div class="system-stats" style="grid-template-columns: 1fr;">
                 <div style="text-align: center; color: #66fcf1; border-bottom: 1px dotted #45a29e; padding-bottom: 4px;">CT Scouts Overview</div>
                 <span>Nature: <strong>${sys.nature}</strong></span>
@@ -1000,6 +1044,7 @@ function populateEditorAccordions(stateObj) {
             }
             html += `</div>`;
 
+            html += _starEditNote('To change a star\'s type, size, mass or luminosity, use Edit System.');
             html += `<div class="system-tree">`;
 
             const _ctCompAU = star => {
@@ -1032,10 +1077,18 @@ function populateEditorAccordions(stateObj) {
                 html += `<summary>${starIdx === 0 ? 'Primary' : (star.role || 'Companion')} - ${star.name} <span class="sys-title-info">Star</span></summary>`;
                 html += `<div class="system-node">`;
                 html += `<div class="system-stats-lv">`;
-                html += `<span class="stat-label">Type</span><span class="stat-value">${_ctStarText(star, 'type', starIdx)}</span>`;
-                html += `<span class="stat-label">Size</span><span class="stat-value">${_ctStarText(star, 'size', starIdx)}</span>`;
-                html += `<span class="stat-label">Mass</span><span class="stat-value">${_ctStarNum(star, 'mass', starIdx, 0, 200)} M☉</span>`;
-                html += `<span class="stat-label">Lum</span><span class="stat-value">${_ctStarNum(star, 'luminosity', starIdx, 0, 1000000)} L☉</span>`;
+                // Shown, not edited: typing over these relabelled the star and recalculated
+                // nothing. Edit System changes them (Sean, 2026-12-12).
+                const _ctLocked = (field, decimals) => {
+                    const raw = star[field];
+                    const val = (decimals != null && raw != null && isFinite(raw)) ? Number(parseFloat(raw).toFixed(decimals)) : (raw ?? '—');
+                    return `<strong class="${_ctMc(star, field).trim()}">${val}</strong>`;
+                };
+                const _ctTypeStr = star.type === 'D' || star.type === 'BD' ? star.type : `${star.type ?? ''}${star.decimal ?? ''}`;
+                html += `<span class="stat-label">Type</span><span class="stat-value"><strong class="${_ctMc(star, 'type').trim()}">${_ctTypeStr || '—'}</strong></span>`;
+                html += `<span class="stat-label">Size</span><span class="stat-value">${_ctLocked('size')}</span>`;
+                html += `<span class="stat-label">Mass</span><span class="stat-value">${_ctLocked('mass', 3)} M☉</span>`;
+                html += `<span class="stat-label">Lum</span><span class="stat-value">${_ctLocked('luminosity', 3)} L☉</span>`;
                 if (isCompanion) {
                     const compAU = _ctCompAU(star);
                     html += `<span class="stat-label">Distance</span><span class="stat-value"><strong>${compAU.toFixed(3)} AU</strong></span>`;
@@ -1318,9 +1371,10 @@ function populateEditorAccordions(stateObj) {
                 const val = (obj.worldType !== undefined && obj.worldType !== null) ? String(obj.worldType).replace(/"/g, '&quot;') : '';
                 return `<input type="text" class="rtt-field-input${_t5Mc(obj, 'worldType')}" data-t5-field="worldType" data-t5-staridx="${sIdx}" data-t5-orbitidx="${oIdx}" data-t5-satidx="${satIdx}" data-t5-worldtype="1" value="${val}" title="Warning: changing worldType affects atmospheric generation on next expansion">`;
             }
-            function _t5StarText(star, field, sIdx) {
-                const val = (star[field] !== undefined && star[field] !== null) ? String(star[field]).replace(/"/g, '&quot;') : '';
-                return `<input type="text" class="rtt-field-input${_t5Mc(star, field)}" data-t5-field="${field}" data-t5-isstar="1" data-t5-staridx="${sIdx}" value="${val}">`;
+            function _t5StarLocked(star, field) {
+                const raw = star[field];
+                const val = (raw !== undefined && raw !== null && raw !== '') ? String(raw) : '—';
+                return `<strong class="${_t5Mc(star, field).trim()}">${val}</strong>`;
             }
 
             let html = ``;
@@ -1347,6 +1401,7 @@ function populateEditorAccordions(stateObj) {
             }
             html += `</div>`;
 
+            html += _starEditNote('To change a star\'s type, decimal or class, use Edit System.');
             html += `<div class="system-tree">`;
 
             const _t5CompAU = star => {
@@ -1368,9 +1423,11 @@ function populateEditorAccordions(stateObj) {
                     html += `<summary>${star.role}: ${star.name} <span class="sys-title-info">Star</span></summary>`;
                     html += `<div class="system-node">`;
                     html += `<div class="system-stats">`;
-                    html += `<span>Type: ${_t5StarText(star, 'type', starIdx)}</span>`;
-                    html += `<span>Decimal: ${_t5StarText(star, 'decimal', starIdx)}</span>`;
-                    html += `<span>Class: ${_t5StarText(star, 'size', starIdx)}</span>`;
+                    // Shown, not edited: typing over these relabelled the star and recalculated
+                    // nothing. Edit System changes them (Sean, 2026-12-13, C.1.7).
+                    html += `<span>Type: ${_t5StarLocked(star, 'type')}</span>`;
+                    html += `<span>Decimal: ${_t5StarLocked(star, 'decimal')}</span>`;
+                    html += `<span>Class: ${_t5StarLocked(star, 'size')}</span>`;
                     html += `<span>Luminosity: <strong>${star.luminosity ? star.luminosity.toFixed(3) : '?'}</strong> <em style="font-size:0.8em;color:#a0a8b0;">(calculated)</em></span>`;
                     if (isCompanion) {
                         const compAU = _t5CompAU(star);
@@ -2251,7 +2308,10 @@ function openWorldImagePanel() {
         name:          src.name      || '',
         atmosphere:    src.atmCode   ?? src.atm   ?? 0,
         hydrographics: src.hydroCode ?? src.hydro ?? 0,
-        temperature:   src.tempBand  || (_tempK ? PlanetRenderer.tempBandFromKelvin(_tempK) : ''),
+        // MgT2E: from Kelvin when there is a temperature, as ExportCore.rendererData does; its
+        // tempBand is the orbital zone and set different ice caps (Sean, 2026-12-12).
+        temperature:   (src === stateObj.mgt2eData && _tempK > 0) ? PlanetRenderer.tempBandFromKelvin(_tempK)
+                     : (src.tempBand  || (_tempK ? PlanetRenderer.tempBandFromKelvin(_tempK) : '')),
         temperatureK:  _tempK,
         size:          src.size      ?? 0,
         uwp:           src.uwp       || '',
@@ -3318,9 +3378,11 @@ function saveHexEditorChanges() {
             popDigit: fromEHex(pbgVal[0]),
             planetoidBelts: fromEHex(pbgVal[1]),
             gasGiantsCount: fromEHex(pbgVal[2]),
-            pbg: pbgVal,
-            homestar: document.getElementById('edit-stellar').value.trim()
+            pbg: pbgVal
         };
+        // A read-only Stellar shows the system's stars, not the stored homestar: leave that as is.
+        const _stellarEl = document.getElementById('edit-stellar');
+        if (!_stellarEl.readOnly) pbgData.homestar = _stellarEl.value.trim();
         pbgData.gasGiant = pbgData.gasGiantsCount > 0;
     }
 

@@ -152,9 +152,11 @@
         return {
             _id: b._id,
             // Only an explicit Large is Large: an unclassed gas giant (ggType 'GM') is Small, which
-            // is also what the editor's Size dropdown shows for it (Sean, 2026-11-16).
+            // is also what the editor's Size dropdown shows for it (Sean, 2026-11-16). Preserve
+            // BigWorld so a zero-edit Save does not relabel it as Terrestrial World (E.1).
             type: b.type === 'Gas Giant' ? (b.ggType === 'GL' ? 'Large Gas Giant' : 'Small Gas Giant')
-                : b.type === 'Belt' ? 'Planetoid Belt' : 'Terrestrial World',
+                : b.type === 'Belt' ? 'Planetoid Belt'
+                : (b._raw && b._raw.type === 'BigWorld' ? 'BigWorld' : 'Terrestrial World'),
             name: b.name || '', uwp: b.uwp || null,
             worldType: seeded.worldType, size: seeded.size, atm: seeded.atm, hydro: seeded.hydro,
             pop: seeded.pop, gov: seeded.gov, law: seeded.law, starport: seeded.starport, tl: seeded.tl,
@@ -337,6 +339,9 @@
                 parentBodyId:  isMoonMW ? ownerOfMoon._id : null,
                 parentStarIdx: isMoonMW ? (starIdxById[ownerOfMoon.parentStarId] ?? 0) : null,
                 ...(isMoonMW ? _t5SatelliteOrbitSeed(mwBody) : {}),
+                ...(!isMoonMW && mwBody.moons && mwBody.moons.length
+                    ? { moons: _t5BodySeed(mwBody, starIdxById).moons }
+                    : {}),
                 ...mwLock,
                 ...(mwTradeCodes !== null ? { tradeCodes: mwTradeCodes } : {}),
                 _manualFields: [...mwLockMF, ...(mwTradeCodes !== null ? ['tradeCodes'] : [])],

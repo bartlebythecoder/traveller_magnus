@@ -30,16 +30,16 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.21.0 "Updated World Images" IN PROGRESS, not yet released** (Sean,
-2026-12-08; pre-release checks all PASS 2026-12-10, release date and commit held by Sean).
-Prepared 2026-12-07: changelog and README entries dated, now items 1–11 (7–11 added
-2026-12-10: Ea worlds, star tides, residual seismic stress, orrery no-overlap, FAQ link in
-Help), identical;
-`APP_VERSION`, README header, splash "v0.21.0" + banner, help screen all v0.21.0. Its subject is
-**world images**: the World Look picker, the new **v4 Flowing rivers** look (with dry washes and
-catchment widths, added 2026-12-07/08) and the MgT2E tidal-lock split (§0.0.D). **v4 is still
-open** and freezes like v1–v3 when v0.21.0 is released (style ruling 3). Sean commits by hand;
-ask him what is committed.
+**Version:** **v0.21.1** (dated 2026-12-13; banner unchanged, "Updated World
+Images"). `APP_VERSION`, README header, splash and help screen all say v0.21.1. Changelog and
+README `### [v0.21.1] - 2026-12-13`, items 1–39, identical. **All v0.21.1 work is uncommitted**
+(Sean commits by hand; ask him what is committed). **System Editor test plan (Sections A–F) is
+100% complete** (`directives/system_editor_test_plan.md`, §0.0 below).
+**v0.21.0 "Updated World Images"** (dated 2026-12-07, **released and committed**): the World Look
+picker, the **v4 Flowing rivers** look and the MgT2E tidal-lock split, plus Ea worlds, star
+tides, residual seismic stress, orrery no-overlap, the FAQ link and the editor life-profile fix.
+**v4 is now frozen** like v1–v3 (style ruling 3): any change to how a world looks needs a v5 and
+Sean's ruling.
 **v0.20.1** (dated 2026-12-04, shipped) was the **zooming updates**: orrery → globe → regional
 map, breadcrumb trail, usage counter, places on the globe (§0.0.D "TWO VIEW FEATURES").
 **v0.20.0** (2026-12-02, shipped) was **World Places release 1**
@@ -58,60 +58,35 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-12-10)
+## 0.0 COLD START — read this first (updated 2026-12-12)
 
-**v0.21.0 ("Updated World Images") is STILL IN PROGRESS (Sean, 2026-12-08): not released, and v4
-is not frozen yet.** v4 changes still go in before the release (dry washes 2026-12-07, catchment
-river widths 2026-12-08); once it ships, any further change to how a world looks needs a v5 and
-Sean's ruling. Navigator has ported v4 as it stands at `05be3ac` (E6a-E6d, E7); any further v4
-change must be listed for Navigator (see "NAVIGATOR PORT" in §0.0.D). The rest of this paragraph is the
-release's history. Read §0.0.D's
-v0.21.0 entries: the **world image style list** rulings, the **MgT2E tidal-lock** rulings 1–9,
-and **"FLOWING RIVERS AND THE WORLD LOOK PICKER" (E1–E5)**. State at the end of 2026-12-07:
-E1–E4 built; E5 mostly built (v4 "Flowing rivers" is in the picker and is `CURRENT_LOOK`;
-climate codes always on at v4; breach depth 150 m scaled by hydrographics with widened gaps;
-lake loss ~11% signed off (Sean, 2026-12-11); `river_faq.md` written). **All of it is uncommitted** (Sean
-commits by hand). **Next, in order:** Sean's verdict on the v4 side-by-side
-(`node utilities/look_compare.js --looks 3,4`): **"v4 looks right" (2026-12-07)**; the **MgT2E
-tidal-lock split** on v4: **BUILT 2026-12-07** (as-built under the item in §0.0.D; **"Looks great", Sean
-2026-12-07**); the long checks (`verify_field_v1.html`, `regional_baseline`,
-`field_export_check.js`): **all PASS 2026-12-07**; release. v0.20.1 is released and committed. Anything that changes how
-a world image looks touches a renderer input or the terrain field: read §0.0.A and
-`terrain_spec.md` §3 first, and keep v1–v3 byte-identical (`utilities/field_identity_check.js`).
+**v0.21.0 is released and committed; v0.21.1 is in progress** (init 2026-12-12, all uncommitted).
+v0.21.1 is System Editor fixes, changelog items 1–39 so far: star type changes re-derive physics,
+HZCO and age; undo/redo, ↻ and drift fixes; old saves keep their UWPs, gas giants and orbits;
+and a zero-edit Edit System Save now keeps every body and the system's baseline/forbidden zones
+exactly as saved (items 22–23). Details and Sean's rulings: §0.0.D "v0.21.1".
 
-**Added 2026-12-10 (uncommitted, changelog v0.21.0 items 7–9):** the **Earth-like expand (Ea)**
-and the **WBH tidal/seismic fixes** (star tide, residual moon DM); both are in §0.0.D under
-"EARTH-LIKE EXPAND, THE "Ea" CODE". **Pre-release checks re-run 2026-12-10 on the final code
-(items 1–10; item 11 is the FAQ link, below), all PASS** — see "PRE-RELEASE CHECKS, 2026-12-10" at the top of §0.0.D. Not
-re-run: `verify_field_v1.html` and `regional_baseline` (PASS 2026-12-07; nothing since touched
-the terrain field). **Left before release (Sean, 2026-12-10: held for now):** set the release
-date (changelog/README still say 2026-12-07), and Sean commits, including the three untracked
-checks `earthlike_expand_check.js`, `orrery_overlap_check.js`, `tidal_seismic_check.js`, and
-the new `_includes/` folder (see "FAQ LINK IN HELP" in §0.0.D).
-**The MgT2E tidal changes are NOT listed for Navigator** (Sean, 2026-12-10); its port rule
-covers v4 terrain only.
+**NEXT STEP FOR A FRESH CHAT: read §0.0.D "v0.21.1" → "WHERE IT STANDS"**, then carry on with
+`directives/system_editor_test_plan.md` (untracked; a bug hunt over the System Editor: MgT2E in
+depth, CT and T5 particulars, RTT and AoW excluded). Section A, Tier 1 and B.1.1 findings 1–3 are
+done; the PBG leaves out a belt mainworld's home belt (WBH, Sean, 2026-12-12); the two
+fresh-generation belt fixes are done (changelog items 24–25); **B.1 is complete (rename re-roll fixed, changelog item 26) and B.2.1–B.2.4
+pass (clear orbit for added stars, item 27), B.2.5–B.2.6 pass (role HZCO, item 28), B.2.7–B.2.8 pass (D → K class reset, item 29; dwarf names, item 30), extra moons fixed (item 33), B.3.1–B.3.8 pass (`derived_hzco_age_check.js`), and B.4.1–B.4.9 pass (`bodies_editor_check.js`; drag-insert fixed item 34, seeded UWP `.is-manual` fixed item 35), and B.5.1–B.5.6 pass (`moons_rings_check.js`), B.6.1–B.6.4 pass (`create_blank_check.js`), and B.7.1–B.7.7 pass (`after_editor_check.js`; map Undo fixed item 36), and C.1.1–C.1.7 pass (`entry_gates_check.js`; T5 System Details star lock fixed item 37), and D.1–D.10 pass (`ct_editor_check.js`; CT captured planets now orbit-editable & draggable, item 38), and E.1–E.8 pass (`t5_editor_check.js`; T5 mainworld moons & BigWorld preservation fixed item 39), and F.1–F.4 hand checks pass (Sean, 2026-12-13); the entire System Editor test plan (A–F) is complete**.
+Report each finding to Sean one at a time, with numbers and one recommended fix, and fix only on
+his yes. Record results in the plan's Result column and in §0.0.D "v0.21.1".
 
-**Test pass 2026-12-11 (`directives/v0.21.0_test_plan.md`, uncommitted, new):** Tier 1 (10 checks),
-Tier 2 minimum (2.1, 2.2, 2.4 `field_export_check` 19/19) and the scripted slice of Tier 3 all PASS;
-lake area -11% signed off. Two Tier 3 findings: (1) **FIXED, changelog item 12:** System Editor
-Save lost an MgT2E mainworld's hand-set/Ea life profile, Ea and (moon mainworlds) Sa — code changed
-**after** the 12-10 pre-release checks in `js/mgt2e_editor_adapter.js` and
-`js/mgt2e_bottomup_generator.js` (acts only on editor-seeded systems); new untracked check
-`utilities/editor_life_profile_check.js` 20/20; (2) T5 moons sharing an orbit letter overlap in the
-orrery: T5 is silent, Sean: orrery-only fix after v0.21.0 (open item 13). Open item 12 (MgT2E
-anomalous worlds to the WBH) also waits until after v0.21.0. **Next:** Sean's hands-on Tier 3 pass
-(orrery→globe feel, Ea dialog, picker wording; eye-check gallery `tmp/tier3/index.html`), then
-Tier 4, the release date and Sean's commits (add the new check and the test plan). Sean to decide
-whether changelog item 10 needs a T5 qualifier and whether any long check is re-run after item 12.
+**v4 world images are frozen** now that v0.21.0 has shipped: anything that changes how a world
+image looks touches a renderer input or the terrain field, so read §0.0.A and `terrain_spec.md`
+§3 first, keep v1–v4 byte-identical, and ask Sean before starting (it needs a v5). Navigator has
+ported v4 as of `05be3ac`. **Waiting after v0.21.0 (Sean, 2026-12-11):** open items 12 (MgT2E
+anomalous worlds to the WBH) and 13 (T5 moons sharing an orbit letter, orrery only).
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
-1. **§0.0.D below** — the handoff: **v0.20.0's regional map rework (places replace pins: all five steps
-   built and checked 2026-11-30; see "Built so far" at the top of that entry)** and World Places release 1 (spec: `directives/world_places_spec.md`), the open
-   items, and the rulings that still bind (v0.19.0.2's field version 3, v0.19.0/v0.19.0.1,
-   v0.18.3, v0.18.2 and Sean's T5 rulings). Then **`terrain_spec.md` §3 (the field
-   version) and §8 (pins)**: the rework retires pins, so read how they are stored before
-   converting them.
+1. **§0.0.D below** — the handoff: v0.21.1 at the top, then the OPEN ITEMS and the rulings that
+   still bind (v0.21.0's world look and tidal rulings, v0.20.x places, v0.19.0.2's field
+   version 3, v0.19.0/v0.19.0.1, v0.18.3, v0.18.2 and Sean's T5 rulings). For System Editor
+   work, also **§0–§4 at the end** and `directives/system_editor_test_plan.md`.
 2. **§0.0.C / `directives/system_sheet_spec.md`** — before touching the System Sheet or the
    exporters' system images.
 3. **§0.0.B** — the design rulings and traps behind the sheet that still bind.
@@ -142,54 +117,299 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.21.0 in progress, not released (updated 2026-12-11). START HERE.
+### 0.0.D HANDOFF — v0.21.1 in progress; v0.21.0 released (updated 2026-12-12). START HERE.
 
-#### PRE-RELEASE CHECKS, 2026-12-10 — all PASS on the final v0.21.0 code (items 1–10)
+#### v0.21.1 (init 2026-12-12) — System Editor fixes (changelog items 1–39, all uncommitted; Sean commits)
 
-* **Quick checks, together:** `field_version_load` 25/25, `mgt2e_tz_check` 15/15,
-  `tidal_seismic_check` 7/7, `life_profile_check` 16/16, `earthlike_expand_check` 15/15,
-  `orrery_handoff_check` 30/30, `orrery_overlap_check --max 100` 0 overlaps in 1,000 views.
-* **Old saves** (v0.13.3 `solo_6_2026_05_31.json`, v0.18.3 `solo_6.json`), 12 MgT2E hexes each:
-  hex-editor system and socio accordions, orrery, globe, System Sheet and World Map → regional
-  sheet all open, no page or console errors.
-* **Saved MgT2E temperatures don't move:** all 88,375 numeric temp/seismic/tidal fields per save
-  equal the file on disk after load and after opening every view (a 1 K change is caught). So
-  the 12-10 tidal fixes reach only generated, re-expanded or editor-regenerated systems, as
-  the Ea entry inferred. Code path: star tides are computed only in `generateBiospherics`
-  (generation, and the top-down repair of bodies with no stored habitability).
-* **Exports by exporting:** a trimmed `system_sheet_export_check.js` (MgT2E 18-A-0103 and T5
-  binary 18-A-0101; GM and (d); "both" and "orrery"; HTML and Obsidian) 139/139 — the new orrery
-  layout's PNGs are in the ZIPs at 900×500 and on the pages. `field_export_check.js` 19/19
-  (Sean's OK). Not covered: GIF export; CT/RTT/AoW in the export slice; a v4 map in
-  `field_export_check` (it exports v2/v3 only).
-* The two scratch scripts used for the save and export slices were not added to `utilities/`.
+* **WHERE IT STANDS (2026-12-12, end of session):** Section A, Tier 1 and the A.9 check are done;
+  B.1.1 is done: findings (2) and (3) fixed; the Save recount follows the WBH PBG rule (ruling
+  below). Fresh-generation belt findings (a) and (b) fixed. **B.1.2 done** (2026-12-12; plan's Result
+  column; `utilities/zero_edit_save_check.js`, ~1 min): no body, moon, UWP or orbit changed on 32
+  zero-edit Saves; all differences known kinds, plus one nameless Empty orbit slot dropped on
+  fresh 1-B-1406 (nothing displays Empty slots): **Sean, 2026-12-12: "Yes, leave it"**; don't
+  reopen. **B.1.3 PASS** (2026-12-13; rename then Cancel → Discard restores 32/32 exactly;
+  `MODE=discard` in the same check). **B.1.4 PASS** (2026-12-13; Preview, no edit, close: dialog
+  32/32, Discard restores 32/32; `MODE=preview-close`). **B.1.5 PASS** (2026-12-13; a second zero-edit Save changes no
+  value, only the `_id` counter and MgT2E-unused `keepDistAU`; `MODE=save-twice`). **B.1.6 PASS
+  on names** (2026-12-13; `MODE=rename-mw`: new name in hex name, mgt2eData, mainworld, map label,
+  System Name box, 32/32). **Rename finding FIXED (Sean: "Yes, keep as saved", 2026-12-13;
+  changelog item 26):** a rename re-rolled the renamed world (a moon's: its host and all its
+  moons). `_genSignature` now signs bodies without names (`_unnamed`) and carries the working
+  copy's names, which `_restoreUnchangedBodies` puts on the kept copy (never the generated names:
+  they re-letter moons). Checks: `MODE=rename-mw` / `MODE=rename-save`, 0/32 tree changes each.
+  Detail in the plan's B.1.6 row. **B.1 is complete. B.2.1 PASS** (2026-12-13;
+  `node utilities/star_change_check.js`, K8 V/K5 V → K2 V, 20/20: name, subType, physics, HZCO,
+  Stellar Config, Spectral). **B.2.2 PASS** (2026-12-13; same check, `SCEN=type,class,all3`:
+  Type only, Class only, all three in a row, 80/80 incl. B.2.1; Derived Properties panel right
+  after each change, before Save). **B.2.3 PASS** (2026-12-13; `SCEN=companion`, 20/20: a
+  companion's type change fixed the same way, primary and other stars untouched; old-save Save
+  fills missing star `temp` with the table value). **B.2.4 PASS** (2026-12-13;
+  `node utilities/add_star_check.js`, +Comp/+Secondary, 30/30). **Forbidden-zone finding FIXED**
+  (Sean: "Find a clear orbit", 2026-12-13; changelog item 27): a new or re-roled MgT2E
+  Close/Near/Far star takes the first orbit of its role's range with no world in its ±1 (+MAO)
+  zone (`_placeStarClear`); worlds never move; none clear → fixed orbit + "No Clear Orbit".
+  Detail in the plan's B.2.4 row. **B.2.5 PASS** (2026-12-13; `node utilities/delete_star_check.js`,
+  Del★ with worlds / sub-companion / mainworld / legacy, 32/32; old-save survivors compared by AU,
+  their orbitId is converted to Orbit # when regenerated). **B.2.6 PASS on role/orbit/orrery/
+  leftovers** (`node utilities/role_change_check.js`, 20/20). **HZCO finding FIXED** (Sean: "Yes,
+  recalculate", 2026-12-13; changelog item 28): a Role change blanks the HZCO (unless typed) so it
+  is derived again; it was kept on 6/6 moves into or out of Companion. **B.2.7 PASS** (2026-12-13;
+  `SCEN=exotic node utilities/star_change_check.js`, companion D → BD → K, 20/20: Subtype/Class
+  disabled on D/BD, enabled on K, K0 V physics). **"K0 D" side finding FIXED** (Sean: "Yes, reset
+  to V", 2026-12-13; changelog item 29): D straight back to an ordinary type kept Class D ("K0 D");
+  `_classAfterTypeChange` now resets it to V (companion, primary, Create dialog); a hand-picked
+  Class D is kept. `SCEN=exotic,exoticD,exoticP,exoticPD` 80/80; reset off → 10/10 FAIL.
+  **B.2.8 PASS** (2026-12-13; `node utilities/star_name_check.js`: "Lusor" / "Lusor B" kept
+  through a type change and a second Save, "G2 V" rebuilt). **Dwarf-name finding FIXED** (Sean:
+  "Yes, rebuild them"; changelog item 30): `_keepStarName` kept "D D", "BD V", "D0 D", "BD0 V" and
+  old saves' "w D" (59 per save) as real names, so a dwarf changed to K kept them (9/9). The rule
+  now rebuilds them; and `_starTypeAsSaved` keeps the saved name of any star whose type is
+  unchanged, or a zero-edit Save would rename every dwarf (10/10 "w D" → "D0 D" without it).
+  126/126; old pattern → 9/9 FAIL.
+  **E.8 PASS** (2026-12-13; `node utilities/t5_moon_mainworld_check.js`, 16/16: +Moon → ☆MW →
+  Save, Close 11 / Far 5, Sa, Lk exactly when Close, hex follows, second Save unchanged; open
+  item 2's +Moon → ☆MW hand-check confirmed). **Ruling (Sean, 2026-12-13, "Leave it"; don't
+  reopen):** ☆MW moves only the flag, so a new moon made mainworld keeps its secondary-world
+  spaceport (T5 Y/F, 16/16; MgT2E X…000-0, 4/4) as the hex's UWP, and the old mainworld keeps its
+  starport. The user sets a mainworld's digits in the seed UWP boxes. **B.3.1–B.3.8 PASS** (2026-12-13;
+  `node utilities/derived_hzco_age_check.js`, 19/19 checks across S1/S2/S3, 0 errors: B.3.1–B.3.2
+  hand-set Mass 1.85 kept through Type change and cleared via empty box or ×, System Details
+  `is-manual` toggles cleanly; B.3.3 typed HZCO 2.5 kept then recalculated on reopen; B.3.4 M→F
+  moves HZCO while pinned mainworld orbit stays; B.3.5 Companion HZCO gap `0.000000`; B.3.6
+  M7 V→A0 V re-rolls age within `1.393 Gyr` lifespan; B.3.7 no-Preview Save and Cancel→Discard;
+  B.3.8 Age `1.0` saved, `1.00 Gyr` in System Details, `DM (Age 1-2): -8` in `batchLogData`;
+  `_hzcoTyped` off once → B.3.3 3/3 FAIL). **B.4.1–B.4.9 PASS** (2026-12-13; `node utilities/bodies_editor_check.js`, 22/22 checks, 0 errors): B.4.1 (`+World`/`+GG`/`+Belt` on primary and companion, Belt `St/P/G/L/TL` only and size 0), B.4.2 (no UWP drift), B.4.4 (delete with moons `"Delete All"`, without, mainworld re-election), B.4.6 (`"Use Drag & Drop"` on crossing Orbit #), B.4.7 (`GS`/`GM`/`GL` diam & mass), B.4.8 (`☆MW` world/GG moon/clear), B.4.9 (`↻` leaves others unchanged); **B.4.5 FIXED (changelog item 34):** `_insertAtOrbit` (`js/system_editor.js`) now reassigns sorted `orbitId` slots for `MgT2E` fractional orbits instead of `±1` shift (which scrambled order, produced `-0.097` / `au: null`, and collided at `1.678`); **B.4.3 FIXED (changelog item 35):** System Details (`js/hex_editor.js` `_mgtUwpMc`) now highlights `uwpSecondary` with `.is-manual` when any UWP digit field is in `_manualFields`. **B.5.1–B.5.6 PASS** (2026-12-13; `node utilities/moons_rings_check.js`, 10/10 checks, 0 errors): B.5.1 (`+Moon` ×3 kept `[5,10,15]` across Previews/Save/reopen), B.5.2 (`"Hill Sphere Crowded"` after 10 moons, kept on Save), B.5.3 (typed `12.34` kept, cleared re-rolled once to `15.7` and stays), B.5.4 (moon + mainworld moon deleted, MW re-elected), B.5.5 (`+Ring` ×2 delete 1, 1 ring across repeated Saves), B.5.6 (moon seed `S=2, A=3, P=4` → `G230400-6`). **B.6.1–B.6.4 PASS** (2026-12-13; `node utilities/create_blank_check.js`, 8/8 checks, 0 errors): B.6.1 (Create defaults to `G2 V` every time, auto-preview + orrery), B.6.2 (blank Save keeps 0 worlds, Green), B.6.3 (`K5 V` + 3 bodies, zero-edit Save unchanged), B.6.4 (`D` and `BD` primaries save with dwarf physics). **B.7.1–B.7.7 PASS** (2026-12-13; `node utilities/after_editor_check.js`, 11/11 checks, 0 errors): B.7.1 (System Details, Orrery, Globe, System Sheet agree), B.7.2 (`.json` save/reload deep-equals), B.7.3 (Expand Socio keeps physical system), B.7.4 (Expand Physical overwrite warning + replace), B.7.5 (HTML 63 files & Obsidian 159 files contain `F2 V` & `Checkworld-7`), B.7.7 (identical across two fresh reloads); **B.7.6 FIXED (changelog item 36):** `_fillAndSave` (`js/system_editor.js`) now restores `_previewOriginalState` into `hexStates` right before `saveHistoryState('Fill & Save System')` so map `Ctrl+Z` restores the pre-editor state instead of the last preview. **C.1.1–C.1.7 PASS** (2026-12-13; `node utilities/entry_gates_check.js`, 22/22 checks, 0 errors): C.1.1 (MgT2E/CT/T5 context menu & orrery Edit System), C.1.2 (UWP-only hidden/no-op), C.1.3 (AoW hidden/no-op), C.1.4 (RTT hidden/no-op), C.1.5 (`MgT2E+T5`, `CT+T5`, `MgT2E+CT` orrery/editor agree), C.1.6 (Create System disables AoW & RTT with `(coming soon)`), C.1.7 (System Details star lock + no-system PBG Stellar edit); **C.1.7 T5 finding FIXED (Sean: yes, 2026-12-13; changelog item 37):** `#editor-t5-system-root` (`js/hex_editor.js`) now renders T5 star Type/Decimal/Class via plain `<strong>` (`_t5StarLocked`, keeping `.is-manual`) with `_starEditNote` above the star tree instead of editable `_t5StarText` inputs. **D.1–D.10 PASS** (2026-12-13; `node utilities/ct_editor_check.js`, 13/13 checks, 0 errors): D.1 (5/5 zero-edit Save identical), D.2 (`M0 V → F2 V` CT mass/lum/`hzco=5`/blank temp), D.3 (no `+Comp`, `+Secondary` Close/Far only), D.4 (Small GG kept on zero-edit Save, Large ↔ Small `300/2.5` ↔ `50/0.8` + diam re-rolled), D.5 (`S`/`R` moon seeds), D.7 (`+Belt` size 0 + UWP), D.8 (added moon distance/gravity/mass/temp/rotation/tilt), D.9 (no order-dependent drift), D.10 (`↻` MgT2E-only dialog); **D.6 ruling & improvement (Sean: #2, 2026-12-13; changelog item 38):** CT captured planets are now orbit-editable (fractional Orbit #) and draggable like other planets (`isCaptured` flag in `ct_editor_adapter.js`, editable input & integer slot snapping for normal slotted bodies in `system_editor.js`). **E.1–E.7 PASS** (2026-12-13; `node utilities/t5_editor_check.js`, 8/8 checks, 0 errors; E.8 already passed): E.2 (`K5 V → F2 V` T5 lum/diam/`hzOrbit 2→4`), E.3 (`+Secondary` Companion placed at `0.05 AU`, T5 lum/diam, orrery), E.4 (moons no `⌀`, drag reorder kept), E.5 (Orbit # integer `step=1`, `2.4→2`), E.6 (clear MW elects closest eligible non-GG to HZ), E.7 (blank T5 star-only preview & Save); **E.1 finding FIXED (Sean: yes, 2026-12-13; changelog item 39):** `T5.write()` (`js/t5_editor_adapter.js`) now threads standalone mainworld `moons` onto `mainworldUWP` and preserves `BigWorld` `.type`, and `js/t5_topdown_generator.js` seeds `sys.mainworld.satellites` from `mainworldBase.moons` (fixing 2/5 hexes losing mainworld moons on zero-edit Save). **F.1–F.4 PASS** (2026-12-13, Sean hand checks; CT/T5 `↻` logged as Open Item 14). **The entire System Editor test plan (Sections A–F) is complete** in
+  `directives/system_editor_test_plan.md`.
+  **Old-save moons (Sean: "Yes, keep as saved", 2026-12-13; changelog item 31; was parked
+  2026-12-12):** older saves (v0.13.3 and v0.18.3 alike) placed moons beyond the WBH Hill limit
+  (`calculateHillSphereLimit`, half the Hill sphere): 317 moons on 150 bodies per save (130 legacy
+  'GG' giants, 20 planets; outermost moon median 0.68 of the whole sphere, up to 1.89). Any edit
+  that regenerated the host (even +Ring) destroyed them in `generatePhysicals`' Roche Shred pass,
+  because the saved `isMoon: true` that protects a moon there is never in the editor's seed (the
+  engine sets it on every moon later, `mgt2e_world_engine.js` ~2296). Confirmed before fixing: a
+  prediction from the saved data alone matched the app exactly (42/42 hexes, 34/34 moons by name),
+  and 0 were lost with the shred off. Fix: MgT2E `readBodies` works out each host's limit as saved
+  (saved AU, eccentricity, mass, diameter, saved primary) and puts it on each saved moon as
+  `_savedHillPd`; `write()` passes it into the seed; the engine protects such a moon while the
+  host's current limit is not below it, then strips the marker (never saved; recomputed on every
+  open). A host the user moves inward or shrinks follows the rule as before. Check:
+  `node utilities/legacy_moon_keep_check.js [save] [N]` (~3 min): both old saves, +Ring on 174
+  hosts in 42 hexes 0 lost, second round 0 lost, Stratton III moved inward 78 → 64 pd loses its
+  outer moon, 12 fresh hexes 0 lost and byte-identical fix on/off, 0 errors; fix off → 34 lost
+  (check can fail). **Moon distances (Sean: "Yes, keep them", 2026-12-13; changelog item 32):** the
+  1.25 pd Roche spacing no longer moves such a moon either (`_keptAsSaved`), where legacy moons
+  saved at the same distance were pushed apart on any host edit (96 moved on the 42-hex sample,
+  e.g. Stratton III-b 8.98 → 10.23 pd). It also stops a fresh-map drift found while checking:
+  an edited host gets extra unnamed moons rolled during generation that are dropped before Save,
+  and the spacing pushed saved moons off them (fresh 1-A-0202 Daun III-a 4.45 → 4.88 pd, off a
+  dropped moon at 3.63; 2 moons in 12 fresh hexes). Not looked into: why those extra moons are
+  rolled and then dropped. The check now also fails on any moved or added moon: both saves and 12
+  fresh hexes 0 moved, 0 added; zero-edit check unchanged.
+  **Extra moons rolled on locked body count FIXED (Sean: "Fix MgT2E", 2026-12-13; changelog item 33):**
+  when body count was locked (`seedSys && !seedSys._allowAddBodies`), `generatePhysicals` still
+  rolled `satRule.formula` and generated unnamed `'Satellite'` moons (and `'R'` rings) on top of
+  seeded moons before `SeedRestoration.trimGeneratedMoonsToSeededCaps` /
+  `trimGeneratedRingsToSeededCaps` stripped them (fresh `1-A-0202` `Daun III` +Ring rolled 3
+  extra moons costing 52 RNG calls total, shifting the new ring and unlocked moon details; 33/103
+  non-belt worlds in 12 fresh hexes rolled 80 extra moons / 16 rings; 39/327 worlds in each old
+  save rolled 82 moons / 12 rings; phantom moons also pushed editor-added `+Moon`s past item 32,
+  e.g. `1-A-0802` `Reykjavik A-VI` 2.47 → 3.4167 pd). `mgt2e_bottomup_generator.js` now passes
+  `{ skipNewMoons: true }` to `generatePhysicals` when `seedSys && !seedSys._allowAddBodies`, and
+  `mgt2e_world_engine.js` skips Step 2 (`tSkip`) while keeping Step 3 (Hill Sphere, Roche,
+  `+Moon` placement, ring sizing) and `SeedRestoration.trim*` intact as safety nets. Unseeded
+  generation and `_allowAddBodies: true` unchanged. Check: `node utilities/locked_moon_roll_check.js`
+  (0 extra moons/rings on `1-A-0202`, 12 fresh hexes, and 40+40 old-save hexes; `1-A-0802` +Moon
+  stays 2.47 pd; unseeded & `_allowAddBodies: true` roll moons normally; 0 errors). Fail proof:
+  `skipNewMoons` off once → 3 checks FAIL (`1-A-0202` 6 extra, `1-A-0802` 3.4167 pd, 12 fresh
+  80 moons / 16 rings).
+  **Ruling (Sean, 2026-12-12, "WBH: leave it out"): the PBG's B digit does NOT count a size-0
+  mainworld's home belt** (WBH, via Sean's WBH bot: the belt count "does not consider the home
+  belt of a Size 0 mainworld"; it is subtracted for TravellerMap, but still counts in total
+  worlds W). Two earlier answers the same day are superseded. A zero-edit Save recounts the
+  hex's GG/belt counts from the bodies (Phase 7 of the seeded bottom-up branch, then
+  `computeSystemCounts`), counting only bodies typed 'Planetoid Belt', so it already follows the
+  rule: 18-A-0401 (mainworld Anyuan C000542-7, its only belt) going 1 → 0 is correct. On
+  18-B-1103/1110 the recount corrects the saved GG counts (2/3 → 3/4). No code change. Don't
+  reopen.
+  **Fresh-generation belt findings (already there before, `mgt2e_stellar_engine.js`):**
+  (a) **FIXED (Sean: "Yes, remove it", 2026-12-12; changelog item 24):** a size-0 mainworld
+  forced the 8+ belt-presence roll (`pbExists` in `generateSystemInventory`); the WBH rolls the
+  other belts normally and the home belt is +1. Now the roll stands alone. Check:
+  `node utilities/belt_mainworld_roll_check.js <out.json> [<base.json>]` (~20 s; 3 seeds ×
+  1,280 hexes, top-down). Before: 114 belt mainworlds, 0 with no other belt ({1:30, 2:75,
+  3:9}). After: 61/114 with none ({0:61, 1:16, 2:32, 3:5}); the other 53 and all 3,726
+  non-belt-mainworld hexes byte-identical; count = bodies on all 114; 0 errors. Fix off →
+  FAIL. In the app, 1-A-0802 Reykjavik C00058B-D: belts 3 → 0, hex beltCount 0.
+  (b) **FIXED (Sean: "Yes, fix it", 2026-12-12; changelog item 25):** a belt mainworld was
+  counted as one of the rolled terrestrials (`terrToPlace = terrestrialPlanets - 1`). New
+  `_isBeltMainworld` (size 0, not a moon by the isPreMoon test): all TP terrestrials placed,
+  W = GG + PB + TP + 1 (W also sets the slot count and baseline DMs); the T5/OTU import path
+  takes the home belt off its derived TP, so imports place the same bodies as before (30/30
+  belt-MW import cases place exactly W, imported PB and GG). Same check (now also asserts
+  terrestrials and W; anomalous worlds, typed Terrestrial, excluded; a mainworld moved to a
+  moon gets one replacement terrestrial by the existing replacement rule, ~lines 1739/1868,
+  which already keeps a moon mainworld out of the terrestrials as the WBH says). Before (b):
+  84/114 wrong terrestrial count, 114/114 W one short, FAIL. After: 0 and 0, 3,726 other hexes
+  byte-identical, 0 errors, PASS. **Noted, not raised (already there before):** on an import,
+  a non-belt mainworld bumped to a moon gets the replacement terrestrial too, so W + 1 worlds
+  are placed (2/6 size-7 control cases). The bullets below are the history, oldest findings first after this one.
+* **B.1.1 finding (2) (Sean: "Yes, keep as saved", 2026-12-12; changelog item 22):** the first
+  Preview/Save had no previous generation to restore from, so a zero-edit Save re-rolled every
+  body's unlocked details: 290/290 bodies+moons on 12 fresh hexes (surface dist 211, hydro % 195,
+  temps ~90, pressure 82, gases 57, life profile 24, rings 17), and the mainworld's bases on 9/12.
+  Fix (`system_editor.js`): `_primeLastGenFromSaved`, called on open, makes the saved bodies
+  `_lastGen` (each copy given its working-copy body's `_id`, moons by position) so
+  `_restoreUnchangedBodies` keeps each unchanged body whole. `_genTypeKey` treats the old saves'
+  'Planet' (1,306 bodies in each) as 'Terrestrial Planet'. Untouched legacy bodies keep their saved
+  AU-style `orbitId` (item 21 applies once one is edited). After: zero-edit Save 118/118 fresh
+  bodies, 319/319 + 319/319 on 40 hexes from each old save, moons 722/722, mainworld records
+  identical, second Save no change; +GG keeps 16/16; a primary type change regenerates 10/10;
+  +Moon, ↻ and a ☆MW change touch only their bodies; Tier 1.1 20/20, 1.2 49/49; 0 errors.
+  Failing runs: no fix 290/290 changed; fix without the alias, 'Planet' bodies all re-rolled.
+* **B.1.1 finding (3) (Sean: "Yes, carry them", 2026-12-12; changelog item 23):** a zero-edit Save
+  reset `baselineOrbit` to 0 and dropped `baselineNumber` (12/12 fresh) and emptied
+  `forbiddenZones` (7/12): only `allocateOrbits` sets them and seeded generation skips it. Nothing
+  reads them after generation. Fix (`system_editor.js`): `_CARRIED_SYS_FIELDS` travel in
+  `_lastGen.sysFields` (from the saved system on open, then from each generation) and are put back
+  by `_restoreUnchangedBodies`, and by ↻, while stars/age/HZCO are unchanged; a key the save never
+  had stays absent. After: 12/12 fresh keep all three, 40+40 old-save hexes keep them absent,
+  second Save unchanged; +GG and ↻ keep them; a primary type change resets them (3.42/8/[8–10] →
+  0/–/[]). Fix off once → 0/4 kept. Tier 1.1 20/20, 1.2 49/49; 0 errors. Measured and left
+  alone: other editions' data wiped (the 2026-12-12 ruling), old saves' `hexId` 'R-A-…' →
+  '18-A-…', `auditResult` re-run, `totalWorlds`/`terrestrialPlanets` (inventory roll, not
+  shown), editor bookkeeping fields added to stars.
+* **Next: `directives/system_editor_test_plan.md`** (untracked, written 2026-12-12). Section A done
+  (results in the plan's Result column). A.6 and A.7
+  cleared (no bug). A.7 side finding (a), Delete Star? "bodyies", fixed (Sean: yes, changelog
+  item 11); side finding (b), hex kept a deleted/unflagged mainworld's name, fixed (Sean: yes,
+  changelog item 12; covers B.4.8): with no mainworld in the working copy,
+  `_finalizeCommittedState` names the hex from the generated system's mainworld. T5 Create System +
+  +World named the hex "Kempsey" but the mainworld "Alcantil" (already there before): fixed
+  (Sean: yes, changelog item 13), the fallback now runs whenever the mainworld has no name.
+* **A.8 (Sean: yes, 2026-12-12; changelog item 14):** the editor's MgT2E HZCO fallback
+  (`_resolveStarPhysics`, runs when `wc.hzco` is null, i.e. after any star change) now adds a
+  Companion-of-primary's light like generation; it was up to 0.95 orbit short.
+* **worldHzco (Sean: yes, 2026-12-12; changelog item 15):** every Edit System Save dropped each
+  world's own HZCO (seeded generation skips `allocateOrbits`). New
+  `MgT2EStellarEngine.applySeededWorldHzco`, called by the bottom-up generator's seeded branch,
+  sets it with `computeWorldHzco`, except when the system HZCO is typed (then it governs all
+  worlds, as before). Unseeded generation byte-identical.
+* **Ruling (Sean, 2026-12-12): leave it.** A Stellar line (homestar override) gives the primary
+  a Companion only at its 5th star, and that path never adds the companion to the system HZCO
+  (up to 0.95 orbit short). No real data has a 5+ star line (solo_6 max 3, Foreven max 3), and
+  each world's own `worldHzco` already counts it, so temperatures are right. Not a bug to fix.
+* Not yet put to Sean: (1) a zero-edit Save re-rolls unlocked details (pressure, surface
+  distribution; B.1); (2) generation labels a 738 K world "Cold" (0202 Ad Dammam C-I):
+  the band is the orbital zone (rules table), not the temperature; left as is. Its effect,
+  System Details' world images taking ice caps from it while the sheet, globe and exports use
+  the Kelvin band (450/914 mainworlds), is fixed (Sean: yes, changelog item 16; MgT2E only,
+  `hex_editor.js` buttons + World Image panel). Hydro too (Sean: yes, changelog item 17): the
+  buttons passed percent/10, the sheet the UWP digit; now the digit. System Details images are
+  pixel-identical to the sheet's (117/117 fresh, 164/164 old saves). Noted, not raised: on some
+  hexes the mainworld record (`mgt2eData`) has no temperature, so the World Image panel draws it
+  temperature-blind. (1) became B.1.1 finding (2), fixed (changelog item 22).
+* **A.9 cleared; Tier 1 all PASS (2026-12-12).** B.1.1 in progress (results in the plan). **Body counts
+  (Sean: "Yes, fix the counts", 2026-12-12; changelog item 18):** a zero-edit Edit System Save set
+  `gasGiants`/`planetoidBelts` to 0 (seeded generation skips the inventory roll), so the hex's PBG and
+  GG/belt filters read 0. The seeded bottom-up branch now counts the system's own bodies (moons
+  excluded) in Phase 7. Next: the other B.1.1 differences, one at a time (re-rolled details, dropped
+  fields, UWPs changed on two v0.13.3 hexes).
+* **Old-save UWPs (Sean: "Yes, fix it", 2026-12-12; changelog item 19):** bodies saved by older
+  versions hold only the `uwp` string, so `_mgt2eUwpLockFor` locked nothing and every Edit System Save
+  re-rolled their digits. A missing digit is now read from the saved `_raw.uwp` (present fields win;
+  ↻ unaffected). Next: a zero-edit Save on old saves drops moons (270 from 61 bodies in 40 hexes).
+* **Old-save gas giants (Sean: "Yes, keep as saved", 2026-12-12; changelog item 20):** all 1,881 old-save
+  GGs are `ggType 'GG'`, 50,000 km, size 0; `sizeGasGiantBody` made each a GL with a new diameter, so
+  moons were shredded. `generatePhysicals` now keeps a GG with no GS/GM/GL and a diameter as saved
+  (size set to 'GG').
+* **Old-save orbits (Sean: "Yes, convert it", 2026-12-12; changelog item 21):** both old saves (v0.13.3
+  and v0.18.3) store a body's AU in `orbitId` (3,500/3,500 bodies `orbitId === au`; no star has an
+  `orbitId`), and the editor read it as an Orbit #, so any Save moved every old-save world. MgT2E
+  `readBodies` now converts such a body's AU with `MgT2EStellarEngine.convertAuToOrbit`; `write()`
+  (`_mgt2eBodyAu`) keeps the saved AU exactly while the Orbit # is the converted one (session-only
+  `_legacyOrbitId`/`_legacyAu`); changing the Orbit # moves it as for any body. Per-body test, safe on
+  fresh bodies (an `orbitId === au` fresh body is a table fixed point). A Save writes the real Orbit #
+  into `orbitId`; opening without saving changes nothing. Still seen: a zero-edit Save on old saves
+  drops 26 moons from 14 bodies on the 40-hex sample (was 138 from 46): parked, Sean "Not now";
+  hidden by item 22, then found and fixed 2026-12-13 (item 31, "Old-save moons" in §0.0.D).
+* **A.1 (Sean: yes, 2026-12-12; changelog item 5):** Edit System undo/redo is two stacks
+  (`_undoStack`/`_redoStack`); the old single list made one Ctrl+Z undo two edits.
+* **A.2 (Sean: yes ×2, 2026-12-12; changelog item 6):** ↻ did nothing (target fully seeded, dice
+  reseeded per hex). Now: target seeded without rolled values (hand-set kept), dice salted per
+  body + click count (`_regenCount`, working copy only), every other body restored whole from the
+  pre-click system by `_id`/unique name, mainworld re-linked. Open (A.4): after any edit that
+  changes dice use, the next Preview re-rolls other bodies' unlocked details; UWPs held.
+* **Ruling (Sean, 2026-12-12; A.3, changelog item 7): an MgT2E primary Type/Subtype/Class change
+  re-rolls system age**, keeping an age typed this session (`_ageTyped`, never saved). Rolled by
+  `MgT2EStellarEngine.rollSystemAge` (the generator's age block moved out unchanged, same dice
+  order; generation verified identical) on dice salted `masterSeed-hex-editor-age`, global `rng`
+  restored. Companion changes leave age alone. Measured before: M → A0 V kept 3.8–11.8 Gyr vs
+  A0 V's 1.39 Gyr lifespan; after: 0.46/0.88/0.60. Not done: a primary changed to D does not get
+  `applyWhiteDwarfPhysics` for the new age (the editor resolves D from `generateStarObject`).
+* **A.4 (Sean: yes, 2026-12-12; changelog item 8):** a body added this session now holds its
+  first-Preview UWP: `backfillFromGenerated` stores the generated body as `_raw` (`wc.uwp` stays null
+  so the seed boxes stay), `write()` locks it via `_raw.uwp`, and a seed-digit change resets `_raw`
+  (`_freshBodyRaw`) so the body re-rolls once around the digit.
+* **A.4b drift (Sean: "Yes, fix the drift", 2026-12-12; changelog item 9):** any dice-changing edit
+  re-rolled every other body's unlocked details (one +GG: 117/126 bodies+moons changed). Now
+  `_lastGen` keeps each body's seed signature and generated copy after every Preview/↻, and
+  `_restoreUnchangedBodies` (in `_generateAndCommit`, MgT2E only) puts an unchanged body back whole
+  while stars/age/HZCO/flags are unchanged (`_mainworldRef` excluded; a body gaining or losing the
+  mainworld always regenerates). Session-only, never saved. Clearing the mainworld flag left
+  the hex name on the old mainworld (B.4.8): fixed with A.7 (b), changelog item 12.
+* **A.5 (Sean: yes, 2026-12-12; changelog item 10):** `SystemEditor.canEdit(hexId)` (detected engine is
+  MgT2E/CT/T5) gates the right-click Edit System item and guards `openEdit`; UWP-only, AoW and RTT
+  hexes no longer get it. A UWP-only hex now offers neither Create nor Edit (not yet asked).
 
-#### TIER 3 SCRIPTED CHECKS, 2026-12-11 — two findings, nothing fixed (`directives/v0.21.0_test_plan.md`)
+* **Bug (user report):** changing a star's Type/Subtype in Edit System saved the new name ("K2 V")
+  but MgT2E kept the old `subType` (Spectral line and Stellar Config read "K8 V"), and every engine
+  kept the old type's mass/lum/diam/temp. Fixes in `js/system_editor.js`: `_buildSeedSys` now
+  seeds `subType` as well as `decimal`; `_clearDerivedStarPhysics` nulls non-manual derived fields
+  on any Type/Subtype/Class change so `_resolveStarPhysics` recomputes them. Verified in the
+  browser for MgT2E, CT and T5 (hand-set mass kept). A save already holding a mismatched star is
+  not repaired on load; re-pick the type in Edit System.
+* **Ruling (Sean, 2026-12-12):** T5 stars resolved in the editor (type changed, or added with
+  +Secondary) take `lum` from `T5_Stellar_Engine.estimateT5Luminosity` and `diam` from
+  `UniversalMath.estimateStellarDiameter`, matching the T5 generator. Mass and temperature still
+  come from MgT2E's tables (T5 has no source for them).
+* **HZCO (Sean: "Yes, fix it", 2026-12-12; changelog item 3):** a type change left the system-level
+  HZCO alone, so the stale `wc.hzco` went into the seed and read as a pinned override (M7 V →
+  F7 V kept 0.082). `_clearDerivedStarPhysics` now nulls `_workingCopy.hzco` unless the user typed
+  one this session (`_hzcoTyped`, working copy only, never saved). Verified MgT2E 0.082 → 3.99,
+  typed 2.5 kept, CT M0 V → F2 V HZ orbit 0 → 5 (ZONE_H_TABLE), T5 K5 V → F2 V hzOrbit 2 → 4.
+  Known gap, not changed: with no seed HZCO, MgT2E's editor resolver uses the single-star
+  sqrt(lum) formula, as for any new editor system.
+* **Stars locked in System Details (Sean: "Yes, lock them", 2026-12-12; changelog item 4):** once a
+  hex has an MgT2E/CT/T5 system, stars are changed only in Edit System. `hex_editor.js`: MgT2E
+  Mass/Lum/MAO and CT Type/Size/Mass/Luminosity render as plain values (hand-set colour kept), with
+  a `_starEditNote` pointer above the star list. Still editable: MgT2E star **name** and companion
+  **Ecc** (Edit System has no star eccentricity field). The "Stellar:" box (`#edit-stellar`, the
+  homestar Expand reads) shows the system's real stars read-only with `#edit-stellar-note`; Hex
+  Editor Save then does not write `homestar`, so the stored value is untouched. No system, or an
+  RTT/AoW-only hex: Stellar stays editable as before (`_editableSystemOf`). UI only, no saved-data
+  change. Verified: v0.18.3 and v0.13.3 MgT2E hexes (30 opened, 0 blank, 0 errors), CT accordion,
+  a no-system hex saving a new homestar, a mismatched homestar kept on Save (guard switched off
+  once: Save overwrote it, so the check can fail). Still open: RTT's classification box and AoW
+  stay editable until Edit System supports them.
+* **Ruling (Sean, 2026-12-12): leave as is.** Edit System Save wipes every edition's data before
+  writing its own (`_clearSystemData`, `system_editor.js`), so an OTU-imported MgT2E hex loses its
+  T5 record and the PBG/Stellar row disappears after the first save. Matches the 2026-11-24
+  "a new system replaces any other edition's" ruling; not a bug.
 
-* **FIXED 2026-12-11 (Sean: "Yes, fix it"; changelog item 12): System Editor Preview + Save lost an
-  MgT2E mainworld's `lifeProfile`, its Ea code and, on a moon mainworld, Sa in the hex codes.**
-  Three causes: the adapter never seeded a manual `lifeProfile`; a regeneration keeps Ea only inside
-  an expand session; and bottom-up Phase 4's moon pass (generateAtmospherics) swaps in a processed
-  copy of each gas giant moon, so a seeded moon mainworld picked in Phase 3 left `sys.mainworld`
-  (and so `mgt2eData`) on a stale copy. Fixes: `_mgt2eLifeSeed` + a keep-code-only
-  `beginExpandEarthlike(null, …)` around `run()` (`mgt2e_editor_adapter.js`); re-link by `_id` after
-  Phase 4 (`mgt2e_bottomup_generator.js`; a no-op for fresh generation, where bottom-up never elects
-  a moon and top-down never splits). Check: `node utilities/editor_life_profile_check.js` (file://,
-  ~1 min) 20/20, proven to fail. Not changed: the editor recalculates codes from the UWP (imported
-  Pi/He/Ph/Px drop) and re-rolls a non-manual profile.
-* **T5 moons sharing an orbit letter overlap in the orrery** (18-A-0306 Dazhuang V-b/V-c, both S,
-  seed TravellerMagnus, subsectors A-B). Data question for Sean: may T5 put two satellites in
-  one orbit? Everything else in Tier 3's scripted slice PASSES.
-  **T5 rules bot (Sean, 2026-12-11), T5 Core Book 3:** satellites roll 2D (7- Close, 8+ Far), then Flux
-  on Table 2C (p. 24) for the letter, no DMs (Ay/Em/En/Zee only with a referee DM). **T5 is silent** on
-  two satellites sharing a letter, on what to do when a rolled letter is taken, on rings holding a
-  letter, and on satellite placement order. Its only duplicate rule is for planetary orbits (Chart G,
-  p. 29): "If an orbit is duplicated or precluded, adjust to an adjacent or the closest possible
-  orbit." So two moons in S is not against the book. Open: engine (adjacent-letter shift by analogy)
-  or orrery-only spread. **Ruling (Sean, 2026-12-11): orrery only, after v0.21.0** (open item 13).
-  The T5 engine stays as rolled.
+#### LEFT OVER FROM THE v0.21.0 TEST PASS (released 2026-12-07) — what still binds
 
-#### FAQ LINK IN HELP (Sean, 2026-12-10) — BUILT, changelog v0.21.0 item 11; uncommitted
+* `utilities/editor_life_profile_check.js` (file://, ~1 min, 20/20) guards the 2026-12-11 fix:
+  System Editor Preview + Save keeps an MgT2E mainworld's hand-set or Ea `lifeProfile`, its Ea
+  code and Sa on a moon mainworld (`_mgt2eLifeSeed`, keep-code-only `beginExpandEarthlike(null, …)`
+  around the adapter's `run()`, and a re-link by `_id` after bottom-up Phase 4). Not changed by
+  design: the editor recalculates trade codes from the UWP (imported Pi/He/Ph/Px drop) and
+  re-rolls a non-manual profile.
+* Never covered by the v0.21.0 checks: GIF export; CT/RTT/AoW in the system-sheet export slice;
+  a v4 map in `field_export_check` (it exports v2/v3 only); the full (untrimmed)
+  `system_sheet_export_check.js`; `orrery_overlap_check.js` without `--max`.
+* T5 moons sharing an orbit letter: open item 13.
+
+#### FAQ LINK IN HELP (Sean, 2026-12-10) — shipped in v0.21.0
 
 * `hex_map.html` Help & Shortcuts panel, under the version line: `#help-faq-link` opens
   `https://bartlebythecoder.github.io/traveller_magnus/faq.html` in a new tab. **Absolute on
@@ -210,7 +430,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
 
 * [x] **Scope:** closed by Sean's "Prepare the release" (2026-12-07): picker, v4 rivers, climate
   codes on v4, MgT2E split; later added by Sean: dry washes (2026-12-07) and catchment river
-  widths (2026-12-08). **Not released yet (Sean, 2026-12-08).**
+  widths (2026-12-08). **Released in v0.21.0; v4 is now frozen.**
 * [x] **MgT2E tidal lock in world images (open item 3). BUILT 2026-12-07**, as-built at the end
   of this item. **Sean looked at `tmp/mgt2e_tz/`: "Looks great" (2026-12-07)**, fade accepted. Source: a bot's
   WBH extraction Sean pasted 2026-12-07 (WBH pp. 104–107, 113–114, 120–122, 132–134; Core
@@ -299,8 +519,8 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
      map keeps its saved version and is never upgraded on its own (a file with no key still
      loads as 1). Switching warns that every world will look different, and that places
      (stored by lat/lon) may end up on different terrain.
-  3. **A released version never changes**, as already ruled for v1. v4 is open until v0.21.0
-     ships, then frozen like the rest.
+  3. **A released version never changes**, as already ruled for v1. v4 froze when v0.21.0
+     shipped.
   4. **Exports follow the map's version** (already the case).
   5. **Climate codes are always on in v4**, and the Use Climate Codes box is hidden there.
      v1 never has them (the renderer already requires version ≥ 2). **v2/v3 maps keep the box
@@ -312,7 +532,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
   **Still to settle, one at a time:** whether to add a view-only "show this world as vN"
   (optional, may come later). The river changes are E1–E5 below.
 
-#### v0.21.0 — FLOWING RIVERS AND THE WORLD LOOK PICKER (E1–E5; Sean, 2026-12-07). E1–E5 built; release still in progress. Navigator caught up to `05be3ac` (2026-12-08).
+#### v0.21.0 — FLOWING RIVERS AND THE WORLD LOOK PICKER (E1–E5; Sean, 2026-12-07). E1–E5 built and released in v0.21.0. Navigator caught up to `05be3ac` (2026-12-08).
 
 **Source:** `../ss6_navigator/Assets/_Project/Docs/FLOWING_RIVERS_PLAN.md` (Draft 1.0,
 2026-12-05; read it for the full reasoning). Its E1–E5 are this project's half; E6–E8 are
@@ -598,12 +818,11 @@ only, no code copied**.
   accept-all one (crash: "dialog already handled"), now removed; and "upgrading to v3 sets 3"
   expected no upgrade line, true only while v3 was current, now `upgrade === (3 < current)`.
   **Not covered:** `field_export_check.js` exports v2 and v3 only, never a v4 map.
-* **E5 BUILT 2026-12-07; v0.21.0 NOT released yet (Sean, 2026-12-08: "still in progress").**
-  v4 stays open until the release. The two changes below (dry washes, catchment widths) came
+* **E5 BUILT 2026-12-07; released in v0.21.0, v4 now frozen.** The two changes below (dry washes, catchment widths) came
   after Navigator's E6a-E6c; Navigator has since ported them to its plate (E6d) and recorded
   the E1–E5 answers and plan differences in its plan §5 (DONE 2026-12-08; see "NAVIGATOR PORT"
   below, which also holds the rule for listing any further v4 change). Lake area −11% was "accepted for now, to confirm when he
-  tests"; **signed off by Sean 2026-12-11**, and it freezes with v4 at release.
+  tests"; **signed off by Sean 2026-12-11**, frozen with v4.
 * **DRY WASHES, RULE A (Sean, 2026-12-07, after testing Tutin 18-J-1624; v4 still open before
   release).** Sean saw v4 rivers that "start and stop without going anywhere" (sheet and
   Navigator). Cause: the drawing threshold (0.6% of the sheet) ignores hydrographics, while lakes
@@ -1613,7 +1832,8 @@ for canonical OTU systems as ordinary **T5** systems.
    T5 tooltips show no "PD from parent" line; a moon of a size-0 planet orbits at Earth-size
    pace. T5 hex accordion: Rotation text for Tz / Close moons; Climate Zone on non-mainworlds
    follows each body's code (gas giants and belts blank). System Editor: +Moon → ☆MW gets a
-   Close/Far letter, Sa (+Lk when Close) and keeps them through a second Save; ☆MW on an
+   Close/Far letter, Sa (+Lk when Close) and keeps them through a second Save (**confirmed
+   2026-12-13**, test plan E.8); ☆MW on an
    existing moon keeps its place; a new T5 system's size-0 planets have no moons. Exports: CT /
    T5 / RTT planets show hex grids in Diamond/Sinusoidal. Right-click → WORLD DETAILS opens the
    Ctrl+click panel. Subsector names: long names shrink then ellipsis; White Background Mode.
@@ -1730,6 +1950,12 @@ for canonical OTU systems as ordinary **T5** systems.
     18-A-0306 Dazhuang V-b/V-c (both S; T5 macro, seed TravellerMagnus, subsectors A-B); rerun
     `orrery_overlap_check` for T5 after. Changelog item 10's "moons never overlap" is not yet true
     for this T5 case in v0.21.0.
+14. [ ] **CT and T5 single-body regenerate (`↻`) in Edit System (Sean, 2026-12-13).** Currently
+    `_regenerateBody` (`js/system_editor.js`) only supports MgT2E's flat `worlds[]` list and shows
+    "Regeneration is only available for MgT2E systems" on CT/T5. Extend it to handle CT's
+    `orbits[].contents` / `capturedPlanets[]` / `star.nestedSystem` and T5's
+    `stars[].orbits[].contents` / `mainworldUWP` shapes, preserving hand-set `_manualFields` on the
+    target and restoring every other body unchanged.
 
 #### v0.18.3 — RULINGS AND AS-BUILT (Sean, 2026-11-14)
 

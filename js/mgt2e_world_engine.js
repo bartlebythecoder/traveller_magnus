@@ -261,7 +261,7 @@
      * @param {Object} mainworldBase - Mainworld baseline data (for size locking)
      * @returns {Object} Modified system object
      */
-    function generatePhysicals(sys, mainworldBase) {
+    function generatePhysicals(sys, mainworldBase, options = {}) {
         let primary = sys.stars[0];
         tSection('World & Moon Sizing');
 
@@ -282,7 +282,20 @@
                         tResult('Gas Giant Category (after DM)', catRoll, 'MgT2E: ≤2=GS, 3-4=GM, ≥5=GL');
                         gType = (catRoll <= 2) ? 'GS' : (catRoll <= 4 ? 'GM' : 'GL');
                     }
-                    sizeGasGiantBody(body, gType);
+                    // A gas giant saved by an older version has ggType 'GG' (no size category)
+                    // and a stand-in 50,000 km diameter. sizeGasGiantBody knows only GS/GM/GL, so
+                    // it made every one a GL with a new diameter, shrinking its Hill Sphere and
+                    // destroying the moons outside it on any System Editor save. Keep such a body
+                    // exactly as saved (Sean, 2026-12-12; test plan B.1.1). Generation never gets
+                    // here with one: it rolls GS/GM/GL above, and the editor's size list sets one.
+                    if (!['GS', 'GM', 'GL'].includes(gType) && body.diamKm > 0) {
+                        // Those saves also hold size 0, which the later physics guard reads as a
+                        // belt (mass 0, so no Hill Sphere). Every sized gas giant has size 'GG'.
+                        body.size = 'GG';
+                        tResult('Gas Giant Size (Preserved)', `${gType}, ${body.diamKm} km — saved by an older version, kept as saved`);
+                    } else {
+                        sizeGasGiantBody(body, gType);
+                    }
                 } else if (body.type === 'Terrestrial Planet' || body.type === 'Mainworld' || body.type === 'Satellite') {
                     if (body.type === 'Mainworld' && mainworldBase && mainworldBase.size !== undefined) {
                         body.size = mainworldBase.size;
@@ -407,12 +420,16 @@
             }
 
         // 2. Determine Moon Quantities & Sizes
+        const skipNewMoons = !!(options && options.skipNewMoons);
         for (let i = 0; i < sys.worlds.length; i++) {
             let w = sys.worlds[i];
             if (w.type === 'Empty' || w.type === 'Planetoid Belt') continue;
 
             tSection(`${w.type} Orbit ${w.orbitId != null ? w.orbitId.toFixed(2) : '?'} Moons`);
-            // Handle UWP char string sizes (e.g. 'A') for logic
+            if (skipNewMoons) {
+                tSkip('Moon Quantity & Sizing (seeded body count locked)');
+            } else {
+                // Handle UWP char string sizes (e.g. 'A') for logic
             let parsedWSize = parseInt(w.size, 16);
             if (typeof w.size === 'string' && w.size !== 'GG' && w.size !== 'S' && w.size !== 'R' && isNaN(parsedWSize)) {
                 if (typeof writeLogLine === 'function') writeLogLine(`[Engine Error] [MgT2E World] generatePhysicals: string w.size "${w.size}" evaluated to NaN determining moon rules. Reverting to size 0.`);
@@ -576,13 +593,25 @@
                     w.moons.push(moonObj);
                 }
             }
+            }
 
             // 3. Hill Sphere & Roche Limit
             // Protected from the three destruction rules below (Hill Sphere Wipe, Moon
             // Discarded, Roche Shred): the mainworld moon, and a moon the user added in the
             // System Editor (editorAdded — Sean, 2026-11-18). Only the mainworld moon also
             // triggers the gas giant upscale; an added moon never resizes its parent.
-            const _isProtectedMoon = m => m.type === 'Mainworld' || m.isMoon || !!m.editorAdded;
+            // Also protected: a moon read from a saved map (it carries _savedHillPd, the host's
+            // limit as saved; see mgt2e_editor_adapter.js readBodies) while the host's limit has
+            // not shrunk below that. Older saves (v0.13.3, v0.18.3) placed moons beyond the
+            // limit (317 per save on 150 bodies), and any edit to the host shredded them (test
+            // plan B.1.1, Sean: "Yes, keep as saved", 2026-12-13). A host the user makes smaller
+            // or moves inward follows the rule as before. Session-only: stripped below.
+            // Such a moon also keeps its saved distance: the 1.25 pd spacing below doesn't move
+            // it (old saves have moons at the same distance; Sean: "Yes, keep them", 2026-12-13).
+            let _hillNow = -Infinity;
+            const _keptAsSaved = m => m._savedHillPd != null && _hillNow >= m._savedHillPd;
+            const _isProtectedMoon = m => m.type === 'Mainworld' || m.isMoon || !!m.editorAdded
+                || _keptAsSaved(m);
             if (w.mass > 0 && w.diamKm > 0) {
                 const _hsPlanetSolar = w.mass * 0.000003;
                 const _hsAU = w.au * (1 - (w.eccentricity || 0)) * Math.pow(_hsPlanetSolar / (3 * primary.mass), 1 / 3);
@@ -593,6 +622,7 @@
                 tResult('Hill Sphere (PD, pre-halving)', _hsPDRaw.toFixed(1));
                 let hillLimit = MgT2EMath.calculateHillSphereLimit(w.au, w.eccentricity, w.mass, primary.mass, w.diamKm);
                 w.hillSpanPd = hillLimit;
+                _hillNow = hillLimit;
                 tResult(`${w.type} Hill Sphere Limit (Diameters/2)`, hillLimit);
 
                 if (hillLimit < 1.5) {
@@ -618,6 +648,7 @@
                         // Recalculate Hill Sphere Limit after upscaling
                         hillLimit = MgT2EMath.calculateHillSphereLimit(w.au, w.eccentricity, w.mass, primary.mass, w.diamKm);
                         w.hillSpanPd = hillLimit;
+                        _hillNow = hillLimit;
                         tResult('Recalculated Hill Limit', hillLimit.toFixed(2));
                     }
 
@@ -705,7 +736,7 @@
                         // WBH Roche Limit enforcement: The mathematical Roche Limit for identical density 
                         // bodies is ~1.22 planetary diameters. Earlier we allowed 0.1 which allowed moons 
                         // to sit almost touching, creating massive tidal friction loops.
-                        if ((w.moons[m].pd - w.moons[m - 1].pd) < 1.25) {
+                        if ((w.moons[m].pd - w.moons[m - 1].pd) < 1.25 && !_keptAsSaved(w.moons[m])) {
                             w.moons[m].pd = w.moons[m - 1].pd + 1.25;
                             // Recalculate period if pushed
                             let safeDiam = w.diamKm || 1600;
@@ -736,6 +767,7 @@
                     w.rings[r].span = (roll3D() / 100) + 0.07;
                 }
             }
+            (w.moons || []).forEach(m => { if (m) delete m._savedHillPd; });
         }
 
         return sys;

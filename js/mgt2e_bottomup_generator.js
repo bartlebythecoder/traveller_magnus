@@ -119,13 +119,17 @@
             }
         } else {
             if (window.isLoggingEnabled) writeLogLine(`[PROBE] Bottom-Up Phase 1: Inventory/Allocation skipped — seed provides ${sys.worlds.length} world(s), _allowAddBodies=false.`);
+            // allocateOrbits is what sets each world's own HZCO; give seeded worlds theirs.
+            if (StellarEngine && StellarEngine.applySeededWorldHzco) {
+                StellarEngine.applySeededWorldHzco(sys);
+            }
         }
 
         // 4. Initial Physical Sizing (Size, Mass, Gravity)
-        // When seeded and not allowing new bodies, capture moon counts before generatePhysicals
-        // runs so we can trim any dice-rolled additions back out. The seed's moons array is a
-        // shared reference (Object.assign shallow copy), so generatePhysicals can extend it.
-        // Shared helper (OW-6) — see js/seed_restoration.js.
+        // When seeded and not allowing new bodies, skip rolling new moons in generatePhysicals
+        // (skipNewMoons) and also keep moon/ring caps as a defensive safety net (e.g. if a Hill
+        // Sphere Wipe pushes a ring). Shared helper (OW-6) — see js/seed_restoration.js.
+        const _lockBodyCount = !!(seedSys && !seedSys._allowAddBodies);
         const _seededMoonCaps = (typeof SeedRestoration !== 'undefined')
             ? SeedRestoration.captureSeededMoonCaps(sys, seedSys)
             : null;
@@ -135,7 +139,7 @@
 
         if (window.isLoggingEnabled) writeLogLine(`[PROBE] Bottom-Up Phase 1: Physics... (Found ${sys.worlds.length} worlds)`);
         if (WorldEngine && WorldEngine.generatePhysicals) {
-            WorldEngine.generatePhysicals(sys);
+            WorldEngine.generatePhysicals(sys, null, _lockBodyCount ? { skipNewMoons: true } : undefined);
         }
 
         // Trim back any moons/rings generatePhysicals added beyond the seeded count.
@@ -352,6 +356,20 @@
         // Assign systematic orbital names now that the world tree is fully assembled
         if (window.isLoggingEnabled) writeLogLine(`[PROBE] Bottom-Up Phase 7: Orbital Naming...`);
         applyMgT2EOrbitalNames(sys);
+
+        // Body counts. The skipped inventory roll is what sets these, so a seeded system with no
+        // added bodies kept the 0s it started with, and computeSystemCounts copied them to the hex
+        // (PBG, filters). Count the system's own bodies instead, moons not included. In plain
+        // generation the gas giant and belt counts always equal this list's (1,280 hexes checked);
+        // terrestrialPlanets and totalWorlds there are the inventory roll, which nothing displays.
+        // Test plan B.1.1, v0.21.1.
+        if (seedSys && !seedSys._allowAddBodies) {
+            const bodies = sys.worlds.filter(w => w.type !== 'Empty');
+            sys.gasGiants          = bodies.filter(w => w.type === 'Gas Giant').length;
+            sys.planetoidBelts     = bodies.filter(w => w.type === 'Planetoid Belt').length;
+            sys.totalWorlds        = bodies.length;
+            sys.terrestrialPlanets = sys.totalWorlds - sys.gasGiants - sys.planetoidBelts;
+        }
 
         // System Audit — shared helper (OW-7): audits, attaches sys.auditResult, logs/backlogs
         // on failure. Was previously duplicated inline here and in mgt2e_topdown_generator.js.

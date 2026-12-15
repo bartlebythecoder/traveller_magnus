@@ -207,7 +207,7 @@
                     bodies.push({
                         _id: SE().uid('body'), type: isMainworld ? 'World' : SE().canonType(w.type),
                         ggType: null, name: w.name || '', uwp: w.uwp || null,
-                        au: w.distAU ?? null, orbitId: null, travelZone: 'G',
+                        au: w.distAU ?? null, orbitId: w.orbit ?? null, isCaptured: true, travelZone: 'G',
                         parentStarId: parentId, isMainworld,
                         // A Captured Planet can have its own satellite family, same as any
                         // orbit-slot body (processBottomUpSatellites treats capturedPlanets as
@@ -261,7 +261,7 @@
             // any Far companion's nested list. `zoneStar` is the engStars-shaped seed object
             // whose size/specKey the Book 6 zone table classification runs against — was
             // previously hardcoded to 'H' for every body regardless of star or orbit.
-            const buildOrbits = (bodies, zoneStar) => bodies.filter(b => b.orbitId != null).map(b => {
+            const buildOrbits = (bodies, zoneStar) => bodies.filter(b => !b.isCaptured && b.orbitId != null).map(b => {
                 const ctType = b.type === 'Gas Giant'  ? 'Gas Giant'
                     : b.type === 'Belt'                ? 'Planetoid Belt'
                     : 'Terrestrial Planet';
@@ -327,18 +327,24 @@
                 };
             });
 
-            // Captured planets carry their own fractional `orbit`/`zone` rather than an
-            // integer orbit slot — there's no UI to move one (drag-and-drop and the typed
-            // orbit# field both operate on orbitId), so both are simply carried forward
-            // from _raw unchanged. `_id` is required: CT_Generator's mainworld-by-_id
-            // lookup searches seedSys.capturedPlanets when _mainworldRef points at one.
-            const buildCaptured = bodies => bodies.filter(b => b.orbitId == null).map(b => {
+            // Captured planets live in CT's `capturedPlanets[]` list with a fractional `orbit`
+            // (and recomputed `zone` / `distAU`). Users can now edit their Orbit # or drag-and-drop
+            // them like any other planet (Sean, 2026-12-13); `isCaptured` (session-only) keeps them
+            // in `capturedPlanets[]` while `orbitId` carries their current orbit. `_id` is required:
+            // CT_Generator's mainworld-by-_id lookup searches seedSys.capturedPlanets when
+            // _mainworldRef points at one.
+            const buildCaptured = (bodies, zoneStar) => bodies.filter(b => b.isCaptured || b.orbitId == null).map(b => {
                 const { fields: uwpLock, mf: extraMF } = _ctUwpLockFor(b);
+                const capOrbit = b.orbitId != null ? b.orbitId : ((b._raw && b._raw.orbit != null) ? b._raw.orbit : 0);
+                const specKey = zoneStar && (zoneStar.specKey || `${zoneStar.sType || 'G'}${zoneStar.subType != null ? zoneStar.subType : 5}`);
+                const zone = (zoneStar && typeof getZoneForOrbit === 'function')
+                    ? getZoneForOrbit(zoneStar.sClass || 'V', specKey, Math.floor(capOrbit))
+                    : ((b._raw && b._raw.zone) || 'H');
                 return {
                     _id:    b._id,
                     type:   'Captured',
-                    orbit:  (b._raw && b._raw.orbit != null) ? b._raw.orbit : 0,
-                    zone:   (b._raw && b._raw.zone) || 'H',
+                    orbit:  capOrbit,
+                    zone,
                     ...uwpLock,
                     name:   b.name || '',
                     uwp:    b.uwp || null,
@@ -365,7 +371,7 @@
 
             const primaryBodies  = wc.bodies.filter(b => b.parentStarId === primaryId);
             const orbits          = buildOrbits(primaryBodies, engStars && engStars[0]);
-            const capturedPlanets = buildCaptured(primaryBodies);
+            const capturedPlanets = buildCaptured(primaryBodies, engStars && engStars[0]);
 
             // Far companions: any star with bodies parented to it gets its own nestedSystem,
             // attached directly to its seed star object in engStars (mutated in place —
@@ -385,7 +391,7 @@
                 seedStar.nestedSystem = {
                     stars:          [compStarCopy],
                     orbits:         buildOrbits(compBodies, seedStar),
-                    capturedPlanets: buildCaptured(compBodies),
+                    capturedPlanets: buildCaptured(compBodies, seedStar),
                 };
             });
 

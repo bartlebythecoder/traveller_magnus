@@ -605,6 +605,14 @@
         } else {
             // Mainworld as standalone planet (or belt)
             if (sys.mainworld.size === 0) sys.mainworld.worldType = 'Belt';
+            // Carry forward seeded moons on a standalone mainworld (T5.write excludes the
+            // mainworld from seedSys.worlds and threads its moons on mainworldUWP instead; E.1).
+            if (Array.isArray(mainworldBase.moons) && mainworldBase.moons.length) {
+                sys.mainworld.satellites = mainworldBase.moons.map(m =>
+                    Object.assign({ type: 'Moon', _manualFields: [] }, m)
+                );
+            }
+            delete sys.mainworld.moons;
             mwTarget = _climateFitOrbit(primary, mwTarget, false);
             if (mwTarget >= 0) primary.orbits[mwTarget].contents = sys.mainworld;
         }

@@ -12,8 +12,8 @@ const SystemEditor = (() => {
 
     let _workingCopy        = null;
     let _originalCopy       = null;
-    let _history            = [];
-    let _histIdx            = -1;
+    let _undoStack          = [];     // states before each edit, newest last
+    let _redoStack          = [];     // states undone, newest last
     let _editorPanel        = null;
     let _pendingCreateHexId = null;
     let _dragBodyId         = null;
@@ -73,6 +73,17 @@ const SystemEditor = (() => {
         return null;
     }
 
+    // The Class a star should have after its Type changes from prevType to sType. Leaving D for a
+    // normal type kept the Class D that D had set, so D → K saved "K0 D" (K0 V physics, as there
+    // is no class D table; test plan B.2.7, 20/20). Such a star goes back to V (Sean: "Yes, reset
+    // to V", 2026-12-13). A Class D picked by hand on a normal type is left alone.
+    function _classAfterTypeChange(prevType, sType, sClass) {
+        const exo = _exoticStarDefaults(sType);
+        if (exo) return exo.sClass;
+        if (prevType === 'D' && sClass === 'D') return 'V';
+        return sClass;
+    }
+
     // Star fields shown in each star's "Derived Properties" group: [field, rowLabel, unit,
     // formatter]. Drives _buildDerivedGroup() below — was previously five near-identical copies
     // of the same push-history/set/toggle-manual-field block, differing only in these four values.
@@ -84,6 +95,29 @@ const SystemEditor = (() => {
         ['temp', 'Temp:', 'K',  v => v != null ? Math.round(v) : null],
         ['mao',  'MAO:',  'orb', _fmt4],
     ];
+
+    // A star's Type, Subtype or Class changed: its derived physics belonged to the old type.
+    // Null means "derive from the type" (_resolveStarPhysics), so clear every derived field the
+    // user did not set by hand. Without this a K8 V changed to K2 V kept K8's mass and temperature.
+    function _clearDerivedStarPhysics(star) {
+        const manual = star._manualFields || [];
+        _DERIVED_STAR_FIELDS.forEach(([field]) => {
+            if (!manual.includes(field)) star[field] = null;
+        });
+        // The system's HZCO came from the old star too. A non-null seed HZCO reads as a pinned
+        // override, so a stale one kept the old habitable zone (an M7 V changed to F7 V kept
+        // HZCO 0.08). Blank it so each engine derives it again, unless the user typed one in
+        // this editing session (_hzcoTyped, set by the HZCO row; working copy only, never saved).
+        if (_workingCopy && !_workingCopy._hzcoTyped) _workingCopy.hzco = null;
+        // MgT2E system age comes from the primary too (Sean, 2026-12-12): a primary change rolls
+        // a new one (_resolveStarPhysics), unless the user typed an age this session (_ageTyped,
+        // set by the Age row; working copy only, never saved). A companion leaves age alone.
+        if (_workingCopy && _workingCopy.engine === 'MgT2E' && star === _workingCopy.stars[0] &&
+            !_workingCopy._ageTyped) {
+            _workingCopy.age = null;
+            _workingCopy._ageReroll = true;
+        }
+    }
 
     // ── ID generator ──────────────────────────────────────────────────────────
 
@@ -361,8 +395,22 @@ const SystemEditor = (() => {
         const n = String(name || '').trim();
         if (!n) return false;
         if (/^(Primary|Secondary|Tertiary|Quaternary|Companion|Close|Near|Far)$/i.test(n)) return false;
-        if (/^(BD|D[A-Z]?|[OBAFGKMLTY]\d*(\.\d+)?\s*(Ia|Ib|III|II|IV|VII|VI|V|D)?)$/i.test(n)) return false;
+        // White and brown dwarfs too, in every format they are named: the generator's "D D" /
+        // "BD V" / "BD VI", the editor's own "D0 D" / "BD0 V", and older saves' "w D". These were
+        // kept as real names, so a dwarf changed to K stayed "D0 D" (test plan B.2.8, 9/9; Sean:
+        // "Yes, rebuild them", 2026-12-13). D/BD need a space before the class, so short real
+        // names ("Div", "Dav") are still kept.
+        if (/^(BD|D[A-Z]?|w\s+D|(BD|D)(\d+|\d*\s+(Ia|Ib|III|II|IV|VII|VI|V|D))|[OBAFGKMLTY]\d*(\.\d+)?\s*(Ia|Ib|III|II|IV|VII|VI|V|D)?)$/i.test(n)) return false;
         return true;
+    }
+
+    // True when a working-copy star still has the type, subtype and class it was opened with
+    // (read the way _buildWorkingCopyFromState reads them). A star added in the editor has none.
+    function _starTypeAsSaved(s) {
+        const r = s._raw;
+        if (!r || !(r.type || r.sType)) return false;
+        const sub = r.decimal != null ? r.decimal : (r.subType != null ? r.subType : 5);
+        return s.sType === (r.type || r.sType) && s.subType === sub && s.sClass === (r.size || r.sClass || 'V');
     }
 
     function _buildBlankWorkingCopy(hexId, engine, starSpec) {
@@ -387,24 +435,27 @@ const SystemEditor = (() => {
 
     // ── History ───────────────────────────────────────────────────────────────
 
+    // Called just BEFORE each edit, so it saves the state the edit is about to change.
+    // Two stacks, not one list with an index: the old single list never held the state after
+    // the last edit, so one Ctrl+Z undid two edits and Ctrl+Y never reached the last one
+    // (test plan A.1, fixed v0.21.1).
     function _pushHistory() {
-        _history.splice(_histIdx + 1);
-        _history.push(JSON.parse(JSON.stringify(_workingCopy)));
-        if (_history.length > HISTORY_CAP) _history.shift();
-        _histIdx = _history.length - 1;
+        _undoStack.push(JSON.parse(JSON.stringify(_workingCopy)));
+        if (_undoStack.length > HISTORY_CAP) _undoStack.shift();
+        _redoStack = [];
     }
 
     function _undo() {
-        if (_histIdx <= 0) return;
-        _histIdx--;
-        _workingCopy = JSON.parse(JSON.stringify(_history[_histIdx]));
+        if (_undoStack.length === 0) return;
+        _redoStack.push(JSON.parse(JSON.stringify(_workingCopy)));
+        _workingCopy = _undoStack.pop();
         _renderAndPreview();
     }
 
     function _redo() {
-        if (_histIdx >= _history.length - 1) return;
-        _histIdx++;
-        _workingCopy = JSON.parse(JSON.stringify(_history[_histIdx]));
+        if (_redoStack.length === 0) return;
+        _undoStack.push(JSON.parse(JSON.stringify(_workingCopy)));
+        _workingCopy = _redoStack.pop();
         _renderAndPreview();
     }
 
@@ -481,9 +532,12 @@ const SystemEditor = (() => {
         // which starts at Orbit 0 = 0 AU (literally on the star, unusable for a world). Defaulting
         // to Orbit 1 here for every engine used to skip CT/T5's own valid innermost slot for no
         // reason.
-        const firstBodyOrbit = (_workingCopy.engine === 'CT' || _workingCopy.engine === 'T5') ? 0 : 1;
+        const isDiscrete = (_workingCopy.engine === 'CT' || _workingCopy.engine === 'T5');
+        const firstBodyOrbit = isDiscrete ? 0 : 1;
         let candidate = siblingBodies.length > 0
-            ? Math.max(...siblingBodies.map(b => b.orbitId || 0)) + 1
+            ? (isDiscrete
+                ? Math.floor(Math.max(...siblingBodies.map(b => b.orbitId || 0))) + 1
+                : Math.max(...siblingBodies.map(b => b.orbitId || 0)) + 1)
             : firstBodyOrbit;
 
         // Bump the candidate slot until its AU actually exceeds every sibling WORLD's (captured
@@ -504,6 +558,39 @@ const SystemEditor = (() => {
         }
 
         return candidate;
+    }
+
+    // MgT2E: a Close/Near/Far star keeps worlds out of its forbidden zone, its orbit ±1.0, wider
+    // by its MAO above 0.2 (allocateOrbits, WBH). Generation never puts a world there (0 of 1,312
+    // generated systems with such a star), but a star added here went to a fixed orbit and left
+    // worlds inside it: 15 of 30 test hexes, 67 worlds (test plan B.2.4; Sean: "Find a clear
+    // orbit", 2026-12-13). So a new or re-roled star takes the first whole orbit of its role's
+    // generated range (Close 1D-1 with 0 → 0.5, Near 1D+5, Far 1D+11) whose zone holds no world
+    // orbiting the same star. Worlds never move. With no clear orbit it keeps the fixed one and
+    // the user is told. Returns false then.
+    const _ROLE_ORBITS = { Close: [0.5, 1, 2, 3, 4, 5], Near: [6, 7, 8, 9, 10, 11], Far: [12, 13, 14, 15, 16, 17] };
+    function _placeStarClear(star) {
+        const choices = _ROLE_ORBITS[star.role];
+        if (!_workingCopy || _workingCopy.engine !== 'MgT2E' || !choices) return true;
+        const eng = (typeof MgT2EStellarEngine !== 'undefined') ? MgT2EStellarEngine : null;
+        const mao = star.mao != null ? star.mao
+            : (eng && typeof eng.getMAO === 'function' ? eng.getMAO(star.sType, star.subType, star.sClass) : 0);
+        const half = 1.0 + (mao > 0.2 ? mao : 0);
+        const worldOrbits = _workingCopy.bodies
+            .filter(b => b.parentStarId === star.parentStarId && b.orbitId != null)
+            .map(b => b.orbitId);
+        const clear = choices.find(o => worldOrbits.every(w => w < o - half || w > o + half));
+        if (clear != null) { star.orbitId = clear; return true; }
+        star.orbitId = _ORBIT_AU_BY_SEPARATION[star.role];
+        return false;
+    }
+
+    function _warnNoClearOrbit(star) {
+        _showWarn('No Clear Orbit',
+            `Every ${star.role} orbit around this star has a world within its forbidden zone ` +
+            `(the star's orbit ±1). This star is at Orbit ${star.orbitId}; move it with Orbit # ` +
+            'or drag and drop, or move the worlds.',
+            [{ label: 'OK', cls: 'btn-save', onClick: () => {} }]);
     }
 
     function _addStar(separation, parentStarId) {
@@ -549,16 +636,14 @@ const SystemEditor = (() => {
             mass: null, lum: null, diam: null, temp: null, mao: null,
             _manualFields: [], _raw: {},
         });
+        const added = _workingCopy.stars[_workingCopy.stars.length - 1];
+        const placed = _placeStarClear(added);
         _renderAndPreview();
+        if (!placed) _warnNoClearOrbit(added);
     }
 
     function _addBody(parentStarId, bodyType) {
         _pushHistory();
-        // A Planetoid Belt's size/gravity/temperature are fixed constants of the type (RAW),
-        // not rolled or user-entered — seed them the same way automatic skeleton placement
-        // already does (ct_bottomup_generator.js) so the accordion reflects the right values
-        // immediately instead of waiting on a Preview round-trip through the generator.
-        const isBelt = bodyType === 'Belt';
         _workingCopy.bodies.push({
             _id: _uid('body'), type: bodyType,
             ggType:        bodyType === 'Gas Giant' ? 'GS' : null,
@@ -566,9 +651,18 @@ const SystemEditor = (() => {
             orbitId:       _nextOrbitId(parentStarId),
             travelZone:    'G', parentStarId, isMainworld: false,
             moons: [], _manualFields: ['type'], _uwpSeed: null,
-            _raw: isBelt ? { size: 0, gravity: 0, temperature: 100 } : {},
+            _raw: _freshBodyRaw(bodyType),
         });
         _renderAndPreview();
+    }
+
+    // The _raw a body starts with before its first roll: a belt's fixed constants, else nothing.
+    // A Planetoid Belt's size/gravity/temperature are fixed constants of the type (RAW), not
+    // rolled or user-entered — seeded the same way automatic skeleton placement already does
+    // (ct_bottomup_generator.js) so the accordion reflects the right values immediately instead
+    // of waiting on a Preview round-trip through the generator.
+    function _freshBodyRaw(bodyType) {
+        return bodyType === 'Belt' ? { size: 0, gravity: 0, temperature: 100 } : {};
     }
 
     function _addMoon(parentBodyId) {
@@ -718,7 +812,7 @@ const SystemEditor = (() => {
         };
         const subStarText  = subStarIds.length > 0 ? ` (and its companion)` : '';
         const bodyText     = bodyCount > 0
-            ? ` and ${bodyCount} orbiting body${bodyCount !== 1 ? 'ies' : ''}` : '';
+            ? ` and ${bodyCount} orbiting ${bodyCount !== 1 ? 'bodies' : 'body'}` : '';
         _showWarn('Delete Star?',
             `This star${subStarText}${bodyText} will be permanently removed.`,
             [
@@ -789,7 +883,26 @@ const SystemEditor = (() => {
         }
 
         const hexId   = _workingCopy.hexId;
-        const seedSys = _buildSeedSys(_workingCopy);
+        const liveTarget = _workingCopy.bodies.find(b => b._id === bodyId);
+        if (!liveTarget) return;
+
+        // The seed is built from a copy whose target body has lost its rolled values. Built
+        // from the working copy as is, the adapter seeds the target with its current UWP and
+        // locks every rolled field in its _raw (_mgt2eUwpLockFor / _mgt2ePhysSeed), so the
+        // generator handed it back unchanged and ↻ did nothing (test plan A.2, fixed v0.21.1).
+        // Hand-set values stay: _raw keeps only the fields the body's own _manualFields names,
+        // and typed UWP digits (_uwpSeed) are applied by the adapter as usual.
+        const wcForSeed = JSON.parse(JSON.stringify(_workingCopy));
+        const seedTarget = wcForSeed.bodies.find(b => b._id === bodyId);
+        const keptRaw = {};
+        (seedTarget._manualFields || []).forEach(f => {
+            if (seedTarget._raw && seedTarget._raw[f] !== undefined) keptRaw[f] = seedTarget._raw[f];
+        });
+        seedTarget._raw = keptRaw;
+        // A UWP is needed only for _mgt2eUwpLockFor to lock the hand-set UWP fields kept above.
+        if (Object.keys(keptRaw).length === 0) seedTarget.uwp = null;
+
+        const seedSys = _buildSeedSys(wcForSeed);
         _resolveStarPhysics(seedSys, engine);
 
         const worlds    = seedSys.worlds || [];
@@ -824,6 +937,24 @@ const SystemEditor = (() => {
             ? hexStates.get(hexId)
             : { hexId, type: 'SYSTEM_PRESENT' };
 
+        // The system as it stands, to put the other bodies back from after the run (below).
+        const prevMw    = stateObj.mgtSystem && stateObj.mgtSystem.mainworld;
+        const prevMwKey = prevMw ? { id: prevMw._id || null, name: prevMw.name || '' } : null;
+        const prevSys   = stateObj.mgtSystem ? JSON.parse(JSON.stringify(stateObj.mgtSystem)) : null;
+
+        // A fresh roll for each click. The generator reseeds the dice from the hex
+        // (reseedForHex), so even an unseeded target came out the same on every click. For this
+        // one run only, a reseed of this hex uses a seed salted with the body and a per-body
+        // click count. The count lives on the working copy (never saved), so the same clicks
+        // give the same results, and an undone ↻ clicked again gives the same body back.
+        liveTarget._regenCount = (liveTarget._regenCount || 0) + 1;
+        const regenSalt = `${hexId}-regen-${bodyId}-${liveTarget._regenCount}`;
+        const realReseed = window.reseedForHex;
+        window.reseedForHex = (id) => {
+            if (id === hexId) rng = mulberry32(hashString(masterSeed + '-' + regenSalt));
+            else realReseed(id);
+        };
+
         let newSys = null;
         try {
             newSys = _runGenerator(hexId, engine, seedSys, stateObj, _workingCopy);
@@ -833,29 +964,74 @@ const SystemEditor = (() => {
                 `The generator encountered an error:\n${err.message}`,
                 [{ label: 'OK', cls: 'btn-save', onClick: () => {} }]);
             return;
+        } finally {
+            window.reseedForHex = realReseed;
         }
         if (!newSys) return;
 
-        // Restore non-target bodies. stateObj.mgtSystem === newSys (same ref), so
-        // patching newSys.worlds[i] also patches the stored system object.
-        const newWorlds = newSys.worlds || [];
-        snapshots.forEach((snap, i) => {
-            if (!snap || !newWorlds[i]) return;
-            if (snap.uwp  != null)              newWorlds[i].uwp        = snap.uwp;
-            if (snap.name)                      newWorlds[i].name       = snap.name;
-            if (snap.travelZone)                newWorlds[i].travelZone = snap.travelZone;
-            if (snap.ggType)                    newWorlds[i].ggType     = snap.ggType;
-            if (snap.moons && snap.moons.length) newWorlds[i].moons     = snap.moons;
+        // ↻ never goes through _restoreUnchangedBodies, so the carried system-level values
+        // (_CARRIED_SYS_FIELDS) are put back here, on the same condition: stars, age and HZCO
+        // unchanged since the last generation (or since opening).
+        if (_lastGen && _lastGen.sys === _genSignature(_buildSeedSys(_workingCopy)).sys) {
+            _applyCarriedSysFields(_lastGen.sysFields, newSys);
+        }
+
+        // Put every other body back exactly as it was before the click, matched by identity
+        // (_id, else a unique name), never by list position (test plan A.2, fixed v0.21.1). The
+        // seed locks their UWPs, but the engine re-rolls some values on every run whatever the
+        // seed says (a belt's or size-0 body's albedo, and so its temperature; a life profile
+        // nobody set by hand). The salted dice above would change those, so a whole copy of
+        // each body from before the click replaces the generated one. stateObj.mgtSystem ===
+        // newSys (same ref), so this patches the stored system too.
+        const newWorlds  = newSys.worlds || [];
+        const prevWorlds = prevSys ? (prevSys.worlds || []) : [];
+        const findPrev = (sw) => {
+            if (sw._id) { const byId = prevWorlds.find(p => p._id === sw._id); if (byId) return byId; }
+            if (sw.name) { const byName = prevWorlds.filter(p => p.name === sw.name); if (byName.length === 1) return byName[0]; }
+            return null;
+        };
+        worlds.forEach((sw, i) => {
+            if (i === targetIdx) return;
+            const ni = newWorlds.findIndex(w => w._id === sw._id);
+            if (ni === -1) return;
+            const prev = findPrev(sw);
+            if (prev) {
+                const copy = JSON.parse(JSON.stringify(prev));
+                copy._id = sw._id;
+                // A system not yet previewed carries no editor ids: give its moons the seed's,
+                // by name, so the working copy can still find them.
+                (copy.moons || []).forEach(m => {
+                    if (m._id) return;
+                    const sm = (sw.moons || []).find(x => x.name && x.name === m.name);
+                    if (sm) m._id = sm._id;
+                });
+                newWorlds[ni] = copy;
+                return;
+            }
+            // No earlier copy of this body (e.g. a create flow before its first Preview): keep
+            // its content from the seed snapshot, found by identity.
+            const snap = snapshots[i], nw = newWorlds[ni];
+            if (snap.uwp  != null)               nw.uwp        = snap.uwp;
+            if (snap.name)                       nw.name       = snap.name;
+            if (snap.travelZone)                 nw.travelZone = snap.travelZone;
+            if (snap.ggType)                     nw.ggType     = snap.ggType;
+            if (snap.moons && snap.moons.length) nw.moons      = snap.moons;
         });
 
-        // Backfill the freshly-generated target body's properties into the working copy.
-        const newTargetWorld = newWorlds[targetIdx];
+        // The mainworld record must point into the tree again after the copies replaced the
+        // generated bodies, unless the mainworld is the regenerated body or one of its moons.
+        const newTargetWorld = newWorlds.find(w => w._id === bodyId) || null;
+        const mwInTarget = !!(newSys.mainworld && newTargetWorld &&
+            (newSys.mainworld === newTargetWorld || (newTargetWorld.moons || []).includes(newSys.mainworld)));
+        if (!mwInTarget && prevMwKey) _relinkMgT2EMainworld(newSys, stateObj, prevMwKey);
+        _restoreDisplayManualFields(engine, newSys);
+
+        // Backfill the freshly-generated target body into the working copy: its UWP and its
+        // whole _raw, so the next Preview or Save seeds the new body, not the old one.
         if (newTargetWorld) {
-            const wcBody = _workingCopy.bodies.find(b => b._id === bodyId);
-            if (wcBody) {
-                wcBody.uwp = newTargetWorld.uwp || null;
-                if (newTargetWorld.ggType) wcBody.ggType = newTargetWorld.ggType;
-            }
+            liveTarget.uwp  = newTargetWorld.uwp || null;
+            liveTarget._raw = JSON.parse(JSON.stringify(newTargetWorld));
+            if (newTargetWorld.ggType) liveTarget.ggType = newTargetWorld.ggType;
         }
 
         // Preserve mainworld name, finalize, and commit to hexStates — shared with
@@ -866,14 +1042,223 @@ const SystemEditor = (() => {
         if (typeof SystemViewer !== 'undefined' && SystemViewer.isOpen()) {
             SystemViewer.refresh(hexId);
         }
+        _captureLastGen(newSys);
         _renderEditorTree();
+    }
+
+    // Points an MgT2E system's mainworld record (newSys.mainworld, stateObj.mgt2eData/mgtSocio,
+    // which the adapter's run() sets to one object) at the body or moon in newSys.worlds that
+    // matches key: by _id when the key has one, else by name on a Mainworld-typed node. Needed
+    // after whole bodies in the tree are swapped for copies (↻ and _restoreUnchangedBodies).
+    function _relinkMgT2EMainworld(newSys, stateObj, key) {
+        let found = null;
+        for (const w of (newSys.worlds || [])) {
+            for (const n of [w, ...(w.moons || [])]) {
+                const hit = key.id ? n._id === key.id
+                    : (n.name === key.name && (n.type === 'Mainworld' || n.isMainworld));
+                if (hit) { found = n; break; }
+            }
+            if (found) break;
+        }
+        if (found) {
+            newSys.mainworld   = found;
+            stateObj.mgt2eData = found;
+            stateObj.mgtSocio  = found;
+        }
+    }
+
+    // ── Untouched bodies hold still between Previews (MgT2E) ──────────────────────────────
+    // The generator restarts its dice from the hex on every run, and the seed locks only the UWP
+    // and a short list of physical fields. So any edit that changes how many dice are rolled (a
+    // +GG, +Moon, a deleted body, a GG size change) re-rolled every other body's unlocked details
+    // (gases, pressure, hydro %, tectonics, life profile, resources…): one +GG changed 117 of 126
+    // bodies and moons in six systems, and three mainworlds' life profiles (test plan, after
+    // A.4; Sean: "Yes, fix the drift", 2026-12-12). After each generation the editor now keeps
+    // what each body's seed looked like and what came out (_lastGen); on the next generation a
+    // body whose seed is unchanged, while the stars, age and HZCO are unchanged too, gets its
+    // previous generated body back whole, moons included. Working copy session only: cleared
+    // on open and close, never saved.
+    let _lastGen = null;
+
+    // What generation is given: the system part (stars, age, HZCO, flags) and each body's seed
+    // entry by _id, as JSON. Built from _buildSeedSys before _resolveStarPhysics fills it in.
+    // _mainworldRef is left out of the system part: which body is the mainworld already shows
+    // in that body's own seed (its type), and _restoreUnchangedBodies never swaps a body that
+    // gains or loses the mainworld, so a mainworld change regenerates just those bodies.
+    function _genSignature(seedSys) {
+        const sysPart = Object.assign({}, seedSys);
+        delete sysPart.worlds;
+        delete sysPart._mainworldRef;
+        const bodies = new Map();
+        const names  = new Map();   // the working copy's names, for _restoreUnchangedBodies
+        (seedSys.worlds || []).forEach(w => {
+            if (!w._id) return;
+            bodies.set(w._id, JSON.stringify(_unnamed(w)));
+            names.set(w._id, { name: w.name, moons: (w.moons || []).map(m => m ? { _id: m._id, name: m.name } : null) });
+        });
+        return { sys: JSON.stringify(sysPart), bodies, names };
+    }
+
+    // A body's seed without its own name or its moons' names. A rename alone is not a change
+    // that regenerates a body: it re-rolled the renamed world (pressure, gases, temperatures,
+    // life profile, bases, taints), and renaming a moon re-rolled its host and every sibling
+    // moon (test plan B.1.6; Sean: "Yes, keep as saved", 2026-12-13). _restoreUnchangedBodies
+    // puts the new names back on the kept copy.
+    function _unnamed(w) {
+        const c = Object.assign({}, w);
+        delete c.name;
+        if (Array.isArray(w.moons)) c.moons = w.moons.map(m => {
+            if (!m || typeof m !== 'object') return m;
+            const mc = Object.assign({}, m);
+            delete mc.name;
+            return mc;
+        });
+        return c;
+    }
+
+    function _mwHostId(newSys) {
+        const mw = newSys && newSys.mainworld;
+        if (!mw) return null;
+        const host = (newSys.worlds || []).find(w => w === mw || (w.moons || []).includes(mw));
+        return host ? host._id || null : null;
+    }
+
+    // Called once a generation's backfills are done, so the signature is the one the next
+    // Preview will build from an unchanged working copy.
+    function _captureLastGen(newSys) {
+        if (!_workingCopy || _workingCopy.engine !== 'MgT2E' || !newSys || !newSys.worlds) {
+            _lastGen = null;
+            return;
+        }
+        const sig = _genSignature(_buildSeedSys(_workingCopy));
+        const bodies = new Map();
+        newSys.worlds.forEach(w => { if (w._id) bodies.set(w._id, JSON.parse(JSON.stringify(w))); });
+        _lastGen = {
+            sys: sig.sys, bodySigs: sig.bodies, bodies,
+            sysFields: _pickCarriedSysFields(newSys),
+            mwId: newSys.mainworld ? newSys.mainworld._id || null : null,
+            mwHost: _mwHostId(newSys),
+        };
+    }
+
+    // System-level values only Orbital Allocation (allocateOrbits) sets, which the editor's
+    // seeded generation skips: a zero-edit Save reset baselineOrbit to 0 (12/12 fresh hexes),
+    // dropped baselineNumber (12/12) and emptied forbiddenZones (7/12). Nothing reads them after
+    // generation, but a zero-edit Save must change nothing (test plan B.1.1 finding 3; Sean:
+    // "Yes, carry them", 2026-12-12). They travel with _lastGen and are put back whenever the
+    // stars, age and HZCO are unchanged; after a star change they describe the wrong stars, so
+    // they go. A key the saved system never had (older saves) stays absent.
+    const _CARRIED_SYS_FIELDS = ['baselineOrbit', 'baselineNumber', 'forbiddenZones'];
+
+    function _pickCarriedSysFields(sys) {
+        const out = {};
+        if (!sys) return out;
+        _CARRIED_SYS_FIELDS.forEach(k => {
+            if (sys[k] !== undefined) out[k] = JSON.parse(JSON.stringify(sys[k]));
+        });
+        return out;
+    }
+
+    function _applyCarriedSysFields(fields, newSys) {
+        if (!fields || !newSys) return;
+        _CARRIED_SYS_FIELDS.forEach(k => {
+            if (k in fields) newSys[k] = JSON.parse(JSON.stringify(fields[k]));
+            else delete newSys[k];
+        });
+    }
+
+    // Opening a saved system: the saved bodies become the "previous generation", so the first
+    // Preview or Save keeps every body whose seed is unchanged exactly as saved, moons included.
+    // Before, the first generation had nothing to restore from and re-rolled every body's
+    // unlocked details: a zero-edit Save changed 290/290 bodies and moons on 12 fresh hexes
+    // (surface distribution, hydro %, temps, pressure, gases, life profile, rings) and the
+    // mainworld's bases on 9 (test plan B.1.1 finding 2; Sean: "Yes, keep as saved",
+    // 2026-12-12). Each copy takes its working-copy body's _id (and its moons' _ids, by
+    // position, as readBodies builds them), so the restore and the mainworld re-link match.
+    // A legacy body (orbitId holding its AU) left untouched keeps that saved orbitId.
+    function _primeLastGenFromSaved(wc) {
+        _lastGen = null;
+        if (!wc || wc.engine !== 'MgT2E') return;
+        const savedState = (typeof hexStates !== 'undefined') ? hexStates.get(wc.hexId) : null;
+        const savedSys   = savedState && savedState.mgtSystem;
+        if (!savedSys) return;
+        const bodies = new Map();
+        let mwId = null, mwHost = null;
+        (wc.bodies || []).forEach(b => {
+            const raw = b._raw;
+            if (!b._id || !raw || raw.type === undefined) return;
+            const copy = JSON.parse(JSON.stringify(raw));
+            copy._id = b._id;
+            const wcMoons = b.moons || [];
+            (copy.moons || []).forEach((m, i) => { if (wcMoons[i] && wcMoons[i]._id) m._id = wcMoons[i]._id; });
+            bodies.set(b._id, copy);
+            if (b.isMainworld) { mwId = b._id; mwHost = b._id; }
+            const mwMoon = wcMoons.find(m => m.isMainworld);
+            if (mwMoon) { mwId = mwMoon._id || null; mwHost = b._id; }
+        });
+        const sig = _genSignature(_buildSeedSys(wc));
+        _lastGen = { sys: sig.sys, bodySigs: sig.bodies, bodies,
+                     sysFields: _pickCarriedSysFields(savedSys), mwId, mwHost };
+    }
+
+    // Older saves (v0.13.3 and v0.18.3: 1,306 bodies each) name a terrestrial body 'Planet'
+    // where generation writes 'Terrestrial Planet'. Same body type, so a restored legacy body
+    // (which keeps its saved type) still counts as unchanged.
+    function _genTypeKey(t) {
+        return t === 'Planet' ? 'Terrestrial Planet' : t;
+    }
+
+    // Swaps each unchanged body in newSys back to its previous generated copy. A body is left as
+    // generated when its seed changed, when its generated type changed, or when it gains or loses
+    // the mainworld (an engine election must stand).
+    function _restoreUnchangedBodies(curSig, newSys, stateObj) {
+        if (!_lastGen || !curSig || curSig.sys !== _lastGen.sys || !newSys) return;
+        _applyCarriedSysFields(_lastGen.sysFields, newSys);
+        if (!newSys.worlds) return;
+        const newMwHost = _mwHostId(newSys);
+        const newMwId   = newSys.mainworld ? newSys.mainworld._id || null : null;
+        let swappedMwHost = false;
+        newSys.worlds.forEach((w, i) => {
+            const id = w._id;
+            if (!id || !_lastGen.bodies.has(id)) return;
+            if (curSig.bodies.get(id) !== _lastGen.bodySigs.get(id)) return;
+            const prev = _lastGen.bodies.get(id);
+            if (_genTypeKey(prev.type) !== _genTypeKey(w.type)) return;
+            const hadMw = _lastGen.mwHost === id, hasMw = newMwHost === id;
+            if (hadMw !== hasMw) return;
+            if (hasMw && newMwId !== _lastGen.mwId) return;
+            const kept = JSON.parse(JSON.stringify(prev));
+            // Names are left out of the signature (_unnamed), so a renamed body or moon is kept:
+            // it takes its name from the working copy (what was typed, or the saved name), never
+            // from the new generation, which re-letters moons by position (a saved "A-V-f" in
+            // fifth place came back "A-V-e"). A blank name keeps the kept copy's. Moons by _id,
+            // as _primeLastGenFromSaved and readBodies number them, else by position.
+            const wcNames = curSig.names && curSig.names.get(id);
+            if (wcNames) {
+                if (wcNames.name) kept.name = wcNames.name;
+                (kept.moons || []).forEach((m, mi) => {
+                    if (!m) return;
+                    const n = (m._id && wcNames.moons.find(x => x && x._id === m._id)) || wcNames.moons[mi];
+                    if (n && n.name) m.name = n.name;
+                });
+            }
+            newSys.worlds[i] = kept;
+            if (hasMw) swappedMwHost = true;
+        });
+        if (swappedMwHost && newMwId) _relinkMgT2EMainworld(newSys, stateObj, { id: newMwId, name: '' });
     }
 
     // Insert draggedObj at targetOrbitId, shifting all items between old and new position by ±1.
     // Works on the combined pool of bodies + non-primary companion stars.
     function _insertAtOrbit(draggedObj, targetOrbitId) {
         const oldOrbit = draggedObj.orbitId;
-        if (oldOrbit == null || targetOrbitId == null || oldOrbit === targetOrbitId) return;
+        if (oldOrbit == null || targetOrbitId == null) return;
+        // Normal CT/T5 slotted bodies must stay on integer orbit slots even if dropped onto a
+        // fractional CT captured planet.
+        if ((_workingCopy.engine === 'CT' && !draggedObj.isCaptured) || _workingCopy.engine === 'T5') {
+            targetOrbitId = Math.floor(targetOrbitId);
+        }
+        if (oldOrbit === targetOrbitId) return;
 
         // Scoped to draggedObj's own parentStarId — a Far companion runs its own independent
         // orbit-number sequence (0..N, same range as the primary's), so without this filter,
@@ -885,6 +1270,28 @@ const SystemEditor = (() => {
             ..._workingCopy.bodies,
             ...nonPrimaryStars,
         ].filter(obj => obj !== draggedObj && obj.orbitId != null && obj.parentStarId === draggedObj.parentStarId);
+
+        if (_workingCopy.engine === 'MgT2E') {
+            // MgT2E uses continuous fractional orbits rather than integer slots, so shifting
+            // neighbours by +-1 leaps past other worlds or goes negative. Reassign the sorted
+            // sequence's existing orbitId slots across the reordered items instead.
+            const ordered = [draggedObj, ...pool].sort((a, b) => a.orbitId - b.orbitId);
+            const slots = ordered.map(o => o.orbitId);
+            const fromIdx = ordered.indexOf(draggedObj);
+            const toIdx = ordered.findIndex(o => o !== draggedObj && o.orbitId === targetOrbitId);
+            if (fromIdx === -1 || toIdx === -1) return;
+            _pushHistory();
+            ordered.splice(fromIdx, 1);
+            ordered.splice(toIdx, 0, draggedObj);
+            ordered.forEach((obj, i) => {
+                if (obj.orbitId !== slots[i]) {
+                    obj.orbitId = slots[i];
+                    markManual(obj, 'orbitId');
+                }
+            });
+            _renderAndPreview();
+            return;
+        }
 
         _pushHistory();
 
@@ -1162,6 +1569,14 @@ const SystemEditor = (() => {
                     target._uwpSeed[key] = v || null;
                     const fieldName = _UWP_SEED_FIELD_MAP[key];
                     if (fieldName) _setManualField(target, fieldName, !!v);
+                    // MgT2E keeps a new body's first roll in _raw so it holds still between
+                    // Previews (backfillFromGenerated, test plan A.4). A seed digit is a request
+                    // to roll it around that digit (hydro follows atm, and so on), so drop that
+                    // roll: the next Preview rolls this body afresh with the seed and keeps that.
+                    if (_workingCopy.engine === 'MgT2E' && !target.uwp &&
+                        _workingCopy.bodies.includes(target)) {
+                        target._raw = _freshBodyRaw(target.type);
+                    }
                 });
                 cell.append(cellLbl, inp);
                 row.appendChild(cell);
@@ -1331,43 +1746,14 @@ const SystemEditor = (() => {
             orbitLbl.textContent = 'Orbit #:';
             Object.assign(orbitLbl.style, { color: P.sub, minWidth: '38px' });
             const isCtOrbitSlot = _workingCopy.engine === 'CT';
-            // CT and T5 both place bodies into a fixed 20-slot integer array (star.orbits[0..19]
-            // in t5_topdown_generator.js's _initStars, matching CT's own ORBIT_AU array lookup) —
-            // MgT2E's own placement has no such array and genuinely accepts a continuous orbitId/
-            // AU value, so it's excluded here.
-            const isDiscreteOrbitSlot = isCtOrbitSlot || _workingCopy.engine === 'T5';
+            // CT and T5 both place slotted bodies into a fixed 20-slot integer array (star.orbits[0..19]
+            // in t5_topdown_generator.js's _initStars, matching CT's own ORBIT_AU array lookup).
+            // CT captured planets (body.isCaptured) and MgT2E bodies allow fractional orbits.
+            const isDiscreteOrbitSlot = (isCtOrbitSlot && !body.isCaptured) || _workingCopy.engine === 'T5';
 
-            // A CT Captured Planet (RAW Book 6 anomaly) never occupies a discrete orbit slot —
-            // it keeps its own already-rolled fractional orbit/distance permanently (see
-            // ct_editor_adapter.js write()'s buildCaptured — "there's no UI to move one").
-            // orbitId is therefore always null for one, which previously rendered as a plain
-            // editable number input with an "auto" placeholder — indistinguishable from a
-            // genuinely-undecided field the engine will roll on next Preview, when the real
-            // value (body._raw.orbit) is already fixed and known. Show it read-only instead.
-            const isCtCaptured = isCtOrbitSlot && body.orbitId == null && body._raw && body._raw.orbit != null;
-
-            if (isCtCaptured) {
-                const fixedSpan = document.createElement('span');
-                const _capAu = body.au != null ? `→ ${Number(body.au).toFixed(2)} AU` : '';
-                fixedSpan.textContent = `${body._raw.orbit} ${_capAu} (fixed — captured planet)`;
-                fixedSpan.title = 'CT captured planets keep their originally-rolled orbit permanently; they are not repositioned via drag-and-drop or this field.';
-                Object.assign(fixedSpan.style, { color: P.dim, fontSize: '11px' });
-                orbitRow.append(orbitLbl, fixedSpan);
-                detailPad.appendChild(orbitRow);
-            } else {
             const orbitInput = document.createElement('input');
             orbitInput.type = 'number'; orbitInput.value = body.orbitId != null ? parseFloat(body.orbitId.toFixed(3)) : '';
             orbitInput.min = '0';
-            // CT and T5 orbits are discrete integer slots (0="Orbit 0"=0.2 AU, 1=0.4 AU, ...) via
-            // each engine's own ORBIT_AU table, not a continuous AU value — a fractional entry
-            // here (e.g. 0.2, meant as an AU distance) misses the array lookup entirely. For CT
-            // this silently corrupted the body's real distance to a hardcoded 1.0 AU fallback,
-            // which also scrambled the hex info panel's by-distance sort order (see
-            // ct_bottomup_generator.js's fix). For T5, findAvailableOrbit (t5_topdown_generator.js)
-            // can never resolve a fractional target to a real array index — the body is silently
-            // dropped from the system entirely (never placed, never shown in the orrery), no
-            // error surfaced. MgT2E keeps the finer step for its own genuinely continuous-AU
-            // orbit convention (no fixed-slot array in its generator).
             orbitInput.step = isDiscreteOrbitSlot ? '1' : '0.001';
             orbitInput.placeholder = 'auto';
             Object.assign(orbitInput.style, {
@@ -1391,11 +1777,11 @@ const SystemEditor = (() => {
             });
             const orbitAuSpan = document.createElement('span');
             const _bodyAu = _orbitIdToAU(body.orbitId);
-            orbitAuSpan.textContent = _bodyAu != null ? `→ ${_bodyAu.toFixed(2)} AU` : '';
+            const _capSuffix = (isCtOrbitSlot && body.isCaptured) ? ' (captured)' : '';
+            orbitAuSpan.textContent = (_bodyAu != null ? `→ ${_bodyAu.toFixed(2)} AU` : '') + _capSuffix;
             Object.assign(orbitAuSpan.style, { color: P.dim, fontSize: '11px' });
             orbitRow.append(orbitLbl, orbitInput, orbitAuSpan);
             detailPad.appendChild(orbitRow);
-            }
 
             // Gas Giant size (CT only — RAW Book 3/6 has just two tiers, no Medium: a 1D roll
             // of 1-3 is Large, 4-6 is Small, rules/ct_data.js CT_BODY_SIZES.GG). Never had a UI
@@ -1804,21 +2190,26 @@ const SystemEditor = (() => {
 
             const _compIsExotic = (star.sType === 'D' || star.sType === 'BD');
             compDetailPad.appendChild(_starSelectRow('Type:', star.sType, _STAR_TYPE_CHOICES, false, val => {
-                _pushHistory(); star.sType = val;
+                _pushHistory();
+                star.sClass = _classAfterTypeChange(star.sType, val, star.sClass);
+                star.sType = val;
                 const exo = _exoticStarDefaults(val);
-                if (exo) { star.sClass = exo.sClass; star.subType = exo.subType; }
+                if (exo) star.subType = exo.subType;
                 markManual(star, 'sType');
-                if (exo) { _renderAndPreview(); } else { updateCompLabel(); _preview(); }
+                _clearDerivedStarPhysics(star);
+                _renderAndPreview();
             }));
             compDetailPad.appendChild(_starSelectRow('Subtype:', star.subType, _STAR_SUBTYPE_CHOICES, _compIsExotic, val => {
                 _pushHistory(); star.subType = parseInt(val);
                 markManual(star, 'subType');
-                updateCompLabel(); _preview();
+                _clearDerivedStarPhysics(star);
+                _renderAndPreview();
             }));
             compDetailPad.appendChild(_starSelectRow('Class:', star.sClass, _STAR_CLASS_CHOICES, _compIsExotic, val => {
                 _pushHistory(); star.sClass = val;
                 markManual(star, 'sClass');
-                updateCompLabel(); _preview();
+                _clearDerivedStarPhysics(star);
+                _renderAndPreview();
             }));
 
             // Role / separation selector. CT has no "Companion" or "Near" separation category —
@@ -1847,6 +2238,13 @@ const SystemEditor = (() => {
             sepSel.addEventListener('change', () => {
                 _pushHistory();
                 star.role = sepSel.value;
+                // The HZCO counts the primary's Companions' luminosity, so a star moving into or
+                // out of Companion changes it; the old value stayed (6/6 such changes, e.g. 2.311
+                // kept where generation gives 2.814; test plan B.2.6; Sean: "Yes, recalculate",
+                // 2026-12-13). Blank it so it is derived again, as a type change does, unless
+                // the user typed one this session. Other role changes derive the same value.
+                if (!_workingCopy._hzcoTyped) _workingCopy.hzco = null;
+                let placed = true;
                 if (!star._manualFields.includes('orbitId')) {
                     if (_workingCopy.engine === 'T5' && sepSel.value === 'Companion') {
                         // No numbered orbit slot for a T5 companion — see _T5_COMPANION_AU above.
@@ -1855,10 +2253,12 @@ const SystemEditor = (() => {
                     } else {
                         star.orbitId = _ORBIT_AU_BY_SEPARATION[sepSel.value] ?? star.orbitId;
                         star.orbitAU = null;
+                        placed = _placeStarClear(star);
                     }
                 }
                 updateCompLabel();
                 _renderAndPreview();
+                if (!placed) _warnNoClearOrbit(star);
             });
             sepRow.append(sepLbl, sepSel);
             compDetailPad.appendChild(sepRow);
@@ -1936,6 +2336,7 @@ const SystemEditor = (() => {
         const fmt4sys = v => v != null ? parseFloat(v.toFixed(4)) : null;
         sysPropsEl.appendChild(_derivedRow('Age:', _workingCopy.age != null ? parseFloat(_workingCopy.age.toFixed(2)) : null, 'Gyr', val => {
             _pushHistory(); _workingCopy.age = val;
+            _workingCopy._ageTyped = val != null;
         }));
         // CT has no continuous HZCO formula — its "HZ Orbit" is the single RAW-table orbit
         // number classified 'H' (ZONE_H_TABLE), so label it distinctly from MgT2E/T5/RTT/AoW's
@@ -1945,6 +2346,7 @@ const SystemEditor = (() => {
         const hzLabel = _workingCopy.engine === 'CT' ? 'HZ Orbit:' : 'HZCO:';
         sysPropsEl.appendChild(_derivedRow(hzLabel, fmt4sys(_workingCopy.hzco), 'orb', val => {
             _pushHistory(); _workingCopy.hzco = val;
+            _workingCopy._hzcoTyped = val != null;
         }));
         treeEl.appendChild(sysPropsEl);
 
@@ -1990,26 +2392,28 @@ const SystemEditor = (() => {
         // Primary star edit inputs (visible when <details> is expanded)
         const primaryDetailPad = document.createElement('div');
         Object.assign(primaryDetailPad.style, { padding: '4px 8px 6px 12px' });
-        const updatePrimaryLabel = () => {
-            primaryLabel.textContent = `★ Primary: ${primaryStar.sType}${primaryStar.subType}${primaryStar.sClass}`;
-        };
         const _primaryIsExotic = (primaryStar.sType === 'D' || primaryStar.sType === 'BD');
         primaryDetailPad.appendChild(_starSelectRow('Type:', primaryStar.sType, _STAR_TYPE_CHOICES, false, val => {
-            _pushHistory(); primaryStar.sType = val;
+            _pushHistory();
+            primaryStar.sClass = _classAfterTypeChange(primaryStar.sType, val, primaryStar.sClass);
+            primaryStar.sType = val;
             const exo = _exoticStarDefaults(val);
-            if (exo) { primaryStar.sClass = exo.sClass; primaryStar.subType = exo.subType; }
+            if (exo) primaryStar.subType = exo.subType;
             markManual(primaryStar, 'sType');
-            if (exo) { _renderAndPreview(); } else { updatePrimaryLabel(); _preview(); }
+            _clearDerivedStarPhysics(primaryStar);
+            _renderAndPreview();
         }));
         primaryDetailPad.appendChild(_starSelectRow('Subtype:', primaryStar.subType, _STAR_SUBTYPE_CHOICES, _primaryIsExotic, val => {
             _pushHistory(); primaryStar.subType = parseInt(val);
             markManual(primaryStar, 'subType');
-            updatePrimaryLabel(); _preview();
+            _clearDerivedStarPhysics(primaryStar);
+            _renderAndPreview();
         }));
         primaryDetailPad.appendChild(_starSelectRow('Class:', primaryStar.sClass, _STAR_CLASS_CHOICES, _primaryIsExotic, val => {
             _pushHistory(); primaryStar.sClass = val;
             markManual(primaryStar, 'sClass');
-            updatePrimaryLabel(); _preview();
+            _clearDerivedStarPhysics(primaryStar);
+            _renderAndPreview();
         }));
         primaryDetailPad.appendChild(_buildDerivedGroup(primaryStar));
         primaryDetails.appendChild(primaryDetailPad);
@@ -2260,8 +2664,11 @@ const SystemEditor = (() => {
     function _resolveStarPhysics(seedSys, engine) {
         if (!seedSys || !seedSys.stars || !seedSys.stars.length) return;
 
-        // Null age → 5 Gyr default (reasonable for inhabited systems)
-        if (seedSys.age == null) seedSys.age = 5.0;
+        // Null age → 5 Gyr default (reasonable for inhabited systems), except an MgT2E age due a
+        // re-roll after a primary type change, which is filled at the end of this function.
+        if (seedSys.age == null && !(engine === 'MgT2E' && _workingCopy && _workingCopy._ageReroll)) {
+            seedSys.age = 5.0;
+        }
 
         // CT gets its own branch: it has its own RAW Book 6 tables (STAR_MASS/LUM in
         // rules/ct_data.js), not MgT2E's continuous stat tables. This used to fall through to
@@ -2317,6 +2724,21 @@ const SystemEditor = (() => {
             const subType = star.decimal ?? star.subType ?? 5;
             const sClass  = star.size    || star.sClass  || 'V';
 
+            // T5: luminosity and diameter come from T5's own generator formulas (Sean,
+            // 2026-12-12), so an edited or added star matches a generated one. Luminosity is
+            // display-only; diameter sets 100D jump masking. Mass and temperature have no T5
+            // source and still come from MgT2E's tables below.
+            if (engine === 'T5') {
+                const t5 = (typeof T5_Stellar_Engine !== 'undefined') ? T5_Stellar_Engine : null;
+                if (star.lum == null && t5 && typeof t5.estimateT5Luminosity === 'function') {
+                    star.lum = t5.estimateT5Luminosity(sType);
+                }
+                if (star.diam == null && typeof UniversalMath !== 'undefined' &&
+                    typeof UniversalMath.estimateStellarDiameter === 'function') {
+                    star.diam = UniversalMath.estimateStellarDiameter(sType, subType, sClass);
+                }
+            }
+
             const needsPhysics = star.mass == null || star.lum == null ||
                                  star.diam == null || star.temp == null;
             if (needsPhysics) {
@@ -2364,9 +2786,31 @@ const SystemEditor = (() => {
         if (engine === 'MgT2E' && seedSys.hzco == null) {
             const primary = seedSys.stars[0];
             if (primary && primary.lum != null && typeof eng.convertAuToOrbit === 'function') {
-                seedSys.hzco = eng.convertAuToOrbit(Math.sqrt(primary.lum));
+                // A Companion of the primary adds its light, as in generation
+                // (mgt2e_stellar_engine.js, "HZCO Recalculated (Circumbinary)"). Without it the
+                // editor's HZCO fell up to 0.95 orbit short (test plan A.8).
+                const comp = seedSys.stars.find((s, i) => i > 0 && s.role === 'Companion' &&
+                    s.parentStarIdx === 0 && s.lum != null);
+                const lum = primary.lum + (comp ? comp.lum : 0);
+                seedSys.hzco = eng.convertAuToOrbit(Math.sqrt(lum));
             }
         }
+
+        // MgT2E: the primary's type changed (_clearDerivedStarPhysics set _ageReroll), so roll a
+        // new age for the new primary with the generator's own age code (Sean, 2026-12-12: an
+        // M7 V changed to A0 V kept 4.9 Gyr, past A0 V's 1.39 Gyr lifespan). Rolled on dice
+        // salted with the hex, then the global rng is put back, so nothing else moves and the
+        // same change on the same hex gives the same age.
+        if (engine === 'MgT2E' && seedSys.age == null && _workingCopy && _workingCopy._ageReroll &&
+            typeof eng.rollSystemAge === 'function' && seedSys.stars[0] && seedSys.stars[0].mass != null) {
+            const savedRng = rng;
+            rng = mulberry32(hashString(masterSeed + '-' + _workingCopy.hexId + '-editor-age'));
+            try { seedSys.age = eng.rollSystemAge(seedSys.stars[0]); }
+            finally { rng = savedRng; }
+            _workingCopy.age = seedSys.age;
+            _workingCopy._ageReroll = false;
+        }
+        if (seedSys.age == null) seedSys.age = 5.0;
     }
 
     // Normalises a working-copy travelZone value ('G' short-code) to the full-word
@@ -2394,13 +2838,20 @@ const SystemEditor = (() => {
             type:         s.sType || 'G',
             sType:        s.sType || 'G',
             decimal:      s.subType != null ? s.subType : 5,
+            // MgT2E (and the Hex Editor's Spectral line) read `subType`, not `decimal`. Without
+            // it the `...(s._raw)` spread above kept the generated subtype, so a K8 V changed to
+            // K2 V saved as name "K2 V" but spectral K8 V.
+            subType:      s.subType != null ? s.subType : 5,
             size:         s.sClass || 'V',
             sClass:       s.sClass || 'V',
             role:         s.role || 'Primary',
             // A star keeps a real name (Sean, 2026-11-16 — e.g. a published system's "Lusor").
             // A name that is only a spectral type ("G2 V", as generators name stars) or a bare
             // role word is rebuilt from the type, so changing the type still renames it.
-            name:         _keepStarName(s.name)
+            // A star whose type is as saved keeps its saved name whatever it is, so a Save with no
+            // star change renames nothing (the dwarf formats below rebuilt "w D" to "D0 D" on
+            // 10/10 zero-edit Saves otherwise).
+            name:         (_keepStarName(s.name) || (s.name && _starTypeAsSaved(s)))
                 ? s.name
                 : `${s.sType || 'G'}${s.subType != null ? s.subType : '5'} ${s.sClass || 'V'}`,
             // T5: a companion keeps its stored distance while its orbit is unchanged (Darida's
@@ -2574,7 +3025,17 @@ const SystemEditor = (() => {
                 if (mwMoon) { mwBody = mwMoon; break; }
             }
         }
-        const mwName = mwBody && mwBody.name ? mwBody.name : null;
+        let mwName = mwBody && mwBody.name ? mwBody.name : null;
+        if (!mwName) {
+            // No mainworld in the working copy (its star was deleted, or ★MW was cleared), or
+            // one with no name yet (a world just added in Create System): the hex takes the
+            // name of the generated system's mainworld. Otherwise the hex kept the name of a
+            // world that no longer exists or is no longer the mainworld, or took a fresh name
+            // from the list while the generator named the world something else.
+            const gen = _detectEngine(stateObj);
+            const genMw = gen && gen.raw && gen.raw.mainworld;
+            if (genMw && genMw.name) mwName = genMw.name;
+        }
         if (mwName) {
             stateObj.name = mwName;
             if (stateObj.mgt2eData) stateObj.mgt2eData.name = mwName;
@@ -2597,6 +3058,8 @@ const SystemEditor = (() => {
         const hexId   = _workingCopy.hexId;
         const engine  = _workingCopy.engine;
         const seedSys = _buildSeedSys(_workingCopy);
+        // Taken before _resolveStarPhysics fills the seed in, to compare with _lastGen's.
+        const curSig  = engine === 'MgT2E' ? _genSignature(seedSys) : null;
         _resolveStarPhysics(seedSys, engine);
 
         // Use current hexStates entry as the write target (overwritten by _runGenerator).
@@ -2623,6 +3086,7 @@ const SystemEditor = (() => {
             return null;
         }
 
+        if (curSig) _restoreUnchangedBodies(curSig, newSys, stateObj);
         _restoreDisplayManualFields(engine, newSys);
 
         // Fresh blank creation: override generator's travel zone with Green
@@ -2690,6 +3154,7 @@ const SystemEditor = (() => {
                 adapter.backfillFromGenerated(_workingCopy, newSys);
             }
 
+            _captureLastGen(newSys);
             _renderEditorTree();
         }
 
@@ -2716,8 +3181,18 @@ const SystemEditor = (() => {
         if (!_workingCopy) return;
         const hexId = _workingCopy.hexId;
 
-        // Save global undo snapshot before mutating
-        if (typeof saveHistoryState === 'function') saveHistoryState('Fill & Save System');
+        // Save global undo snapshot of the pre-editor state before committing.
+        // Any Preview during this session already wrote into hexStates, so put
+        // _previewOriginalState back first so map Ctrl+Z restores the system as
+        // it was before Edit/Create System opened.
+        if (typeof saveHistoryState === 'function') {
+            if (_previewOriginalState && typeof hexStates !== 'undefined') {
+                const { hexId: origHexId, existed, state } = _previewOriginalState;
+                if (!existed) hexStates.delete(origHexId);
+                else hexStates.set(origHexId, JSON.parse(JSON.stringify(state)));
+            }
+            saveHistoryState('Fill & Save System');
+        }
 
         const result = _generateAndCommit('Fill & Save');
         if (!result) return;
@@ -2755,8 +3230,9 @@ const SystemEditor = (() => {
         if (_workingCopy) return;
         _workingCopy  = wc;
         _originalCopy = JSON.parse(JSON.stringify(wc));
-        _history      = [JSON.parse(JSON.stringify(wc))];
-        _histIdx      = 0;
+        _undoStack    = [];
+        _redoStack    = [];
+        _primeLastGenFromSaved(wc);
         if (typeof SystemViewer !== 'undefined' && !SystemViewer.isOpen()) {
             SystemViewer.open(wc.hexId);
         }
@@ -2780,7 +3256,7 @@ const SystemEditor = (() => {
         window.removeEventListener('keydown', _onKeyDown, true);
         if (_editorPanel) { _editorPanel.remove(); _editorPanel = null; }
         _workingCopy = null; _originalCopy = null;
-        _history = []; _histIdx = -1;
+        _undoStack = []; _redoStack = []; _lastGen = null;
         _pendingCreateHexId = null;
         _dragBodyId = null; _dragStarId = null; _dragCompanionId = null;
         _previewOriginalState = null;
@@ -2793,15 +3269,32 @@ const SystemEditor = (() => {
         const pType    = document.getElementById('se-primary-type');
         const pSubtype = document.getElementById('se-primary-subtype');
         const pClass   = document.getElementById('se-primary-class');
-        if (pType)    { pType.value    = 'G'; pType.disabled    = false; pType.style.opacity    = '1'; }
+        if (pType)    { pType.value    = 'G'; pType.dataset.prevType = 'G'; pType.disabled    = false; pType.style.opacity    = '1'; }
         if (pSubtype) { pSubtype.value = '2'; pSubtype.disabled = false; pSubtype.style.opacity = '1'; }
         if (pClass)   { pClass.value   = 'V'; pClass.disabled   = false; pClass.style.opacity   = '1'; }
         const dlg = document.getElementById('se-engine-dialog');
         if (dlg) dlg.style.display = 'flex';
     }
 
+    // Editions the editor is offered for. RTT and AoW support is preliminary and stays off
+    // (manifest §0.2), matching the orrery's Edit System button (system_viewer.js).
+    const _EDITABLE_ENGINES = ['MgT2E', 'CT', 'T5'];
+
+    // True when openEdit(hexId) would open an editor: the hex holds a full system the editor
+    // reads, of an edition it is offered for. The right-click menu shows Edit System only then
+    // (canvas_input.js). Its old gate was any mgt2eData/ctData/t5Data, which showed the item on
+    // a UWP-only hex, where clicking it did nothing, and on an AoW hex (the AoW macro writes its
+    // mainworld into mgt2eData), where it opened the AoW editor (test plan A.5, fixed v0.21.1).
+    function canEdit(hexId) {
+        const stateObj = (typeof hexStates !== 'undefined') ? hexStates.get(hexId) : null;
+        if (!stateObj) return false;
+        const found = _detectEngine(stateObj);
+        return !!(found && _EDITABLE_ENGINES.includes(found.engine));
+    }
+
     function openEdit(hexId) {
         if (_workingCopy) return;
+        if (!canEdit(hexId)) return;
         const stateObj = (typeof hexStates !== 'undefined') ? hexStates.get(hexId) : null;
         if (!stateObj) return;
         const wc = _buildWorkingCopyFromState(stateObj, hexId);
@@ -2856,11 +3349,15 @@ const SystemEditor = (() => {
 
         // D/BD auto-set in the creation dialog
         if (dlgTypeSel) {
+            // The type before this change (reset to G by openCreate, which sets no change event).
+            dlgTypeSel.dataset.prevType = dlgTypeSel.value;
             dlgTypeSel.addEventListener('change', () => {
                 const v = dlgTypeSel.value;
                 const exo = _exoticStarDefaults(v);
                 const exotic = !!exo;
-                if (exo) { dlgClassSel.value = exo.sClass; dlgSubtypeSel.value = String(exo.subType); }
+                if (dlgClassSel) dlgClassSel.value = _classAfterTypeChange(dlgTypeSel.dataset.prevType, v, dlgClassSel.value);
+                dlgTypeSel.dataset.prevType = v;
+                if (exo) dlgSubtypeSel.value = String(exo.subType);
                 if (dlgSubtypeSel) { dlgSubtypeSel.disabled = exotic; dlgSubtypeSel.style.opacity = exotic ? '0.55' : '1'; }
                 if (dlgClassSel)   { dlgClassSel.disabled   = exotic; dlgClassSel.style.opacity   = exotic ? '0.55' : '1'; }
             });
@@ -2887,6 +3384,6 @@ const SystemEditor = (() => {
         });
     });
 
-    return { openCreate, openEdit, close };
+    return { openCreate, openEdit, canEdit, close };
 
 })();

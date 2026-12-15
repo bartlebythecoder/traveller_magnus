@@ -128,10 +128,12 @@ const SystemViewer = (() => {
     }
 
     // How much worlds, moons and rings are scaled at the current zoom: 1 up to
-    // zoom 1 (today's fixed sizes), then the zoom itself, so past zoom 1 the
-    // worlds and their moon systems enlarge exactly as their orbits do.
+    // zoom 1 (today's fixed sizes), then sub-linearly (zoom^0.65) so zooming in
+    // expands the space between orbits faster than the planets grow, while worlds
+    // and their moon systems still enlarge steadily toward the globe hand-off.
+    const _BODY_GROWTH_EXP = 0.65;
     function _bodyGrowth() {
-        return _growBodies ? Math.max(1, _viewZoom) : 1;
+        return _growBodies ? Math.pow(Math.max(1, _viewZoom), _BODY_GROWTH_EXP) : 1;
     }
 
     // ── No-overlap ring layout (2026-12-08, Sean: "We should never have systems
@@ -196,7 +198,7 @@ const SystemViewer = (() => {
     // that is too close to the one inside it. Returns the radii, the outer edge,
     // and [natural, drawn] pairs for mapping other radii (the HZ band).
     function _pushRings(items, innerR, gap) {
-        const sorted = items.slice().sort((a, b) => a.nat - b.nat);   // stable: list order on ties
+        const sorted = items.slice().sort((a, b) => (a.nat - b.nat) || ((a.au ?? Infinity) - (b.au ?? Infinity)));   // stable: AU then list order on ties
         const radii = new Map();
         const pairs = [[0, 0]];
         let cursor = innerR + gap, outer = innerR;
@@ -221,6 +223,7 @@ const SystemViewer = (() => {
     function _navOrbitRadii(sortedAu, inner, outer, minGap) {
         const n = sortedAu.length, radii = new Array(n).fill(0);
         if (!n) return radii;
+        if (outer < inner) outer = inner;
         const a0 = _NAV.logAu;
         const maxLog = Math.log(1 + Math.max(sortedAu[n - 1], 1e-4) / a0);
         for (let i = 0; i < n; i++) {
@@ -1958,8 +1961,13 @@ const SystemViewer = (() => {
         let hzPairs      = null;
         _bodyFit = 1;
         if (_NO_OVERLAP && !_linearScale) {
-            const g     = _bodyGrowth();
-            const avail = _growBodies ? baseMaxR * _viewZoom : baseMaxR;
+            // Past zoom 1, lay out the system once at zoom 1 (baseMaxR, g = 1) and
+            // scale all orbit radii linearly by _viewZoom. Because bodies grow
+            // sub-linearly (_bodyGrowth = zoom^0.65), inter-orbit space opens up
+            // immediately with zero chance of overlap and exact cursor-anchored zoom.
+            const zoomScale = (_growBodies && _viewZoom > 1) ? _viewZoom : 1;
+            const g         = zoomScale > 1 ? 1 : _bodyGrowth();
+            const avail     = (_growBodies && _viewZoom < 1) ? baseMaxR * _viewZoom : baseMaxR;
             const byAu  = (a, b) => (a.au || 0) - (b.au || 0) || String(a.name || '').localeCompare(String(b.name || ''));
             const layoutAt = (R, fit) => {
                 const gs = g * fit, gap = _LAYOUT_GAP * fit;
@@ -1971,10 +1979,10 @@ const SystemViewer = (() => {
                                       : worlds.filter(w => w.orbitType === 'S-Type' && w.parentStarIdx === sIdx)).slice().sort(byAu);
                     const core = _starBodyRadius(st) * _STAR_CLEAR;
                     const inner = top ? Math.max(_NAV.inner * R, core + gap) : core + _NAV.compInnerGap * R;
-                    const outer = top ? R : inner + Math.max(_NAV.compSpan, (wl.length - 1) * _NAV.compGap) * R;
+                    const outer = top ? Math.max(R, inner) : inner + Math.max(_NAV.compSpan, (wl.length - 1) * _NAV.compGap) * R;
                     const radii = _navOrbitRadii(wl.map(w => w.au || 0), inner, outer, (top ? _NAV.minGap : _NAV.compGap) * R);
                     const items = wl.map((w, i) => ({
-                        key: w, world: true, nat: radii[i],
+                        key: w, world: true, au: w.au || 0, nat: radii[i],
                         reach: _isBeltBody(w) ? _BELT_REACH : _worldReach(w, gs),
                     }));
                     const lastAu = wl.length ? (wl[wl.length - 1].au || 0) : 0;
@@ -1989,7 +1997,7 @@ const SystemViewer = (() => {
                             let nat;
                             if (wl.length && au <= lastAu) nat = _navAmongWorlds(au, wl, radii, inner);
                             else { nat = stackR + reach; stackR = nat + reach + _NAV.compOutsideGap * R; }
-                            items.push({ key: c, nat, reach });
+                            items.push({ key: c, au, nat, reach });
                         });
                     const lay = _pushRings(items, core, gap);
                     lay.worldsOuter = 0;
@@ -2010,8 +2018,10 @@ const SystemViewer = (() => {
             // Fit the whole layout to the view (Navigator fits its content radius).
             let R = avail, lay = layoutAt(R, 1);
             for (let k = 0; k < 6 && lay.outer > avail * 1.001; k++) {
+                const prevOuter = lay.outer;
                 R *= avail / lay.outer;
                 lay = layoutAt(R, 1);
+                if (lay.outer >= prevOuter - 0.5) break;
             }
             let fit = 1;
             if (lay.outer > avail * 1.001) {
@@ -2022,6 +2032,11 @@ const SystemViewer = (() => {
                 }
                 fit = lo;
                 lay = layoutAt(R, fit);
+            }
+            if (zoomScale > 1) {
+                lay.radii.forEach((v, k) => lay.radii.set(k, v * zoomScale));
+                lay.subs.forEach(sub => sub.radii.forEach((v, k) => sub.radii.set(k, v * zoomScale)));
+                if (lay.pairs) lay.pairs = lay.pairs.map(([n, d]) => [n, d * zoomScale]);
             }
             _bodyFit     = fit;
             primaryRadii = lay.radii;

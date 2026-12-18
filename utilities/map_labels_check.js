@@ -267,7 +267,7 @@ const FIXTURE = function () {
     check('the browser autosave keeps them across a reload', r.rp && r.rp.dx === 12.5 && r.bp && r.bp.dy === 8, r);
 
     console.log('Older and odd saves');
-    const solo = path.resolve(__dirname, '..', 'sectors', 'solo_6.json');
+    const solo = path.resolve(__dirname, '..', 'sectors', 'solo_6_2026_11_15.json');
     await page.evaluate(() => { window.__loaded = false; const o = window.applyLoadedMapData;
         window.applyLoadedMapData = function (...a) { const res = o.apply(this, a); window.__loaded = true; return res; }; });
     await page.setInputFiles('#file-load-map', solo);
@@ -275,7 +275,7 @@ const FIXTURE = function () {
     r = await ev(() => { window.regionNamesEnabled = true; window.borderNamesEnabled = true; draw();
         return { placed: [...(window.regionDefinitions || []), ...(window.borderDefinitions || [])].filter(d => d.labelPos).length,
                  defs: (window.regionDefinitions || []).length + (window.borderDefinitions || []).length }; });
-    check('solo_6.json (v0.13.3) loads with every name automatic', r.placed === 0 && r.defs > 0, r);
+    check('solo_6_2026_11_15.json (v0.13.3) loads with every name automatic', r.placed === 0 && r.defs > 0, r);
     r = await ev(() => {
         const d = window.regionDefinitions[0];
         const bad = [{ hex: 'nonsense', dx: 1, dy: 1 }, { hex: getHexId(1, 1), dx: 'x', dy: 0 }, { dx: 1, dy: 1 }, null, 7];

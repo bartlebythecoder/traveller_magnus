@@ -60,8 +60,8 @@ edition-specific behaviour only.
   mode:'top-down', mainworldUWP: T5_World_Engine.generateT5Mainworld(h), hexId:h})` →
   `{t5System, t5Data: sys.mainworld, t5Socio: T5_Socio_Engine.generateT5Socioeconomics(...)}`.
 * **Load an old save** the way the Load button does: `applyLoadedMapData(await (await
-  fetch('/sectors/solo_6.json')).json())`. The two saves are `sectors/solo_6_2026_05_31.json`
-  (v0.13.3) and `sectors/solo_6.json` (v0.18.3). Both are the same 11,523-hex map (438 MgT2E
+  fetch('/sectors/solo_6_2026_11_15.json')).json())`. The two saves are `sectors/solo_6_2026_05_31.json`
+  (v0.13.3) and `sectors/solo_6_2026_11_15.json` (v0.18.3). Both are the same 11,523-hex map (438 MgT2E
   systems, 79 with companions); neither holds a CT or T5 system.
 * **Catch every error:** a `window` `error` and `unhandledrejection` listener, plus a wrap of
   `console.error` (`_generateAndCommit` reports generator throws there and in a dialog).

@@ -12,7 +12,7 @@
 //      stays at 2.47 pd (not pushed to 3.4167 pd by a phantom moon).
 //   C  12 fresh hexes (TravellerMagnus): 0 extra moons & 0 extra rings added inside
 //      generatePhysicals across all non-belt worlds.
-//   D  Old saves (v0.13.3 solo_6_2026_05_31.json and v0.18.3 solo_6.json, 40 hexes
+//   D  Old saves (v0.13.3 solo_6_2026_05_31.json and v0.18.3 solo_6_2026_11_15.json, 40 hexes
 //      each): 0 extra moons & 0 extra rings added inside generatePhysicals.
 //   E  Unseeded generation (10 top-down + 10 bottom-up hexes) still rolls moons
 //      normally, and _allowAddBodies: true still allows generatePhysicals to roll moons.
@@ -217,7 +217,7 @@ async function openApp(browser) {
 
     // ---- D: Old saves (v0.13.3 and v0.18.3, 40 hexes each) ----
     if (!FAST) {
-        for (const saveRel of ['sectors/solo_6_2026_05_31.json', 'sectors/solo_6.json']) {
+        for (const saveRel of ['sectors/solo_6_2026_05_31.json', 'sectors/solo_6_2026_11_15.json']) {
             const page = await openApp(browser);
             const resD = await page.evaluate(async (rel) => {
                 const data = await (await fetch('/' + rel)).json();

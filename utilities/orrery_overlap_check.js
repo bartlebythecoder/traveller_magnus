@@ -13,7 +13,7 @@
 //   * no disc overlaps a star's disc, and no two stars' discs overlap,
 //   * no disc sits on a belt's line.
 // Maps: Sector 18 generated MgT2E bottom-up (seed TravellerMagnus) and the
-// solo_6.json save (several editions). Also no page or console errors.
+// solo_6_2026_11_15.json save (several editions). Also no page or console errors.
 //
 // Run from the repo root:  node utilities/orrery_overlap_check.js
 // Optional: --max N   (systems per map, default all)
@@ -127,15 +127,15 @@ async function newPage(browser, errors) {
         results.push({ map: 'Sector 18 MgT2E bottom-up', recs, errors });
         await context.close();
     }
-    // 2. solo_6.json (saved map, mixed editions).
+    // 2. solo_6_2026_11_15.json (saved map, mixed editions).
     {
         const errors = [];
         const { context, page } = await newPage(browser, errors);
-        await page.setInputFiles('#file-load-map', path.join(REPO, 'sectors', 'solo_6.json'));
+        await page.setInputFiles('#file-load-map', path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'));
         await page.waitForFunction(() => window.hexStates.size > 0, null, { timeout: 120000 });
         await page.waitForTimeout(1500);
         const recs = await page.evaluate(`(${SWEEP_SRC})(${JSON.stringify(Object.assign({}, opts, { max: Math.min(MAX, 300) }))})`);
-        results.push({ map: 'solo_6.json', recs, errors });
+        results.push({ map: 'solo_6_2026_11_15.json', recs, errors });
         await context.close();
     }
     await browser.close();

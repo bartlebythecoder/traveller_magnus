@@ -21,8 +21,27 @@ let ctx;
 // `_mapDisclosure` is null for every normal call, so the on-screen map and the
 // referee export are completely unaffected — every gate short-circuits to true.
 let _mapDisclosure = null;   // (hexId) => level string, or null for GM
+let _jumpEdgeNames = null;   // Jump Map only: world names drawn after the clip (see draw())
+let _jumpMapHook   = null;   // optional off-screen Jump Map render hook (null during normal draws)
 
 function setMapDisclosure(fn) { _mapDisclosure = (typeof fn === 'function') ? fn : null; }
+function setJumpMapHook(hook) { _jumpMapHook   = hook || null; }
+
+// The CSS-pixel size of the view draw() is rendering, used to cull hexes and
+// names outside it. The live map is the window. An off-screen capture
+// (captureSubsector) is its own canvas, drawn at dpr 1, so its pixel size is
+// its view: culling it by the window dropped worlds, routes and names from
+// exported subsector maps whenever the window was smaller than the capture
+// (a small window, or browser zoom above 100%). The Jump Map passes its own.
+function _drawViewSize() {
+    const offscreen = canvas && canvas.id !== 'map-canvas';
+    return {
+        w: (_jumpMapHook && _jumpMapHook.viewW) ? _jumpMapHook.viewW
+         : offscreen ? canvas.width  : window.innerWidth,
+        h: (_jumpMapHook && _jumpMapHook.viewH) ? _jumpMapHook.viewH
+         : offscreen ? canvas.height : window.innerHeight,
+    };
+}
 
 function _mapLevel(hexId) {
     return _mapDisclosure ? _mapDisclosure(hexId) : null;
@@ -56,12 +75,13 @@ function resize() {
     if (!initCanvas()) return;
 
     // Use the global width/height if they exist, otherwise window defaults
+    const dpr = window.devicePixelRatio || 1;
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    canvas.width = w * window.devicePixelRatio;
-    canvas.height = h * window.devicePixelRatio;
-    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Trigger initial draw after resize
     draw();
@@ -397,12 +417,34 @@ function draw() {
     // 1. Structural Safety Check
     if (!initCanvas()) return;
 
-    // 2. Clear the canvas using the actual pixel dimensions
+    // 1b. Live-canvas DPR self-heal: if browser zoom (Ctrl+wheel / Ctrl+-) changed
+    //     devicePixelRatio or viewport size without firing resize, resync the
+    //     backing buffer right here. Off-screen captures (captureSubsector / JumpMap)
+    //     keep their own pixel dimensions and dpr = 1.
+    const isLiveCanvas = (canvas && canvas.id === 'map-canvas');
+    const dpr = isLiveCanvas ? (window.devicePixelRatio || 1) : 1;
+    if (isLiveCanvas) {
+        const needW = Math.max(1, Math.round(window.innerWidth  * dpr));
+        const needH = Math.max(1, Math.round(window.innerHeight * dpr));
+        if (canvas.width !== needW || canvas.height !== needH) {
+            canvas.width  = needW;
+            canvas.height = needH;
+        }
+    }
+
+    // 2. Clear and fill the FULL physical backing buffer in identity coordinates.
+    //    Running clearRect/fillRect under ctx.scale(dpr, dpr) with canvas.width/height
+    //    missed the right and bottom strips whenever browser zoom was < 100% (dpr < 1),
+    //    causing previous frames to smear permanently along those edges.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // 3. Fill the background color
     ctx.fillStyle = window.printMode ? '#ffffff' : '#0b0c10';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Restore exact DPR transform for CSS-pixel rendering (never compounds)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     ctx.save();
 
@@ -410,6 +452,11 @@ function draw() {
     // NOTE: We use width/height from the window directly for the viewport calculation
     ctx.scale(zoom, zoom);
     ctx.translate(-cameraX, -cameraY);
+    if (_jumpMapHook && _jumpMapHook.clipPath) {
+        ctx.clip(_jumpMapHook.clipPath);
+    }
+    // The Jump Map passes its own list and draws them itself, above its frame.
+    _jumpEdgeNames = _jumpMapHook ? (Array.isArray(_jumpMapHook.edgeNames) ? _jumpMapHook.edgeNames : []) : null;
 
     // 5. Grid Styling
     ctx.strokeStyle = window.printMode ? '#cccccc' : '#1f2833';
@@ -420,10 +467,11 @@ function draw() {
     const heightStep = Math.sqrt(3) * size;
 
     // 6. Calculate visible bounds
+    const { w: _viewW, h: _viewH } = _drawViewSize();
     const viewLeft = cameraX;
-    const viewRight = cameraX + window.innerWidth / zoom;
+    const viewRight = cameraX + _viewW / zoom;
     const viewTop = cameraY;
-    const viewBottom = cameraY + window.innerHeight / zoom;
+    const viewBottom = cameraY + _viewH / zoom;
 
     const qMin = Math.floor(viewLeft / widthStep) - 2;
     const qMax = Math.ceil(viewRight / widthStep) + 2;
@@ -485,7 +533,7 @@ function draw() {
 
             // LOD: At low zoom, skip hexes that need neither a background fill nor a selection
             // highlight — avoids getHexPath() and all stroke calls for the vast majority of hexes.
-            const isSelected = selectedHexes.has(hexId);
+            const isSelected = (_jumpMapHook && _jumpMapHook.hideSelection) ? false : selectedHexes.has(hexId);
             const hasBgFill = window.hexBgFillVisible !== false &&
                 (visibleBorderFillMap.has(hexId) || (stateObj && (stateObj.manualBgColor || (stateObj.custom_ui && stateObj.custom_ui.bgFillColor) || visibleRegionMap.has(hexId))));
             if (!showText && !isSelected && !hasBgFill) continue;
@@ -548,6 +596,10 @@ function draw() {
                 ctx.stroke(path);
             }
         }
+    }
+
+    if (_jumpMapHook && typeof _jumpMapHook.afterGrid === 'function') {
+        _jumpMapHook.afterGrid(ctx);
     }
 
     // =========================================================================
@@ -794,8 +846,11 @@ function draw() {
             const hexId = getHexId(q, r);
             if (!hexId) continue;
             if (!showDots) continue;
+            // Jump Map: only the cluster's worlds. A world just outside it
+            // otherwise left a clipped sliver of its name inside the edge.
+            if (_jumpMapHook && _jumpMapHook.clusterHexes && !_jumpMapHook.clusterHexes.has(hexId)) continue;
 
-            const isSelected = selectedHexes.has(hexId);
+            const isSelected = (_jumpMapHook && _jumpMapHook.hideSelection) ? false : selectedHexes.has(hexId);
             let stateObj = hexStates.get(hexId);
             if (typeof stateObj === 'string') {
                 stateObj = { type: stateObj };
@@ -921,7 +976,22 @@ function draw() {
                             ctx.textBaseline = 'bottom';
                             
                             const textY = cy + (size * 0.75);
-                            if (showText) {
+                            // Jump Map: a long name on the cluster's edge would be cut
+                            // off by the clip ("Kidderminst"), so it is drawn after the
+                            // clip is lifted, overhanging the edge (Sean, 2026-12-15).
+                            let jmDefer = false;
+                            if (showText && _jumpEdgeNames && typeof _jumpMapHook.containsWorldPoint === 'function') {
+                                const hw = ctx.measureText(displayName).width / 2;
+                                const inside = _jumpMapHook.containsWorldPoint;
+                                const yTop = textY - pFontName;
+                                if (!inside(cx - hw, yTop) || !inside(cx + hw, yTop) ||
+                                    !inside(cx - hw, textY) || !inside(cx + hw, textY)) {
+                                    _jumpEdgeNames.push({ text: displayName, x: cx, y: textY, font: ctx.font,
+                                                          color: pTextColor, underline: !!custom.isUnderline });
+                                    jmDefer = true;
+                                }
+                            }
+                            if (showText && !jmDefer) {
                                 ctx.fillText(displayName, cx, textY);
 
                                 // Sean Protocol: Manual Underline (Canvas doesn't support text-decoration native)
@@ -1143,15 +1213,41 @@ function draw() {
     // =========================================================================
     // FINAL PASS: BORDER NAMES + REGION NAMES (drawn last so they sit above all other content)
     // =========================================================================
-    if (_labelCaptureSub === null) _mapLabelHits.length = 0;   // rebuilt by the two calls below
+    if (_labelCaptureSub === null && !_jumpMapHook) _mapLabelHits.length = 0;   // rebuilt by the two calls below
     drawBorderNames();
     drawRegionNames();
 
     ctx.restore();
 
+    // Jump Map: edge world names set aside above, drawn unclipped (unless the
+    // hook took them to draw itself).
+    if (_jumpEdgeNames && _jumpEdgeNames.length && !(_jumpMapHook && Array.isArray(_jumpMapHook.edgeNames))) {
+        ctx.save();
+        ctx.scale(zoom, zoom);
+        ctx.translate(-cameraX, -cameraY);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        for (const n of _jumpEdgeNames) {
+            ctx.font = n.font;
+            ctx.fillStyle = n.color;
+            ctx.fillText(n.text, n.x, n.y);
+            if (n.underline) {
+                const w = ctx.measureText(n.text).width;
+                ctx.strokeStyle = n.color;
+                ctx.lineWidth = 1 / zoom;
+                ctx.beginPath();
+                ctx.moveTo(n.x - w / 2, n.y + 2);
+                ctx.lineTo(n.x + w / 2, n.y + 2);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+    _jumpEdgeNames = null;
+
     // Map legend (v0.18.3): a cheap signature check that schedules a rescan
     // only when something the legend depends on has changed. Never scans here.
-    if (window.mapLegendEnabled === true && typeof window.mapLegendAfterDraw === 'function') {
+    if (!_jumpMapHook && window.mapLegendEnabled === true && typeof window.mapLegendAfterDraw === 'function') {
         window.mapLegendAfterDraw();
     }
 }
@@ -1400,6 +1496,28 @@ function _rebuildBorderNamesCache() {
     _bnCacheSize = window.hexBorderAssignments.size;
 }
 
+// Jump Map: a border/region name is drawn where it normally sits if that fits
+// wholly inside the cluster; otherwise at the middle of its hexes inside the
+// cluster, if that fits; otherwise not at all (it would be cut off).
+function _jumpMapNameInfos(keyOfHex) {
+    const out = new Map();
+    const size = baseHexSize, widthStep = 1.5 * size, heightStep = Math.sqrt(3) * size;
+    _jumpMapHook.clusterHexes.forEach(hexId => {
+        const k = keyOfHex(hexId);
+        if (k == null) return;
+        const c = getHexCoords(hexId);
+        if (!c) return;
+        const cx = widthStep * c.q, cy = heightStep * (c.r + ((c.q & 1) ? 0.5 : 0));
+        let g = out.get(k);
+        if (!g) { g = { sumX: 0, sumY: 0, hexCount: 0, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }; out.set(k, g); }
+        g.sumX += cx; g.sumY += cy; g.hexCount++;
+        if (cx < g.minX) g.minX = cx; if (cx > g.maxX) g.maxX = cx;
+        if (cy < g.minY) g.minY = cy; if (cy > g.maxY) g.maxY = cy;
+    });
+    out.forEach(g => { g.cx = g.sumX / g.hexCount; g.cy = g.sumY / g.hexCount; });
+    return out;
+}
+
 function drawBorderNames() {
     if (!window.borderNamesEnabled) return;
     if (!window.borderDefinitions || window.borderDefinitions.length === 0) return;
@@ -1408,10 +1526,11 @@ function drawBorderNames() {
     if (window.hexBorderAssignments.size !== _bnCacheSize) _rebuildBorderNamesCache();
 
     // Viewport in world coordinates
+    const _vs        = _drawViewSize();
     const viewLeft   = cameraX;
-    const viewRight  = cameraX + window.innerWidth  / zoom;
+    const viewRight  = cameraX + _vs.w / zoom;
     const viewTop    = cameraY;
-    const viewBottom = cameraY + window.innerHeight / zoom;
+    const viewBottom = cameraY + _vs.h / zoom;
 
     ctx.save();
     ctx.textAlign    = 'center';
@@ -1419,11 +1538,17 @@ function drawBorderNames() {
     ctx.lineJoin     = 'round';
     ctx.miterLimit   = 2;
 
+    const jmInfos = (_jumpMapHook && _jumpMapHook.clusterHexes)
+        ? _jumpMapNameInfos(id => window.hexBorderAssignments.get(id)) : null;
     window.borderDefinitions.forEach(def => {
         if (def.visible === false) return;
         const info = _bnCacheMap.get(def.id);
         if (!info || info.hexCount === 0) return;
-        _drawNameLabel('border', def, info, viewLeft, viewRight, viewTop, viewBottom);
+        if (_drawNameLabel('border', def, info, viewLeft, viewRight, viewTop, viewBottom)) return;
+        // Jump Map: where it normally sits is outside the cluster, so try the
+        // middle of its hexes inside the cluster.
+        const jm = jmInfos && jmInfos.get(def.id);
+        if (jm) _drawNameLabel('border', def, jm, viewLeft, viewRight, viewTop, viewBottom, true);
     });
 
     ctx.restore();
@@ -1462,11 +1587,12 @@ function getPlacedLabelCentre(def) {
 }
 window.getPlacedLabelCentre = getPlacedLabelCentre;
 
-function _drawNameLabel(kind, def, info, viewLeft, viewRight, viewTop, viewBottom) {
+// Returns true when the name was drawn.
+function _drawNameLabel(kind, def, info, viewLeft, viewRight, viewTop, viewBottom, autoOnly) {
     const size         = baseHexSize;
     const MIN_LABEL_PX = 10;
     const MAX_LABEL_PX = 22;
-    const placed = getPlacedLabelCentre(def);
+    const placed = autoOnly ? null : getPlacedLabelCentre(def);
 
     if (placed) {
         // Exports: once, on its own subsector's map.
@@ -1512,6 +1638,14 @@ function _drawNameLabel(kind, def, info, viewLeft, viewRight, viewTop, viewBotto
     const bgH        = displayWorldFont + vPad * 2;
     const radius     = displayWorldFont * 0.25;
 
+    // Jump Map: a name that doesn't fit wholly inside the cluster would be cut
+    // off at its edge ("UPPER" of UPPER CIRCUIT), so it is left out.
+    if (_jumpMapHook && typeof _jumpMapHook.containsWorldPoint === 'function') {
+        const inside = _jumpMapHook.containsWorldPoint;
+        const xs = [bgX, bgX + bgW / 2, bgX + bgW], ys = [bgY, bgY + bgH];
+        for (const x of xs) for (const y of ys) { if (!inside(x, y)) return false; }
+    }
+
     // Subtle dark pill behind the text
     ctx.globalAlpha = 0.50;
     ctx.fillStyle   = '#000000';
@@ -1532,9 +1666,10 @@ function _drawNameLabel(kind, def, info, viewLeft, viewRight, viewTop, viewBotto
     ctx.globalAlpha = 1.0;
 
     // Where the user can grab it (world units), live map only.
-    if (_labelCaptureSub === null) {
+    if (_labelCaptureSub === null && !_jumpMapHook) {
         _mapLabelHits.push({ kind, def, x: bgX, y: bgY, w: bgW, h: bgH, cx: labelX, cy: labelY });
     }
+    return true;
 }
 
 // ============================================================================
@@ -1585,10 +1720,11 @@ function drawRegionNames() {
 
     if (hexStates.size !== _rnCacheSize) _rebuildRegionNamesCache();
 
+    const _vs        = _drawViewSize();
     const viewLeft   = cameraX;
-    const viewRight  = cameraX + window.innerWidth  / zoom;
+    const viewRight  = cameraX + _vs.w / zoom;
     const viewTop    = cameraY;
-    const viewBottom = cameraY + window.innerHeight / zoom;
+    const viewBottom = cameraY + _vs.h / zoom;
 
     ctx.save();
     ctx.textAlign    = 'center';
@@ -1596,11 +1732,15 @@ function drawRegionNames() {
     ctx.lineJoin     = 'round';
     ctx.miterLimit   = 2;
 
+    const jmInfos = (_jumpMapHook && _jumpMapHook.clusterHexes)
+        ? _jumpMapNameInfos(id => { const st = hexStates.get(id); return (st && st.cluster && st.cluster !== '----') ? st.cluster : null; }) : null;
     window.regionDefinitions.forEach(def => {
         if (def.visible === false) return;
         const info = _rnCacheMap.get(def.name);
         if (!info || info.hexCount === 0) return;
-        _drawNameLabel('region', def, info, viewLeft, viewRight, viewTop, viewBottom);
+        if (_drawNameLabel('region', def, info, viewLeft, viewRight, viewTop, viewBottom)) return;
+        const jm = jmInfos && jmInfos.get(def.name);
+        if (jm) _drawNameLabel('region', def, jm, viewLeft, viewRight, viewTop, viewBottom, true);
     });
 
     ctx.restore();

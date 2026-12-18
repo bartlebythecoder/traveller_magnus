@@ -64,7 +64,12 @@ const SystemViewer = (() => {
     // the screen centre; once it reaches the globe's opening size the globe
     // opens. Display only.
     let _growBodies  = true;   // live viewer; render states without it draw fixed sizes
-    let _follow      = null;   // { body, ax, ay }: followed world/moon and its screen anchor
+    let _follow      = null;   // { body, ax, ay, startZoom }: followed world/moon, screen anchor, and zoom when follow began
+    // Linear scale: the zoom bodies grow from, set when following begins. It
+    // outlives the follow (a pan, or the world orbiting out of view, ends the
+    // follow but must not snap every body back to 1x); cleared once zoomed
+    // back out to it (growth is 1 there anyway) and whenever the view resets.
+    let _growBase    = null;
     let _globeArmed  = true;   // false after a size hand-off until the world is below that size again
 
     // Seamless hand-off (2026-12-06, globe next step 3): once the followed
@@ -131,9 +136,18 @@ const SystemViewer = (() => {
     // zoom 1 (today's fixed sizes), then sub-linearly (zoom^0.65) so zooming in
     // expands the space between orbits faster than the planets grow, while worlds
     // and their moon systems still enlarge steadily toward the globe hand-off.
+    // In linear (true scale) mode, zooming in to separate inner orbits from distant
+    // outer bodies requires large zoom factors (20x-100x+); keep bodies at 1x while
+    // browsing and only grow relative to _growBase (the zoom when following began).
     const _BODY_GROWTH_EXP = 0.65;
     function _bodyGrowth() {
-        return _growBodies ? Math.pow(Math.max(1, _viewZoom), _BODY_GROWTH_EXP) : 1;
+        if (!_growBodies) return 1;
+        if (_linearScale) {
+            if (_growBase == null) return 1;
+            const base = _growBase || 1;
+            return Math.pow(Math.max(1, _viewZoom / base), _BODY_GROWTH_EXP);
+        }
+        return Math.pow(Math.max(1, _viewZoom), _BODY_GROWTH_EXP);
     }
 
     // ── No-overlap ring layout (2026-12-08, Sean: "We should never have systems
@@ -1446,6 +1460,7 @@ const SystemViewer = (() => {
         _viewOffX    = 0;
         _viewOffY    = 0;
         _follow      = null;
+        _growBase    = null;
         _globeArmed  = true;
         _discCache   = null;
         _gameYear    = (window.orreryDefaultYear !== undefined) ? window.orreryDefaultYear : 0;
@@ -1475,6 +1490,7 @@ const SystemViewer = (() => {
         _viewOffX    = 0;
         _viewOffY    = 0;
         _follow      = null;
+        _growBase    = null;
         _globeArmed  = true;
         _discCache   = null;
         _dragging      = false;
@@ -1660,6 +1676,7 @@ const SystemViewer = (() => {
             _viewOffX = 0;
             _viewOffY = 0;
             _follow   = null;
+            _growBase = null;
             _globeArmed = true;
         });
         linearWrap.append(linearCheck, linearLbl);
@@ -2431,7 +2448,9 @@ const SystemViewer = (() => {
         if (direction > 0 && aimed) {
             const under = _findDiscUnderCursor(mx, my);
             if (under && (!_follow || under.body !== _follow.body)) {
-                _follow = { body: under.body, ax: under.cx, ay: under.cy };
+                const startZoom = _follow ? _follow.startZoom : (_growBase != null ? _growBase : _viewZoom);
+                _follow = { body: under.body, ax: under.cx, ay: under.cy, startZoom };
+                if (_growBase == null) _growBase = startZoom;
             }
         }
         if (_follow) _follow.cursor = { x: mx, y: my };
@@ -2491,8 +2510,9 @@ const SystemViewer = (() => {
                     followed.bodyR * _bodyGrowth() / growthBefore < _globeOpenRadius()) {
                     _globeArmed = true;
                 }
-                // Back out to the whole system: stop following.
-                if (_viewZoom <= 1) _follow = null;
+                // Back out to the whole system (or back to where follow began in linear scale): stop following.
+                if (_viewZoom <= 1 || (_linearScale && _follow && _viewZoom <= _follow.startZoom)) _follow = null;
+                if (_growBase != null && _viewZoom <= _growBase) _growBase = null;
                 _redraw();
             }
         }

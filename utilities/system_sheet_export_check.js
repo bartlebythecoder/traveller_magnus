@@ -46,7 +46,7 @@ const ORRERY = { w: 900, h: 500 };    // SystemViewer.renderSnapshot in both exp
 // an orrery today (the reduced and stars-only hexes included, checked
 // 2026-09-24), so every one must still carry it at (d)-(f).
 const CASES = [
-    { sector: 'sectors/solo_6.json',        hex: '18-A-0103', what: 'MgT2E, lunar mainworld' },
+    { sector: 'sectors/solo_6_2026_11_15.json',        hex: '18-A-0103', what: 'MgT2E, lunar mainworld' },
     { sector: '.tmp/ct_bu.json',            hex: '18-A-0104', what: 'CT, lunar mainworld' },
     { sector: '.tmp/aow_bu.json',           hex: '18-D-3005', what: 'AoW, 32 bodies (split table)' },
     { sector: '.tmp/spinward marches.json', hex: '18-C-1910', what: 'T5 import, reduced sheet' },

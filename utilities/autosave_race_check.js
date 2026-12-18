@@ -21,7 +21,7 @@ const { chromium } = require(path.join(REPO, 'node_modules', 'playwright'));
 const APP_URL = 'http://localhost:8765/hex_map.html';
 const F = {
     base:  path.join(REPO, 'sectors', 'regional_v2_baseline.json'),
-    solo6: path.join(REPO, 'sectors', 'solo_6.json'),
+    solo6: path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),
 };
 
 const results = [];

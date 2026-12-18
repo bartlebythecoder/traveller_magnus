@@ -98,6 +98,10 @@ function setupCanvasEvents() {
             const detailsBtn = document.getElementById('ctx-world-details');
             if (detailsBtn) detailsBtn.style.display = (selectedHexes.size === 1 &&
                 canOpenHexEditor(hexStates.get([...selectedHexes][0]))) ? 'block' : 'none';
+            // Jump Map (v0.22.0): offered for any single selected hex (populated or empty).
+            const jumpMapBtn = document.getElementById('ctx-jump-map');
+            if (jumpMapBtn) jumpMapBtn.style.display = (selectedHexes.size === 1 &&
+                typeof window.JumpMap !== 'undefined') ? 'block' : 'none';
             // v0.19.0 published systems: one hex = choose any snapshot system for it; several =
             // load the ones that match (add_otu_system_info.js wires the click).
             const publishedBtn = document.getElementById('ctx-load-published');
@@ -229,6 +233,16 @@ function setupCanvasEvents() {
         ctxDetailsBtn.addEventListener('click', (e) => {
             ctxMenuEl.classList.remove('visible');
             if (selectedHexes.size === 1) openHexEditor([...selectedHexes][0], e);
+        });
+    }
+
+    // Right-click > JUMP MAP…: exportable hex jump-radius map centered on the
+    // single selected hex (populated or empty).
+    const ctxJumpMapBtn = document.getElementById('ctx-jump-map');
+    if (ctxJumpMapBtn) {
+        ctxJumpMapBtn.addEventListener('click', () => {
+            ctxMenuEl.classList.remove('visible');
+            if (selectedHexes.size === 1 && window.JumpMap) JumpMap.open([...selectedHexes][0]);
         });
     }
 

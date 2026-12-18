@@ -407,6 +407,7 @@ async function runMgT2EMacro(skipPop = false) {
             showToast("No populated hexes were updated.", 4000);
         }
         // Refresh both visibility and styling rules for the new systems
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -594,6 +595,7 @@ async function runMgT2EBottomUpMacro(skipPop = false) {
             }
         }
         // Refresh both visibility and styling rules for the new systems
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -778,6 +780,7 @@ async function runCTNewMacro(skipPop = false) {
             alert("No populated hexes to update. Ensure selection contains populated hexes.");
         }
         // Refresh both visibility and styling rules for the new systems
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -912,6 +915,7 @@ async function runCTBottomUpMacro(skipPop = false) {
             alert("No populated hexes to update. Ensure selection contains populated hexes.");
         }
         // Refresh both visibility and styling rules for the new systems
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -1059,6 +1063,7 @@ async function runRTTMacro(skipPop = false) {
             alert("No populated hexes to update. Ensure selection contains populated hexes.");
         }
         // Refresh both visibility and styling rules for the new systems
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -1164,6 +1169,7 @@ async function runAoWMacro(skipPop = false) {
         } else {
             alert("No populated hexes to update. Ensure selection contains populated hexes.");
         }
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -1290,6 +1296,7 @@ async function runT5Macro(skipPop = false) {
             alert("No populated hexes to update. Ensure selection contains populated hexes.");
         }
         // Refresh both visibility and styling rules for the new systems
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 

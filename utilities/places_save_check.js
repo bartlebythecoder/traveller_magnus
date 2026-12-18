@@ -22,7 +22,7 @@ const APP_URL = 'http://localhost:8765/hex_map.html';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'places-'));
 const F = {
     pins:  path.join(REPO, 'sectors', 'regional_v2_baseline.json'),   // v0.19.0.2, has pins
-    solo6: path.join(REPO, 'sectors', 'solo_6.json'),                  // v0.18.3
+    solo6: path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),                  // v0.18.3
     v0133: path.join(REPO, 'sectors', 'solo_6_2026_05_31.json'),       // v0.13.3
 };
 const base = JSON.parse(fs.readFileSync(F.pins, 'utf8'));

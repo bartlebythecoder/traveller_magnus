@@ -25,7 +25,7 @@ const APP_URL = 'http://localhost:8765/hex_map.html';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pinconv-'));
 const F = {
     pins:  path.join(REPO, 'sectors', 'regional_v2_baseline.json'),   // v0.19.0.2, 6 pins
-    solo6: path.join(REPO, 'sectors', 'solo_6.json'),                  // v0.18.3
+    solo6: path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),                  // v0.18.3
     v0133: path.join(REPO, 'sectors', 'solo_6_2026_05_31.json'),       // v0.13.3
 };
 const base = JSON.parse(fs.readFileSync(F.pins, 'utf8'));
@@ -188,7 +188,7 @@ const snapshot = page => page.evaluate(() => {
     check('Old autosave: second startup keeps the same ids', JSON.stringify(s.places) === auto1);
 
     // ── 7. Older saves load clean ──
-    for (const [nm, f] of [['solo_6.json (v0.18.3)', F.solo6], ['solo_6_2026_05_31.json (v0.13.3)', F.v0133]]) {
+    for (const [nm, f] of [['solo_6_2026_11_15.json (v0.18.3)', F.solo6], ['solo_6_2026_05_31.json (v0.13.3)', F.v0133]]) {
         page.errors.length = 0;
         await load(page, f);
         const n = await page.evaluate(() => hexStates.size);

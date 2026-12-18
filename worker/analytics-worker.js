@@ -1,4 +1,4 @@
-// Anonymous usage counter for the live app (see faq.md question 22).
+// Anonymous usage counter for the live app (see faq.md question 24).
 //
 // One endpoint: POST /hit?e=<name>. It adds 1 to the row for (today's UTC date, name) and
 // stores nothing else: no IP address, no User-Agent, no hash, no referrer. Names not on the

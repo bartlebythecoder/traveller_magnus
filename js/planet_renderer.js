@@ -52,6 +52,18 @@ const PlanetRenderer = (() => {
     let _v2Grid = null;
     let _v2Seed = 0;
 
+    // Active T5 world-hex edit guidance context (WH4). Null on every unedited
+    // world so v1-v4 stay byte-identical with zero overhead.
+    let _activeEditCtx = null;
+
+    function _setActiveEdits(worldData, palette) {
+        _activeEditCtx = (worldData && worldData.terrainEdits &&
+            typeof window !== 'undefined' && window.TerrainEdits &&
+            typeof TerrainEdits.prepareRenderContext === 'function')
+            ? TerrainEdits.prepareRenderContext(worldData.terrainEdits, worldData, palette)
+            : null;
+    }
+
     // ── 3-D value noise ───────────────────────────────────────────────────────
 
     function _buildGrid3D(rng) {
@@ -311,15 +323,18 @@ const PlanetRenderer = (() => {
 
     // wx, wz: the world-space point, read only for a split Tz world. Every
     // other world takes the original path below, untouched.
-    function _heightToRGB(h, lat, palette, wx, wz) {
+    // polarSuppress (optional, WH4): [0..1] suppresses automatic polar cap where
+    // the user explicitly painted non-ice terrain at the poles.
+    function _heightToRGB(h, lat, palette, wx, wz, polarSuppress) {
         if (palette.tz) return _tzRGB(h, palette, wx, wz);
         const { stops, polarColor, polarAngle, polarFade } = palette;
         const absLat = Math.abs(lat);
         const base   = _colorFromStops(h, stops);
         if (absLat > polarAngle - polarFade) {
-            const blend = Math.min(1, Math.max(0,
+            let blend = Math.min(1, Math.max(0,
                 (absLat - (polarAngle - polarFade)) / polarFade));
-            return _lerpRGB(base, polarColor, blend);
+            if (polarSuppress) blend *= (1 - polarSuppress);
+            if (blend > 0) return _lerpRGB(base, polarColor, blend);
         }
         return base;
     }
@@ -822,7 +837,10 @@ const PlanetRenderer = (() => {
                 const h  = _continentHeight(heightGrid, seeds, wx, wy, wz);
                 const hN = _remapHeight(h, heightCDF);
 
-                let [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                const _ed = _activeEditCtx
+                    ? TerrainEdits.evaluateAt(_activeEditCtx, wx, wy, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                    : null;
+                let [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
 
                 // Craters — albedo modifier applied before lighting so rim
                 // brightness and floor shadow interact with the sun angle.
@@ -874,7 +892,8 @@ const PlanetRenderer = (() => {
                 // Specular highlight on lit ocean surface (Phong, ~pow 24).
                 // Rnz derivation: R·V in world-space collapses to 2*diff*nz − lzEye
                 // because V_world = [cosLO, 0, sinLO] and wx*cosLO+wz*sinLO = nz.
-                if (hasSpecular && diff > 0 && hN < seaLevel) {
+                const _isSpecWater = _ed ? _ed.isWater : (hasSpecular && hN < seaLevel);
+                if (_isSpecWater && diff > 0) {
                     const Rnz = 2 * diff * nz - lzEye;
                     if (Rnz > 0) {
                         const s2  = Rnz * Rnz;
@@ -1004,7 +1023,10 @@ const PlanetRenderer = (() => {
 
                     const h         = _continentHeight(heightGrid, seeds, wx, wy, wz);
                     const hN        = _remapHeight(h, heightCDF);
-                    const [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                    const _ed       = _activeEditCtx
+                        ? TerrainEdits.evaluateAt(_activeEditCtx, wx, wy, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                        : null;
+                    const [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
                     const idx       = (py * W + px) * 4;
                     data[idx]       = r;
                     data[idx + 1]   = g;
@@ -1035,7 +1057,10 @@ const PlanetRenderer = (() => {
                 const wz  = cosLat * Math.sin(lon);
                 const h   = _continentHeight(heightGrid, seeds, wx, wy, wz);
                 const hN  = _remapHeight(h, heightCDF);
-                const [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                const _ed = _activeEditCtx
+                    ? TerrainEdits.evaluateAt(_activeEditCtx, wx, wy, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                    : null;
+                const [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
                 const idx = (py * W + px) * 4;
                 data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
             }
@@ -1083,7 +1108,10 @@ const PlanetRenderer = (() => {
                 const wz  = cosLat * Math.sin(lon);
                 const h   = _continentHeight(heightGrid, seeds, wx, wy, wz);
                 const hN  = _remapHeight(h, heightCDF);
-                const [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                const _ed = _activeEditCtx
+                    ? TerrainEdits.evaluateAt(_activeEditCtx, wx, wy, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                    : null;
+                const [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
                 const idx = (py * W + px) * 4;
                 data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
             }
@@ -1128,7 +1156,10 @@ const PlanetRenderer = (() => {
                     const wz      = cosLat * Math.sin(lon);
                     const h       = _continentHeight(heightGrid, seeds, wx, sinLat, wz);
                     const hN      = _remapHeight(h, heightCDF);
-                    const [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                    const _ed     = _activeEditCtx
+                        ? TerrainEdits.evaluateAt(_activeEditCtx, wx, sinLat, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                        : null;
+                    const [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
                     const idx     = (py * W + px) * 4;
                     data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
                 }
@@ -1148,7 +1179,10 @@ const PlanetRenderer = (() => {
                 const wz  = cosLat * Math.sin(lon);
                 const h   = _continentHeight(heightGrid, seeds, wx, sinLat, wz);
                 const hN  = _remapHeight(h, heightCDF);
-                const [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                const _ed = _activeEditCtx
+                    ? TerrainEdits.evaluateAt(_activeEditCtx, wx, sinLat, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                    : null;
+                const [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
                 const idx = (py * W + px) * 4;
                 data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
             }
@@ -1176,7 +1210,10 @@ const PlanetRenderer = (() => {
                     const wz      = cosLat * Math.sin(lon);
                     const h       = _continentHeight(heightGrid, seeds, wx, sinLat, wz);
                     const hN      = _remapHeight(h, heightCDF);
-                    const [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                    const _ed     = _activeEditCtx
+                        ? TerrainEdits.evaluateAt(_activeEditCtx, wx, sinLat, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                        : null;
+                    const [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
                     const idx     = (py * W + px) * 4;
                     data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
                 }
@@ -1459,12 +1496,17 @@ const PlanetRenderer = (() => {
 
         const imageData = ctx.createImageData(W, H);
 
-        // Western hemisphere centred on 90°W (lonOffset = −π/2)
-        _renderHemisphere(imageData, lcx, cy, diskR, heightGrid, seeds, cloudGrid,
-                          heightCDF, -Math.PI / 2, palette, lightDir, cityCenters, craters);
-        // Eastern hemisphere centred on 90°E (lonOffset = +π/2)
-        _renderHemisphere(imageData, rcx, cy, diskR, heightGrid, seeds, cloudGrid,
-                          heightCDF,  Math.PI / 2, palette, lightDir, cityCenters, craters);
+        _setActiveEdits(worldData, palette);
+        try {
+            // Western hemisphere centred on 90°W (lonOffset = −π/2)
+            _renderHemisphere(imageData, lcx, cy, diskR, heightGrid, seeds, cloudGrid,
+                              heightCDF, -Math.PI / 2, palette, lightDir, cityCenters, craters);
+            // Eastern hemisphere centred on 90°E (lonOffset = +π/2)
+            _renderHemisphere(imageData, rcx, cy, diskR, heightGrid, seeds, cloudGrid,
+                              heightCDF,  Math.PI / 2, palette, lightDir, cityCenters, craters);
+        } finally {
+            _activeEditCtx = null;
+        }
 
         ctx.putImageData(imageData, 0, 0);
 
@@ -1650,35 +1692,40 @@ const PlanetRenderer = (() => {
         const imageData = ctx.createImageData(W, H);
         const sizeCode  = _parseStat(worldData.size);
 
-        if (proj === 'mercator') {
-            _renderMercator(imageData, heightGrid, seeds, heightCDF, palette);
-            ctx.putImageData(imageData, 0, 0);
-            // No hex grid for Mercator — geographic hex cells are non-rectangular.
-        } else if (proj === 'mollweide') {
-            _renderMollweide(imageData, heightGrid, seeds, heightCDF, palette);
-            ctx.putImageData(imageData, 0, 0);
-            // No hex grid for Mollweide — oval boundary makes screen-space grid misleading.
-        } else if (proj === 'diamond') {
-            _renderDiamond(imageData, heightGrid, seeds, heightCDF, palette);
-            ctx.putImageData(imageData, 0, 0);
-            if (sizeCode > 0) {
-                ctx.save();
-                _applyDiamondClip(ctx, W, H, 5);
-                _drawHexGrid(ctx, W, H, sizeCode, 5);
-                ctx.restore();
+        _setActiveEdits(worldData, palette);
+        try {
+            if (proj === 'mercator') {
+                _renderMercator(imageData, heightGrid, seeds, heightCDF, palette);
+                ctx.putImageData(imageData, 0, 0);
+                // No hex grid for Mercator — geographic hex cells are non-rectangular.
+            } else if (proj === 'mollweide') {
+                _renderMollweide(imageData, heightGrid, seeds, heightCDF, palette);
+                ctx.putImageData(imageData, 0, 0);
+                // No hex grid for Mollweide — oval boundary makes screen-space grid misleading.
+            } else if (proj === 'diamond') {
+                _renderDiamond(imageData, heightGrid, seeds, heightCDF, palette);
+                ctx.putImageData(imageData, 0, 0);
+                if (sizeCode > 0) {
+                    ctx.save();
+                    _applyDiamondClip(ctx, W, H, 5);
+                    _drawHexGrid(ctx, W, H, sizeCode, 5);
+                    ctx.restore();
+                }
+                _drawDiamondSeparators(ctx, W, H, 5);
+            } else {
+                // Default: interrupted sinusoidal
+                _renderInterruptedSinusoidal(imageData, heightGrid, seeds, heightCDF, palette, numLobes);
+                ctx.putImageData(imageData, 0, 0);
+                if (sizeCode > 0) {
+                    ctx.save();
+                    _applyLobeClip(ctx, W, H, numLobes);
+                    _drawHexGrid(ctx, W, H, sizeCode);
+                    ctx.restore();
+                }
+                _drawLobeSeparators(ctx, W, H, numLobes);
             }
-            _drawDiamondSeparators(ctx, W, H, 5);
-        } else {
-            // Default: interrupted sinusoidal
-            _renderInterruptedSinusoidal(imageData, heightGrid, seeds, heightCDF, palette, numLobes);
-            ctx.putImageData(imageData, 0, 0);
-            if (sizeCode > 0) {
-                ctx.save();
-                _applyLobeClip(ctx, W, H, numLobes);
-                _drawHexGrid(ctx, W, H, sizeCode);
-                ctx.restore();
-            }
-            _drawLobeSeparators(ctx, W, H, numLobes);
+        } finally {
+            _activeEditCtx = null;
         }
         _whiteBehind(ctx, W, H);
     }
@@ -1829,8 +1876,13 @@ const PlanetRenderer = (() => {
         const lightDir = lRaw.map(v => v / lLen);
 
         const imageData = ctx.createImageData(canvas.width, canvas.height);
-        _renderHemisphere(imageData, cx, cy, diskR, heightGrid, seeds, cloudGrid,
-                          heightCDF, lonOffset, palette, lightDir, null, craters);
+        _setActiveEdits(worldData, palette);
+        try {
+            _renderHemisphere(imageData, cx, cy, diskR, heightGrid, seeds, cloudGrid,
+                              heightCDF, lonOffset, palette, lightDir, null, craters);
+        } finally {
+            _activeEditCtx = null;
+        }
         ctx.putImageData(imageData, 0, 0);
     }
 
@@ -1942,7 +1994,10 @@ const PlanetRenderer = (() => {
                 const h  = _continentHeight(heightGrid, seeds, wx, wy, wz);
                 const hN = _remapHeight(h, heightCDF);
 
-                let [r, g, b] = _heightToRGB(hN, lat, palette, wx, wz);
+                const _ed = _activeEditCtx
+                    ? TerrainEdits.evaluateAt(_activeEditCtx, wx, wy, wz, hN, lat, palette, _fbm3D, heightGrid, _heightToRGB)
+                    : null;
+                let [r, g, b] = _ed ? _ed.rgb : _heightToRGB(hN, lat, palette, wx, wz);
 
                 if (craters) {
                     let bestND = 2.0, bestMod = 0;
@@ -1982,7 +2037,8 @@ const PlanetRenderer = (() => {
                 g = (g * light) | 0;
                 b = (b * light) | 0;
 
-                if (hasSpecular && diff > 0 && hN < seaLevel) {
+                const _isSpecWater = _ed ? _ed.isWater : (hasSpecular && hN < seaLevel);
+                if (_isSpecWater && diff > 0) {
                     const Rnz = 2 * diff * nz - lzEye;
                     if (Rnz > 0) {
                         const s2  = Rnz * Rnz;
@@ -2056,13 +2112,97 @@ const PlanetRenderer = (() => {
             const lLen = Math.sqrt(lRaw[0] ** 2 + lRaw[1] ** 2 + lRaw[2] ** 2);
             lightDir   = lRaw.map(v => v / lLen);
         }
-        _renderHemisphereView(imageData, view.cx, view.cy, view.r, s.heightGrid, s.seeds,
-                              s.cloudGrid, s.heightCDF, view.lon || 0, view.lat || 0,
-                              s.palette, lightDir, s.craters,
-                              view.rowStart || 0, view.rowEnd);
+        _setActiveEdits(worldData, s.palette);
+        try {
+            _renderHemisphereView(imageData, view.cx, view.cy, view.r, s.heightGrid, s.seeds,
+                                  s.cloudGrid, s.heightCDF, view.lon || 0, view.lat || 0,
+                                  s.palette, lightDir, s.craters,
+                                  view.rowStart || 0, view.rowEnd);
+        } finally {
+            _activeEditCtx = null;
+        }
     }
 
-    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, renderApproachView, imageSeed, tempBandFromKelvin, heightAt, projectPoint, test, testMolten, testFlatMap };
+    // Read-only procedural field sampler for TerrainEdits.classifyWorld (WH2).
+    // Uses the exact same seed chain, plates, CDF, palette, polar cap, craters
+    // and Tz split as renderApproachView / renderFlatMap without altering any
+    // rendered pixel.
+    function buildFieldSampler(worldData, hexId) {
+        const s = _viewSetup(worldData, hexId);
+        const atm   = _parseStat(worldData.atmosphere);
+        const hydro = _parseStat(worldData.hydrographics);
+        const size  = _parseStat(worldData.size);
+        const tempK = worldData.temperatureK || 0;
+        const isMolten    = (hydro === 15) || (hydro === 0 && tempK > 1000);
+        const isExotic    = (atm >= 10 && atm <= 12);
+        const isRock      = !isMolten && (atm === 0 && hydro === 0);
+        const isIce       = !isMolten && ((atm === 0 && hydro > 0)
+            || (!isExotic && atm > 0 && hydro > 0
+                && ((tempK > 0 && tempK < 223)
+                    || (tempK === 0 && _tempStrOf(worldData).includes('frozen')))));
+        const isExoticDry = !isMolten && (isExotic && hydro === 0);
+        const isExoticWet = !isMolten && (isExotic && hydro > 0);
+        const isDryWorld  = !isMolten && (!isRock && !isIce && !isExoticDry && !isExoticWet && hydro === 0);
+        const _v2         = _fieldVersion >= 2;
+        const isColdDesert = _v2 && isDryWorld && _isColdDry(worldData);
+        const isDesert    = isDryWorld && !isColdDesert;
+        const isVegetated = _v2 && !isMolten && !isRock && !isIce && !isExoticDry
+                            && !isExoticWet && !isDryWorld && _isVegetated(worldData);
+
+        const pal     = s.palette;
+        const craters = s.craters;
+
+        function sampleHeight(wx, wy, wz) {
+            _plates = s.plates; _v2Grid = s.heightGrid; _v2Seed = s.v2Seed;
+            const h = _continentHeight(s.heightGrid, s.seeds, wx, wy, wz);
+            return _remapHeight(h, s.heightCDF);
+        }
+
+        function polarBlendAt(lat) {
+            const absLat = Math.abs(lat);
+            if (absLat <= pal.polarAngle) return 0;
+            const t = Math.min(1, (absLat - pal.polarAngle) / pal.polarFade);
+            return t * t * (3 - 2 * t);
+        }
+
+        function craterHitAt(wx, wy, wz) {
+            if (!craters) return 0;
+            let bestStrength = 0;
+            for (let ci = 0; ci < craters.length; ci++) {
+                const c = craters[ci];
+                const dot = wx * c.wx + wy * c.wy + wz * c.wz;
+                if (dot >= c.cosR) {
+                    const nd = (1 - dot) / (1 - c.cosR);
+                    const str = (1 - nd * 0.5) * c.depth;
+                    if (str > bestStrength) bestStrength = str;
+                }
+            }
+            return bestStrength;
+        }
+
+        function tzWeightsAt(wx, wz) {
+            if (!pal.tz || !pal.tz.split) return null;
+            return _tzWeights(pal.tz.split, wx, wz);
+        }
+
+        return {
+            palette: pal,
+            craters,
+            flags: {
+                atm, hydro, size,
+                isMolten, isRock, isIce, isDesert, isColdDesert,
+                isExoticDry, isExoticWet, isVegetated,
+                hasLiquidOcean: !isMolten && !isRock && !isIce && !isDesert && !isColdDesert && !isExoticDry && hydro > 0,
+                fieldVersion: _fieldVersion,
+            },
+            heightAt: sampleHeight,
+            polarBlendAt,
+            craterHitAt,
+            tzWeightsAt,
+        };
+    }
+
+    return { renderPlanetHemispheres, renderFlatMap, renderApproachFrame, renderApproachView, buildFieldSampler, imageSeed, tempBandFromKelvin, heightAt, projectPoint, test, testMolten, testFlatMap };
 
 })();
 

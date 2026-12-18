@@ -1232,7 +1232,7 @@ const ExportCore = (() => {
     // The shape the renderers want, built from the export's own world record.
     // Shared by the world image and the regional sheet so the two cannot end up
     // drawing different planets from the same row.
-    function _rendererData(worldData) {
+    function _rendererData(worldData, hexId) {
         const uwp  = worldData.uwp || '';
         const atm  = uwp.length >= 3 ? (parseInt(uwp[2], 16) || 0) : 0;
         const hyd  = uwp.length >= 4 ? (parseInt(uwp[3], 16) || 0) : 0;
@@ -1240,6 +1240,10 @@ const ExportCore = (() => {
         const tempBand = (tempK > 0 && typeof PlanetRenderer.tempBandFromKelvin === 'function')
             ? PlanetRenderer.tempBandFromKelvin(tempK)
             : (worldData.temperature || '');
+        const terrainEdits = (hexId && typeof window !== 'undefined' && window.TerrainEdits &&
+            typeof TerrainEdits.load === 'function')
+            ? TerrainEdits.load(hexId, worldData)
+            : (worldData.terrainEdits || null);
         return {
             atmosphere:    atm,
             hydrographics: hyd,
@@ -1256,6 +1260,8 @@ const ExportCore = (() => {
             // An MgT2E star-locked world's twilight band (SystemViewer's
             // normaliser; drawn at field version 4 only, v0.21.0).
             tzBand:        worldData.tzBand || null,
+            // Optional T5 world-hex terrain edits (WH5; null on unedited worlds).
+            terrainEdits,
         };
     }
 
@@ -1264,7 +1270,7 @@ const ExportCore = (() => {
         if (typeof PlanetRenderer === 'undefined') return null;
         const seedHexId = PlanetRenderer.imageSeed(hexId, worldData, seedFallback);
 
-        const rendererData = _rendererData(worldData);
+        const rendererData = _rendererData(worldData, hexId);
 
         const canvas = document.createElement('canvas');
         if (!projection || projection === 'globe') {

@@ -58,32 +58,46 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-12-12)
+## 0.0 COLD START — read this first (updated 2026-12-18)
 
-**v0.21.0 is released and committed; v0.21.1 is in progress** (init 2026-12-12, all uncommitted).
-v0.21.1 is System Editor fixes plus orrery zoom fixes, changelog items 1–41 so far: star type changes re-derive physics,
-HZCO and age; undo/redo, ↻ and drift fixes; old saves keep their UWPs, gas giants and orbits;
-and a zero-edit Edit System Save now keeps every body and the system's baseline/forbidden zones
-exactly as saved (items 22–23). Details and Sean's rulings: §0.0.D "v0.21.1".
+**v0.21.1 is released and committed** (changelog dated 2026-12-13): System Editor fixes and the
+orrery zoom fixes, items 1–41. Its rulings are in §0.0.D "v0.21.1" and still bind.
 
-**NEXT STEP FOR A FRESH CHAT: read §0.0.D "v0.21.1" → "WHERE IT STANDS"**, then carry on with
-`directives/system_editor_test_plan.md` (untracked; a bug hunt over the System Editor: MgT2E in
-depth, CT and T5 particulars, RTT and AoW excluded). Section A, Tier 1 and B.1.1 findings 1–3 are
-done; the PBG leaves out a belt mainworld's home belt (WBH, Sean, 2026-12-12); the two
-fresh-generation belt fixes are done (changelog items 24–25); **B.1 is complete (rename re-roll fixed, changelog item 26) and B.2.1–B.2.4
-pass (clear orbit for added stars, item 27), B.2.5–B.2.6 pass (role HZCO, item 28), B.2.7–B.2.8 pass (D → K class reset, item 29; dwarf names, item 30), extra moons fixed (item 33), B.3.1–B.3.8 pass (`derived_hzco_age_check.js`), and B.4.1–B.4.9 pass (`bodies_editor_check.js`; drag-insert fixed item 34, seeded UWP `.is-manual` fixed item 35), and B.5.1–B.5.6 pass (`moons_rings_check.js`), B.6.1–B.6.4 pass (`create_blank_check.js`), and B.7.1–B.7.7 pass (`after_editor_check.js`; map Undo fixed item 36), and C.1.1–C.1.7 pass (`entry_gates_check.js`; T5 System Details star lock fixed item 37), and D.1–D.10 pass (`ct_editor_check.js`; CT captured planets now orbit-editable & draggable, item 38), and E.1–E.8 pass (`t5_editor_check.js`; T5 mainworld moons & BigWorld preservation fixed item 39), and F.1–F.4 hand checks pass (Sean, 2026-12-13); the entire System Editor test plan (A–F) is complete**.
-Report each finding to Sean one at a time, with numbers and one recommended fix, and fix only on
-his yes. Record results in the plan's Result column and in §0.0.D "v0.21.1".
+**v0.22.0 is dated 2026-12-18 and ready for Sean to commit. NONE of it is committed** (Sean commits;
+never run git). It holds the T5 World Hex Editor ("Edit Terrain (T5 Grid)"; spec and rulings D1–D10
+in `directives/world_hex_editor_spec.md`), the Jump Map (`js/jump_map.js`), the linear orrery fix and
+the browser zoom fix: `changelog.md` / `README.md` "[v0.22.0] - 2026-12-18" items 1–4 (identical
+copies). Version strings are already v0.22.0 everywhere (`core.js`, README header, splash, help).
+
+**Where v0.22.0 stands (2026-12-18):**
+* The v0.22.0 test plan (`directives/v0220_test_plan.md`) has been run and **every finding is fixed
+  or ruled on** (rulings in §0.0.D "T5 WORLD HEX EDITOR"). Fixes to this uncommitted work get **no
+  changelog entries** (Sean, 2026-12-15).
+* **Checks:** `utilities/v0220_*_check.js` (how to run: "v0.22.0 checks" in §0.0.D). On 2026-12-18
+  `v0220_export_check.js` PASSED (HTML and Obsidian exports byte-identical at 800×600, 200% zoom and
+  1600×1200, no errors) and `v0220_hex_editor_check.js` passes every row (its B.2.7 test fault is fixed).
+* **`faq.md` updated 2026-12-18:** a new opening section "Before you start: keep your Generation Seed";
+  question 22 "How do I make a jump map?"; question 23 "Can I change a world map?" (Sean's framing: pick
+  a T5 symbol per hex, click Update World Image, get a new world; say "change", not "paint"); "Does the
+  app track me?" moved to the end as question 24 (code comments, `worker/`, and the v0.20-era changelog
+  entry and its README copy now say "question 24").
+* **Solo Six preset replaced (Sean, 2026-12-15):** `sectors/solo_6.json` + `js/solo_6_data.js` are now
+  v0.22.0. The v0.18.3 old save is `sectors/solo_6_2026_11_15.json`; never use `solo_6.json` as an old save.
+
+**NEXT STEP FOR A FRESH CHAT: ask Sean what's next.** Nothing is in flight. Candidates, none
+scheduled (OPEN ITEMS in §0.0.D): 12 (MgT2E anomalous worlds to the WBH; two questions for Sean
+first), 13 (T5 moons sharing an orbit letter, orrery only), 14 (CT/T5 `↻` in Edit System), and later
+World Hex Editor phases (regional maps follow the edits, a standalone T5 hex export, the Navigator port).
 
 **v4 world images are frozen** now that v0.21.0 has shipped: anything that changes how a world
 image looks touches a renderer input or the terrain field, so read §0.0.A and `terrain_spec.md`
 §3 first, keep v1–v4 byte-identical, and ask Sean before starting (it needs a v5). Navigator has
-ported v4 as of `05be3ac`. **Waiting after v0.21.0 (Sean, 2026-12-11):** open items 12 (MgT2E
-anomalous worlds to the WBH) and 13 (T5 moons sharing an orbit letter, orrery only).
+ported v4 as of `05be3ac`. (The World Hex Editor's edits leave unedited worlds byte-identical, so
+it needed no v5.)
 
 **IF YOU ARE STARTING FRESH, READ IN THIS ORDER:**
 
-1. **§0.0.D below** — the handoff: v0.21.1 at the top, then the OPEN ITEMS and the rulings that
+1. **§0.0.D below** — the handoff: v0.22.0 and v0.21.1 at the top, then the OPEN ITEMS and the rulings that
    still bind (v0.21.0's world look and tidal rulings, v0.20.x places, v0.19.0.2's field
    version 3, v0.19.0/v0.19.0.1, v0.18.3, v0.18.2 and Sean's T5 rulings). For System Editor
    work, also **§0–§4 at the end** and `directives/system_editor_test_plan.md`.
@@ -117,11 +131,121 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.21.1 in progress; v0.21.0 released (updated 2026-12-12). START HERE.
+### 0.0.D HANDOFF — v0.22.0 dated 2026-12-18, uncommitted; v0.21.1 released (updated 2026-12-18). START HERE.
 
-#### v0.21.1 (init 2026-12-12) — System Editor & orrery zoom fixes (changelog items 1–41, all uncommitted; Sean commits)
+#### v0.22.0 (2026-12-18, uncommitted) and v0.21.1 (released 2026-12-13) — the v0.22.0 bullets come first
 
-* **WHERE IT STANDS (2026-12-12, end of session):** Section A, Tier 1 and the A.9 check are done;
+* **T5 WORLD HEX EDITOR — PHASE 1 BUILT & VERIFIED (2026-12-14, WH1–WH6 complete, uncommitted; v0.22.0 changelog item 1):**
+  * **Full spec & rulings (D1–D10):** `directives/world_hex_editor_spec.md` (and Open Item 11 below).
+  * **New modules:** `js/world_hex_grid.js` (20-triangle pole-aligned `GP(N,0)` grid, `N = clamp(Size, 1, 16)`,
+    `O(1)` lookup, seam deduplication, 2D net polygons), `js/terrain_edits.js` (11 settled T5 symbols,
+    sparse `state.terrainEdits["<body name>"]` storage, World → T5 classifier, T5 → World domain-warped
+    guidance engine), `js/world_hex_editor.js` (interactive T5 grid modal: crisp vector T5 icons, 1/7-hex
+    brush, eyedropper/+right-click, Fill All, Reset All, Undo/Redo, zoom/pan, tidally locked zone overlay,
+    staleness banner).
+  * **Wired into:** `hex_map.html` (load order: `world_hex_grid.js` → `terrain_edits.js` → `planet_renderer.js`
+    → `world_hex_editor.js`), `js/planet_renderer.js` (`buildFieldSampler` + guarded `_activeEditCtx` hook
+    across all 6 render loops; unedited worlds skip it completely, v1–v4 byte-identical, no v5 needed),
+    `js/hex_editor.js` (`Edit Terrain (T5 Grid)` button on both World Image & Flat Map modals),
+    `js/export_core.js`, `js/approach_viewer.js`, `js/system_sheet.js` (propagates edits to hemispheres,
+    flat maps, orbital globe, System Sheet, HTML/Obsidian exports), and `js/terrain_panel.js` (Phase 1
+    non-blocking notice `#regional-world-edits-notice`).
+  * **Checks:** `node utilities/world_hex_grid_check.js` (137/137), `node utilities/world_hex_classify_check.js`
+    (16/16), `node utilities/world_hex_editor_check.js` (14/14, incl. `verify_field_v1.html` 30/30,
+    v0.13.3 & v0.18.3 old saves, JSON round-trip, D1 Hydro-0 ocean + D7 >90% untouched, fail-proof verified:
+    `_setActiveEdits` off → 4 FAIL). **Next:** Sean has follow-up tweaks/changes ready in a fresh chat;
+    future phases: standalone `T5 Hex` projection/export, Phase 2 regional maps, Phase 3 Navigator C# port.
+  * **v0.22.0 test plan (`directives/v0220_test_plan.md`, run 2026-12-15) and fixes from it (no
+    changelog items: fixes to uncommitted work, Sean 2026-12-15):** map shortcuts do nothing while the
+    World Hex Editor or Jump Map is open (`keyboard_shortcuts.js`; Ctrl+Z had undone map changes, R/B/G/F/L
+    opened windows, Escape closed System Details); an eyedropper click starts no stroke
+    (`world_hex_editor.js`); exported subsector maps no longer culled by the window size
+    (`renderer.js` `_drawViewSize()`).
+  * **Ruling (Sean, 2026-12-15): painting is NOT part of map undo.** Map Ctrl+Z/redo never change
+    terrain edits. Built in `terrain_edits.js` `_carryIntoHistory()`: every save/clear also writes the
+    change into that hex's copy in every undo/redo snapshot (skipped where the hex is missing/BLANK/EMPTY),
+    so undoing Set Empty or a regenerate still brings the world back with its current painting.
+    Test plan B.6.9 (scratch harness `b69.js`: 6 cases; carry off → 3 FAIL).
+  * **Ruling (Sean, 2026-12-15): a world's painting moves with it when renamed in Edit System.** Built in
+    `system_editor.js` `_moveTerrainEditsOnRename()` (called in `_fillAndSave` after the commit): bodies and
+    moons matched by `_id` between `_originalCopy` and the working copy; renames applied together (a swap
+    swaps the painting); a blank name, a target that isn't a saved body, or a target already holding another
+    world's painting moves nothing. Places (`terrainPins`) are NOT moved (not part of the ruling).
+  * **Ruling (Sean, 2026-12-15): regenerating a system deletes its old painting.** Built as
+    `TerrainEdits.pruneOrphans()` (`terrain_edits.js`), called after every generation/import path (7 macros in
+    `macro_orchestrator.js`, the Generate/Expand items and RTT re-expand in `ui_menus.js`, TW/ASAB/sector imports in
+    `io_manager.js`, `otu_importer.js`, `add_otu_system_info.js`; NEVER on load). Keeps a painting only if a body of
+    that name still exists and the top undo snapshot had it in the same edition with the same size/atm/hydro
+    (regenerating reuses names like "Hex II", so a name alone can't tell). Consequences: a same-seed regenerate
+    rebuilds the identical system and keeps its painting; Expand Socioeconomics keeps it; undo brings deleted
+    painting back (snapshots untouched). Edit System Save calls it with `{ existenceOnly: true }` (a deleted world
+    loses its painting; renames are moved first).
+  * **Ruling (Sean, 2026-12-15): Escape in the World Hex Editor asks before discarding unapplied painting.**
+    `world_hex_editor.js` `hasUnappliedPaint()` (grid differs from how it opened) + `window.confirm`; the Cancel
+    button stays a silent, deliberate discard.
+  * **Ruling (Sean, 2026-12-15): a painted world whose size changes keeps the grid its painting was drawn on**
+    (saved `N` wins; header reads e.g. "Size 3 · N=9"). No rescale, no delete. As built; no change.
+  * **Ruling (Sean, 2026-12-15): size-0 worlds keep Edit Terrain (T5 Grid)** (N=1, 12 hexes). As built; no change.
+  * **Ruling (Sean, 2026-12-15): Jump Map jump counts follow filters** — a world a filter hides is treated as a blank
+    hex, not a stepping stone (Shift+F suspend counts it again). As built; no change.
+  * **Jump Map polish (2026-12-15, no changelog):** #10 the search limit on maps over 15,000
+    hexes is gone; the whole-map search now uses typed arrays (J-6 0.47 s on 207,000 systems), and
+    the dialog reuses it while only display options change. #12 world names only from cluster
+    hexes; border/region names drawn only where they fit inside the cluster (normal spot, else the
+    middle of their in-cluster hexes, else left out). #13 the Jump Map no longer adds to the live
+    map's label hit list. Results in the test plan C.2.9, C.3.5, C.4.3. Not fixed: a long name of an
+    edge world inside the cluster can overhang the edge by a few letters. **Sean 2026-12-15:
+    "Leave them as is", then reversed the same day: "Yes, fix the long edge names".** Fixed: such
+    names are drawn whole by the Jump Map above its frame (step 4e), outlined in the background colour.
+  * **Stroke gaps fixed (2026-12-15, no changelog, #4):** a fast drag in the World Hex Editor paints
+    every cell under the line between mouse events (`paintSegment` in `js/world_hex_editor.js`);
+    leaving the canvas breaks the line. Results in the test plan B.2.3.
+  * **Orrery pan snap fixed (2026-12-15, no changelog, #14):** in linear scale, body growth hangs on
+    `_growBase` (set when following begins), not on `_follow`, so a pan or a world leaving the view
+    no longer snaps every body back to 1x; zooming back out to the base zoom (or any view reset)
+    clears it. Bodies stay grown after a pan until zoomed out. Results in the test plan D.2.3-D.2.5.
+  * **The v0.22.0 test plan's findings are all fixed or ruled on.**
+  * **v0.22.0 checks (copied into the repo 2026-12-15, uncommitted):** `utilities/v0220_*_check.js`,
+    run from the repo root with `node utilities/v0220_<name>_check.js`; each file's header names the
+    test-plan rows it covers. Shared pieces: `v0220_harness.js` (Playwright, own HTTP server, no
+    `python -m http.server` needed; images and `results.jsonl` go to `%TEMP%\v0220_checks`, never the
+    repo) and `v0220_gen.js` (one subsector per edition in sector 18: A MgT2E, B CT, C T5, D RTT, E AoW).
+    Quick (under a minute or two): keyboard, keyboard_jump_map, escape, stroke, undo_paint,
+    rename_paint, rename_moon_paint, jump_hit_list, jump_labels, jump_dialog, jump_edge_names,
+    orrery_pan, old_saves. Longer: hex_editor, prune_paint, jump_bfs, jump_map, jump_perf, capture,
+    orrery. **Ask Sean before running** `v0220_export_check.js` (real exports, several minutes).
+    `v0220_hex_editor_check.js` B.2.7 fixed 2026-12-18 (the test misread the hover line: one space
+    instead of two around "·", and a stale line from B.2.5); every row now PASSes, B.2.8 included.
+  * **Solo Six preset replaced (Sean, 2026-12-15):** `sectors/solo_6.json` and `js/solo_6_data.js` (via
+    `utilities/convert_solo6.ps1`) are now Sean's v0.22.0 Kidderminster update. The old v0.18.3 save is kept as
+    `sectors/solo_6_2026_11_15.json`; every check in `utilities/` that loaded `solo_6.json` now loads that copy (not the
+    one-shot `repair_solo6_*`/`restore_solo6_pressure` scripts). Older results in this document that name
+    `solo_6.json` were measured on the v0.18.3 data.
+* **ORRERY ZOOM FIXES (2026-12-14, `js/system_viewer.js`, display only, changelog items 40–41):**
+  * **Zoom-out orbit inversion FIXED (item 40):** zooming out of a busy system (e.g. `solo_6.json`
+    `18-J-1226` Kidderminster) shrank `R` below `core + gap` in `_drawOrrery`'s fit loop, making
+    `outer < inner`, which gave `_navOrbitRadii` a negative squeeze factor `k` and flipped the
+    worlds into reverse order (`VIII → I`) in `_pushRings`. Fix: clamp `if (outer < inner) outer = inner`
+    in `_navOrbitRadii`, clamp primary `outer = Math.max(R, inner)` in `layoutAt`, stop the `R`-shrink
+    loop once `lay.outer` stops decreasing, and carry `au` on `_pushRings` items as a tiebreaker
+    so interleaved companions keep AU order when `outer === inner`. Verified: Kidderminster
+    stays `I → VIII` across zoom `1.0 → 0.57` (fix off → flips at `0.87`), 434/434 `solo_6.json`
+    systems 0 inversions, `orrery_overlap_check.js --max 25` PASS.
+  * **Zoom-in inter-orbit spacing IMPROVED (item 41):** previously `_bodyGrowth()` scaled bodies
+    `1:1` with `_viewZoom` while `_pushRings` kept `gap = 3 * fit` unscaled, so packed orbits
+    stayed stuck ~`2.8 px` apart even as planets grew to `150+ px` wide. Fix: `_bodyGrowth()` now
+    scales sub-linearly past zoom 1 (`Math.pow(Math.max(1, _viewZoom), 0.65)`, `_BODY_GROWTH_EXP`),
+    and for `_growBodies && _viewZoom > 1` the no-overlap layout runs once at `zoom = 1` (`baseMaxR`,
+    `g = 1`) and scales all drawn orbit radii (primary, companions, sub-systems, HZ pairs) linearly
+    by `_viewZoom` with `_bodyFit` held at the `zoom = 1` fit. Guarantees zero overlaps for all
+    `zoom > 1`, exact cursor-anchored zoom, and byte-identical `renderSnapshot`. Verified:
+    Kidderminster II→III gap expands `2.29 px (0.30 diams)` at `zoom 1` → `21.2 px (1.12 diams)` at
+    `zoom 4.05` (fix off → stuck at `2.5 px` / `0.074 diams`), `orrery_overlap_check.js --max 25`
+    PASS (0 overlaps), `orrery_handoff_check.js` 30/30 PASS (37 ticks lunar MW, 31 ticks planet MW,
+    250/250 snapshots identical per map).
+* **WHERE IT STANDS (2026-12-14):** System Editor test plan Sections A–F are 100% complete
+  (`directives/system_editor_test_plan.md`) and items 40–41 are done. Summary of A–F below:
+  Section A, Tier 1 and the A.9 check are done;
   B.1.1 is done: findings (2) and (3) fixed; the Save recount follows the WBH PBG rule (ruling
   below). Fresh-generation belt findings (a) and (b) fixed. **B.1.2 done** (2026-12-12; plan's Result
   column; `utilities/zero_edit_save_check.js`, ~1 min): no body, moon, UWP or orbit changed on 32
@@ -1117,7 +1241,7 @@ Purpose: learn (a) whether anyone uses the live app and (b) which edition and ge
 * Own Cloudflare Worker + D1 (`worker/`), not GoatCounter, not KV (KV loses concurrent
   increments). Stores only (UTC day, event name, count): no IP, User-Agent, hash or referrer.
 * **Page loads only — no unique-visitor estimate**, nothing saved in the browser.
-* **No in-app off switch.** Disclosure is `faq.md` question 22. The client honours Do Not Track
+* **No in-app off switch.** Disclosure is `faq.md` question 24. The client honours Do Not Track
   and Global Privacy Control. **Only the GitHub Pages site counts** (Sean, 2026-12-05: the
   Netlify site is a test copy): the client sends only when the host is
   `bartlebythecoder.github.io` (`USAGE_COUNTER_HOST`), and the Worker accepts only that origin.
@@ -1177,10 +1301,12 @@ rulings and as-built notes, which still bind anyone changing the orrery, globe o
    * **Grow and open (Sean, 2026-12-05, option B of an investigation borrowing Navigator's
      `SystemViewController.TryOpenPlanet`). BUILT 2026-12-05, in v0.20.1's changelog item 1.**
      In `system_viewer.js`:
-     * `_bodyGrowth()` = `max(1, _viewZoom)` scales world/moon discs, moon distances and ring
-       offsets (`_drawWorld`), so past zoom 1 the worlds enlarge exactly as their orbits do.
-       Stars stay fixed. Sizes are still by type, not UWP size (engineering call, unchanged look
-       at zoom 1).
+     * `_bodyGrowth()` = `Math.pow(Math.max(1, _viewZoom), 0.65)` (updated 2026-12-14, v0.21.1
+       item 41; was `max(1, _viewZoom)` in v0.20.1) scales world/moon discs, moon distances and
+       ring offsets (`_drawWorld`), while orbit radii scale linearly by `_viewZoom` from the
+       `zoom = 1` layout — so zooming in opens space between orbits faster than bodies grow,
+       while worlds still enlarge steadily toward the globe hand-off (~30–37 ticks). Stars stay
+       fixed. Sizes are still by type, not UWP size (engineering call, unchanged look at zoom 1).
      * **Live viewer only:** `_growBodies` is in the render state; `renderSnapshot` passes none,
        so the exporters' orrery image keeps fixed sizes. Proven: 250 solo_6 snapshots identical
        with the live view zoomed in; with growth leaking, 3 compact systems (fit zoom > 1)
@@ -1932,10 +2058,45 @@ for canonical OTU systems as ordinary **T5** systems.
       * **The 20-triangle layout.** The hex map is the classic Traveller world map: the sphere
         as an icosahedron, unfolded into five points top and bottom around a zigzag band, each
         triangle filled with hexes. Chosen over a flat grid laid on a flat map.
-    * **Still open, one at a time:** (a) the symbol list: Sean will provide it (it resembles
-      T5's world-map terrain types, which `rules/` does not hold in full, so never fill it from
-      memory); (e) how many hexes run along each triangle edge for each Size digit: `rules/`
-      has no such table (checked 2026-12-11), so it comes from Sean, not memory.
+      * **Phase 1 T5 symbol palette (Sean, 2026-12-14):** 11 terrain symbols — `11 Clear`,
+        `13 Rough`, `14 Woods`, `21 Mountain`, `22 Desert`, `31 Ocean`, `32 Islands`, `36 Icecap`,
+        `71 Ocean Depth`, `74 Crater`, `81 Volcano`. Tidally locked zones (`41 Baked`, `42 Twilight`,
+        `43 Frozen`) are NOT paintable symbols; show them as a visual zone overlay on tidally
+        locked worlds so every hex preserves its underlying landform. Full planning spec:
+        `directives/world_hex_editor_spec.md`.
+      * **Triangle edge hex count (Sean, 2026-12-14):** `N = clamp(Size, 1, 16)` hexes per
+        triangle edge (~1,000 km/hex, `10·N² + 2` cells, `5·N` around the equator, matching
+        `_drawHexGrid`; capped at 16 / ~2,562 cells for T5 Big Worlds `G+`).
+      * **Local blending around edited hexes (Sean, 2026-12-14):** only edited hexes (plus a
+        smooth domain-warped transition zone) modify the world image; untouched regions stay
+        pixel-identical to the original procedural world. Include a "Fill All" tool in the editor
+        for sculpting a world from scratch.
+      * **Entry point & Phase 1 scope (Sean, 2026-12-14):** `Edit Terrain (T5 Grid)` button on
+        **both** the World Image modal and the Flat Map modal; Phase 1 is editor-only (updating
+        the realistic world image), with standalone T5 Hex projection/export deferred to a
+        follow-up.
+      * **World-scale propagation & World Look (Sean, 2026-12-14):** edited world images update
+        all world-scale surfaces & exports (hemispheres, flat maps, orbital globe, System Sheet,
+        HTML/Obsidian exports); regional maps stay untouched in Phase 1 (with a notice); works on
+        any World Look `v1–v4` without needing a `v5` (unedited worlds remain byte-identical).
+      * **Special world types palette (Sean, 2026-12-14):** all 11 symbols are always available
+        on every world type (consistent with D1; `Ocean`/`Ocean Depth` use exotic sea colours on
+        exotic worlds and standard blue ocean stops when painted onto dry/rock/ice worlds).
+    * **Phase 1 BUILT & VERIFIED (2026-12-14; WH1–WH6 complete, uncommitted):**
+      `js/world_hex_grid.js` (20-triangle pole-aligned `GP(N,0)` grid, `O(1)` lookup, 2D net),
+      `js/terrain_edits.js` (11-symbol catalogue, `state.terrainEdits[bodyName]` storage,
+      World → T5 classifier, T5 → World domain-warped guidance engine), `js/world_hex_editor.js`
+      (interactive T5 grid modal with vector icons, 1/7-hex brush, eyedropper, Fill All,
+      Undo/Redo, Reset, zoom/pan, Tz zone overlay), guarded `_activeEditCtx` hook in
+      `js/planet_renderer.js` (all 6 render loops + `buildFieldSampler`), buttons on World Image
+      & Flat Map modals (`js/hex_editor.js`), propagation in `export_core.js`,
+      `approach_viewer.js`, `system_sheet.js`, and Phase 1 notice in `terrain_panel.js`.
+      Checks: `node utilities/world_hex_grid_check.js` (137/137),
+      `node utilities/world_hex_classify_check.js` (16/16),
+      `node utilities/world_hex_editor_check.js` (14/14, incl. `verify_field_v1.html` 30/30,
+      v0.13.3 & v0.18.3 old saves, fail-proof verified: `_setActiveEdits` off → 4 FAIL).
+      Full spec: `directives/world_hex_editor_spec.md`. Still future: standalone `T5 Hex`
+      projection/export, Phase 2 (regional maps), Phase 3 (Navigator C# port).
 12. [ ] **MgT2E anomalous worlds to the WBH (after v0.21.0; Sean, 2026-12-11).** Every Step 7
     anomalous world shares an existing slot's orbit, orbits the primary and is P-Type; the WBH
     rolls a fresh Orbit#, picks a random star or pair, and makes it P-Type only around a pair.
@@ -2010,7 +2171,7 @@ rerun `utilities/map_symbols_pixels.js` against a baseline taken on the same mac
 
 **Harnesses** (`utilities/`, Playwright): `map_symbols_pixels.js` (`--named`, `--labels`),
 `map_legend_check.js` (44), `map_labels_check.js` (31). Older saves to load after any save/load
-change: `sectors/solo_6_2026_05_31.json` (v0.13.3), `sectors/solo_6.json` (v0.18.3), `.tmp/*.json` (v0.18.1),
+change: `sectors/solo_6_2026_05_31.json` (v0.13.3), `sectors/solo_6_2026_11_15.json` (v0.18.3), `.tmp/*.json` (v0.18.1),
 `.tmp/html_export_harness/fixture_sector.json` (no version, settings or rules).
 
 #### v0.18.2 — RULINGS THAT STILL BIND (Sean, 2026-11-09)

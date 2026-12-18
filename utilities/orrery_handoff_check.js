@@ -15,7 +15,7 @@
 //   * The exporters' orrery images (renderSnapshot) are byte-identical with
 //     the planet showing in the live view and without it.
 //   * No page or console errors.
-// Both saves: solo_6.json's 18-A-0103 is a lunar mainworld (the moon path),
+// Both saves: solo_6_2026_11_15.json's 18-A-0103 is a lunar mainworld (the moon path),
 // the v0.13.3 save's 18-B-1107 a planet.
 //
 // Run from the repo root:  node utilities/orrery_handoff_check.js
@@ -26,7 +26,7 @@ const REPO = path.resolve(__dirname, '..');
 const { chromium } = require(path.join(REPO, 'node_modules', 'playwright'));
 const APP_URL = 'file:///' + path.join(REPO, 'hex_map.html').split(path.sep).join('/');
 const MAPS = [
-    { file: path.join(REPO, 'sectors', 'solo_6.json'),            hex: '18-A-0103' },
+    { file: path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),            hex: '18-A-0103' },
     { file: path.join(REPO, 'sectors', 'solo_6_2026_05_31.json'), hex: '18-B-1107' },
 ];
 const SNAPSHOTS = 250;

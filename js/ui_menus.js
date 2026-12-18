@@ -7,7 +7,7 @@
 // ============================================================================
 
 function setupContextMenu() {
-    // Anonymous usage count (faq.md question 22): one per generation started from this menu,
+    // Anonymous usage count (faq.md question 24): one per generation started from this menu,
     // named after the item's id without "ctx-" (e.g. "full-mgt2e-bu"). The names must match
     // EVENTS in worker/analytics-worker.js.
     document.getElementById('context-menu').addEventListener('click', (e) => {
@@ -237,6 +237,7 @@ function setupGenerationHandlers() {
             
             // Sean Protocol: Sync Rule Engine and Filters with new data
             if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${count} newly generated systems.`);
+            if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
             if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
             if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
         } else {
@@ -325,6 +326,7 @@ function setupGenerationHandlers() {
             
             // Sean Protocol: Sync Rule Engine and Filters with new data
             if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${count} newly generated systems.`);
+            if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
             if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
             if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
         } else {
@@ -397,6 +399,7 @@ function setupGenerationHandlers() {
             
             // Sean Protocol: Sync Rule Engine and Filters with new data
             if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${count} newly generated systems.`);
+            if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
             if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
             if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
         } else {
@@ -445,6 +448,7 @@ function setupGenerationHandlers() {
 
         // Sean Protocol: Sync Rule Engine and Filters with updated socio data
         if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${selectedHexes.size} updated systems (Socio Expansion).`);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -549,6 +553,7 @@ function setupGenerationHandlers() {
 
         // Sean Protocol: Sync Rule Engine and Filters with updated socio data
         if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${hexList.length} updated systems (Socio Expansion).`);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -614,6 +619,7 @@ function setupGenerationHandlers() {
         
         // Sean Protocol: Sync Rule Engine and Filters with updated socio data
         if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${selectedHexes.size} updated systems (Socio Expansion).`);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -686,6 +692,7 @@ function setupGenerationHandlers() {
 
         // Sean Protocol: Sync Rule Engine and Filters with updated physical data
         if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${hexList.length} updated systems (Physical Expansion).`);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -779,6 +786,7 @@ function setupGenerationHandlers() {
 
         // Sean Protocol: Sync Rule Engine and Filters with updated physical data
         if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${hexList.length} updated systems (Physical Expansion).`);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -869,6 +877,7 @@ function setupGenerationHandlers() {
 
         // Sean Protocol: Sync Rule Engine and Filters with updated physical data
         if (typeof writeLogLine === 'function') writeLogLine(`Refreshing rules for ${hexList.length} updated systems (Physical Expansion).`);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -915,6 +924,7 @@ function setupGenerationHandlers() {
         document.getElementById('context-menu').classList.remove('visible');
         showToast(`Re-ran RTT Biographer for ${targetHexes.length} hex(es)`);
 
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 

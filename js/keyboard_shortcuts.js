@@ -32,6 +32,15 @@ function _restoreRouteDefinitions(snap) {
 
 function setupKeyboardShortcuts() {
     window.addEventListener('keydown', async (e) => {
+        // The World Hex Editor and the Jump Map cover the map and handle their
+        // own keys (Ctrl+Z, Escape). Map shortcuts must not act behind them:
+        // Ctrl+Z would undo a map change, R/B/G/F/L would open windows, and
+        // Escape would also close System Details.
+        if (document.getElementById('world-hex-editor-modal') ||
+            (window.JumpMap && window.JumpMap.isOpen())) {
+            return;
+        }
+
         // Skip shortcuts if the user is typing in an input field or textarea, except for Escape
         const _t = e.target;
         const _inField = _t.tagName === 'INPUT' || _t.tagName === 'TEXTAREA' || _t.isContentEditable;

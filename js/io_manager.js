@@ -1991,6 +1991,7 @@ function importT5Tab(fileContent, fileName, forcedSectorSlot = null, bulkMode = 
         showToast(`Successfully imported ${importCount} worlds into Sector ${sectorNum} (${fallbackSectorSlot})`);
         if (emptyCount > 0) showToast(`Initialized ${emptyCount} empty space hexes in sector bounds.`, 2000);
 
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
 
@@ -2298,6 +2299,7 @@ function setupTWImport() {
             saveHistoryState('Import TW System');
             TravellerWorldsImporter.importSystem(_jsonObj, _hexId, 'T5');
             document.getElementById('tw-import-modal').style.display = 'none';
+            if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
             if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
             if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
             if (window.dbManager) window.dbManager.saveHexes([_hexId]);
@@ -2442,6 +2444,7 @@ function importSystemJson(jsonObj, targetHexId) {
 
     hexStates.set(targetHexId, newState);
 
+    if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
     if (typeof reapplyAllRules === 'function')   reapplyAllRules();
     if (typeof applyActiveFilters === 'function') applyActiveFilters();
     if (window.dbManager) window.dbManager.saveHexes([targetHexId]);

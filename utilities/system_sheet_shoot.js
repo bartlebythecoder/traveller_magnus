@@ -4,7 +4,7 @@
 // Part of the SYSTEM SHEET harness (v0.18.1). Run from the repo root:
 //     node utilities/system_sheet_shoot.js [sectorPath]
 //
-// `sectorPath` defaults to sectors/solo_6.json. **PASS A DIFFERENT SECTOR** to
+// `sectorPath` defaults to sectors/solo_6_2026_11_15.json. **PASS A DIFFERENT SECTOR** to
 // test another engine: solo_6 is 100% MgT2E and 100% fully-generated, so on
 // its own it exercises exactly one of the five engines and never the
 // UWP-only case. That gap is the whole reason these files were kept.
@@ -19,7 +19,7 @@ const SECTOR_ARG = process.argv.find(a => /\.json$/i.test(a));
 const fs = require('fs');
 const path = require('path');
 const REPO = path.resolve(__dirname, '..').replace(/\\/g, '/');
-const SECTOR = SECTOR_ARG || (REPO + '/sectors/solo_6.json');
+const SECTOR = SECTOR_ARG || (REPO + '/sectors/solo_6_2026_11_15.json');
 // Renders go to .tmp/ (gitignored), never utilities/ - see project_manifest.md.
 const OUT  = REPO + '/.tmp/_sheet_out';
 

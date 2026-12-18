@@ -424,6 +424,7 @@
 
     function _finish(label) {
         if (window.dbManager && window.dbManager.scheduleSyncAll) window.dbManager.scheduleSyncAll();
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
         if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
         if (typeof draw === 'function') requestAnimationFrame(draw);
     }

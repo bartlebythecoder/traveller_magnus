@@ -102,9 +102,9 @@ const ApproachViewer = (() => {
     // ExportCore.rendererData is the one adapter shared with the world images,
     // the System Sheet and the regional sheets, so all four draw the same
     // planet (§0.0.B). The local fallback only runs if export_core is absent.
-    function _worldDataFromNormalised(world) {
+    function _worldDataFromNormalised(world, hexId) {
         if (window.ExportCore && typeof ExportCore.rendererData === 'function') {
-            return ExportCore.rendererData(world);
+            return ExportCore.rendererData(world, hexId);
         }
         const uwp = world.uwp || '';
         return {
@@ -116,6 +116,7 @@ const ApproachViewer = (() => {
             // T5 climate codes stand in for a missing temperature (v0.18.2).
             tradeCodes:    world.tradeCodes  || [],
             size:          (parseInt(uwp[1], 16) || 0),
+            terrainEdits:  (hexId && window.TerrainEdits) ? TerrainEdits.load(hexId, world) : null,
         };
     }
 
@@ -234,7 +235,7 @@ const ApproachViewer = (() => {
         const r    = Math.max(2, radiusPx);
         const size = 2 * Math.ceil(r);
         const img  = new ImageData(size, size);
-        PlanetRenderer.renderApproachView(img, _worldDataFromNormalised(world),
+        PlanetRenderer.renderApproachView(img, _worldDataFromNormalised(world, hexId),
             PlanetRenderer.imageSeed(hexId, world, seedFallback),
             { cx: size / 2, cy: size / 2, r, lon: 0, lat: 0,
               lightDir: _eyeToWorldAt(EYE_LIGHT, 0, 0) });
@@ -980,7 +981,7 @@ const ApproachViewer = (() => {
         _world        = world;
         _sys          = sys;
         _hexId        = hexId;
-        _worldData    = _worldDataFromNormalised(world);
+        _worldData    = _worldDataFromNormalised(world, hexId);
         _seed         = PlanetRenderer.imageSeed(hexId, world, seedFallback);
         _resetView();
         _showGm       = false;

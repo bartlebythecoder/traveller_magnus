@@ -40,7 +40,7 @@ function fixture(name, mutate) {
 }
 const F = {
     baseline: path.join(REPO, 'sectors', 'regional_v2_baseline.json'),
-    solo6:    path.join(REPO, 'sectors', 'solo_6.json'),
+    solo6:    path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),
     v1:       fixture('v1.json',    d => { d.settings.terrainFieldVersion = 1; }),
     v3:       fixture('v3.json',    d => { d.settings.terrainFieldVersion = 3; }),
     v4:       fixture('v4.json',    d => { d.settings.terrainFieldVersion = 4; }),
@@ -100,10 +100,10 @@ const F = {
         ['v3-keyed',                 F.v3,       3],
         ['v1-keyed',                 F.v1,       1],
         ['baseline (v2) again',      F.baseline, 2],
-        // solo_6.json was re-saved at v0.18.3 and now carries its own key, so
+        // solo_6_2026_11_15.json was re-saved at v0.18.3 and now carries its own key, so
         // it loads as whatever it says; the cut-down no-key fixture is the one
         // that covers files written before the flag existed.
-        ['solo_6.json (as saved)',   F.solo6,
+        ['solo_6_2026_11_15.json (as saved)',   F.solo6,
             JSON.parse(fs.readFileSync(F.solo6, 'utf8')).settings.terrainFieldVersion ?? 1],
         ['v3-keyed after a v1 load', F.v3,       3],
         ['v4-keyed',                 F.v4,       4],

@@ -5,10 +5,10 @@
 // -----------------------------------------------------------------------------
 // Global Constants
 // -----------------------------------------------------------------------------
-const APP_VERSION = "v0.21.1";
+const APP_VERSION = "v0.22.0";
 
 // -----------------------------------------------------------------------------
-// Anonymous usage counting (faq.md question 22; server side in worker/)
+// Anonymous usage counting (faq.md question 24; server side in worker/)
 // -----------------------------------------------------------------------------
 // Sends one fixed name per event (a page load, or the id of a generate menu item without
 // "ctx-"). Nothing about the user or the map is sent. Only the GitHub Pages site sends:

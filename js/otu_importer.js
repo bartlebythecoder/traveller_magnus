@@ -418,6 +418,7 @@
 
         // Post-processing deferred from bulkMode importT5Tab calls — run once here.
         if (opts.importSector) {
+            if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
             if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
             if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
             if (window.dbManager) window.dbManager.syncAllHexes();
@@ -704,6 +705,7 @@
 
         // Post-processing deferred from bulkMode importT5Tab calls — run once here.
         if (opts.importSector) {
+            if (window.TerrainEdits) TerrainEdits.pruneOrphans();   // regenerated: drop painting of worlds that are gone
             if (typeof window.reapplyAllRules === 'function') window.reapplyAllRules();
             if (typeof window.applyActiveFilters === 'function') window.applyActiveFilters();
             if (window.dbManager) window.dbManager.syncAllHexes();

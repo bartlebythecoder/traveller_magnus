@@ -42,7 +42,7 @@
 // Run from the repo root (Playwright, --disable-gpu):
 //   node utilities/river_climb_check.js [--map FILE] [--fv N] [--targets T]
 //        [--hex ID] [--out FILE.json] [--expect-zero]
-//   --map   default sectors/solo_6.json
+//   --map   default sectors/solo_6_2026_11_15.json
 //   --fv    force window.terrainFieldVersion after loading (the harness rule)
 //   --expect-zero  exit 1 unless every sheet has zero climb and no raised lake
 //                  (the E4 gate; meaningless before version 4 exists)
@@ -75,7 +75,7 @@ function args() {
         else if (k === '--expect-zero') o.expectZero = true;
         else throw new Error('unknown argument ' + k);
     }
-    o.map = path.resolve(REPO, o.map || 'sectors/solo_6.json');
+    o.map = path.resolve(REPO, o.map || 'sectors/solo_6_2026_11_15.json');
     o.targets = o.targets || 'places';
     return o;
 }

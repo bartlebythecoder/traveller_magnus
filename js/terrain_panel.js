@@ -1617,7 +1617,16 @@ const TerrainPanel = (() => {
         // `opts.crumbs`: the zoom breadcrumb (… › World › Surface) when this
         // map was opened from a globe (2026-12-04).
         if (opts && opts.crumbs) left.append(opts.crumbs);
-        left.append(title, canvas, status);
+        left.append(title);
+        if (window.TerrainEdits && hexLabel && TerrainEdits.hasEdits(hexLabel, bodyName)) {
+            const editNote = el('div', {
+                fontSize: '10.5px', color: '#f2c97d', background: '#261e10',
+                border: '1px solid #6b5324', padding: '4px 8px', borderRadius: '2px',
+            }, 'Note: World-level T5 terrain edits are not yet applied to regional surface maps.');
+            editNote.id = 'regional-world-edits-notice';
+            left.append(editNote);
+        }
+        left.append(canvas, status);
         panel.append(left, side);
         overlay.appendChild(panel);
         overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });

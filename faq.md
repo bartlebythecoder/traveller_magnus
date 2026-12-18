@@ -6,7 +6,35 @@ For a deep dive on routes specifically, see the [Route Manager Help Manual](help
 
 ---
 
+## Before you start: keep your Generation Seed
+
+**Settings → Generation → Generation Seed** is the starting point for everything the app makes up.
+The same seed always gives the same results, and a different seed gives different ones.
+
+**Once you've started a universe you like, don't change the seed.** The systems you've already
+generated keep their stars, worlds, UWPs and moons, because those are saved. But a lot of what you
+see isn't saved. It's worked out from the seed each time you look, so a new seed changes it:
+
+- **World images**, globes, flat maps and the bodies on the **System Sheet** all redraw, so every
+  world looks different
+- **Regional surface maps** show different terrain, and their landforms get different names
+- **Places** you've added stay at the same latitude and longitude, but the ground under them
+  changes, and they're marked **⚠** (see
+  [question 14](#one-of-my-places-has-turned-amber-))
+- A **world map you've changed** keeps your hexes, but the terrain around them is different (see
+  [question 23](#23-can-i-change-a-world-map))
+- **Systems you generate from then on**, and their names, no longer follow on from the old seed
+- **Exports** show the new images
+
+Since v0.20.0 the seed is saved in the map file, and **Load Map JSON** puts it back, so a saved
+map looks the same on any machine. A map saved before v0.20.0 has no seed in it and opens with
+whatever seed is in Settings, so keep the seed you made it with.
+
+---
+
 ## Contents
+
+- [Before you start: keep your Generation Seed](#before-you-start-keep-your-generation-seed)
 
 1. [How do I create systems one at a time?](#1-how-do-i-create-systems-one-at-a-time)
 2. [How do I create an entire sector at once?](#2-how-do-i-create-an-entire-sector-at-once)
@@ -29,7 +57,9 @@ For a deep dive on routes specifically, see the [Route Manager Help Manual](help
 19. [How do I change how the map looks?](#19-how-do-i-change-how-the-map-looks)
 20. [What happens to my trade codes when I expand a system?](#20-what-happens-to-my-trade-codes-when-i-expand-a-system)
 21. [Where can I send feedback?](#21-where-can-i-send-feedback)
-22. [Does the app track me?](#22-does-the-app-track-me)
+22. [How do I make a jump map?](#22-how-do-i-make-a-jump-map)
+23. [Can I change a world map?](#23-can-i-change-a-world-map)
+24. [Does the app track me?](#24-does-the-app-track-me)
 
 ---
 
@@ -357,7 +387,8 @@ Yes, in several formats depending on what the recipient needs.
 The subsector map image is always included.
 
 For a complete, lossless handoff, send the Map JSON. For anything that needs to work outside
-this app, send the .tsv (plus the .xml if routes matter).
+this app, send the .tsv (plus the .xml if routes matter). For a picture of one world's
+neighbourhood with jump counts, make a [jump map](#22-how-do-i-make-a-jump-map).
 
 ---
 
@@ -724,6 +755,12 @@ For a zoomed-in view of a patch of the surface rather than the whole globe, see
 [regional surface maps](#14-how-do-i-get-regional-surface-maps). You can also click a world in the
 orrery to see it as a rotating globe (see [Zooming down to a world](#zooming-down-to-a-world)).
 
+### Changing a world map
+
+**Edit Terrain (T5 Grid)**, on the globe view and the flat map, opens the world as a T5 world
+map. Choose a terrain symbol for any hex, click **Update World Image**, and the app draws a new
+world from your map. See [question 23](#23-can-i-change-a-world-map).
+
 ---
 
 ## 14. How do I get regional surface maps?
@@ -734,7 +771,9 @@ survey ID in the footer. The window is fixed at roughly 120–220 km across depe
 the world, so a sheet is always at the same regional scale.
 
 Like the world image, the terrain is derived from the world's UWP and the map seed, so the same
-world always produces the same landscape.
+world always produces the same landscape. Changes you've made to a world map (see
+[question 23](#23-can-i-change-a-world-map)) don't show on regional
+maps yet.
 
 ### Opening one
 
@@ -1038,7 +1077,8 @@ Set criteria in the accordion sections:
 Systems that don't match are hidden, and the footer shows how many match. **Clear** removes the
 filter. **Shift + F** hides the filter for a moment without losing it, then brings it back. The
 filter also decides which worlds the **Custom Network** route generator connects (see
-[question 12](#12-how-do-i-create-automated-routes)).
+[question 12](#12-how-do-i-create-automated-routes)), and a [jump map](#22-how-do-i-make-a-jump-map)
+treats a hidden world as an empty hex.
 
 ### Styling rules
 
@@ -1193,7 +1233,128 @@ Bug reports, questions and suggestions are welcome. You can find me on the forum
 
 ---
 
-## 22. Does the app track me?
+## 22. How do I make a jump map?
+
+A jump map is an image of the hexes around one world: how far each neighbour is, and how many
+jumps a ship with a given drive needs to reach it. Select **exactly one** hex (it can be empty)
+and right-click → **JUMP MAP…**. A preview window opens with the map centred on that hex.
+
+### The settings
+
+| Setting | What it does |
+|---|---|
+| **Distance (1–12)** | How many hexes out from the centre the map shows (default 4). |
+| **Jump (1–12)** | The drive rating used to count jumps (default 2). |
+| **Jump Numbers** | Puts the jump count on each world: the fewest jumps of up to that many parsecs from the centre. The centre shows **0**, and a world that can't be reached shows **—**. |
+| **World List** | Adds a panel listing each world on the map with its name, hex, UWP and jump count. |
+| **Radiating Highlight** | Shades the hexes in steps outward from the centre, **By Jumps** or **By Distance**, in a colour you pick (five presets or any colour), at an **Intensity** from 15 to 100%. **Ring Borders** outlines each step. |
+
+The preview updates as you change a setting. The app remembers your settings until you close the
+tab, but they aren't saved with the map.
+
+### How jumps are counted
+
+Jumps go from world to world and never stop in an empty hex, so a world beyond a gap wider than
+the drive rating is unreachable. The count uses the whole map, not just the part shown, so a
+route may leave the map and come back. A world the **Filter** hides counts as an empty hex; press
+**Shift + F** to show the hidden worlds again and they count as stepping stones too.
+
+### Looking and saving
+
+**Scroll** to zoom the preview, **drag** to pan, and **double-click** to see it at actual size.
+The header buttons zoom, fit the whole image, show it at 100% or maximise the window.
+**Download PNG** saves the image, named after the centre world, its hex, the jump rating and the
+distance (for example *Kidderminster_18_J_1226_J2_R4_jumpmap.png*). The image follows
+**White Background Mode** (see [question 19](#19-how-do-i-change-how-the-map-looks)). **Esc**
+closes the window. While it's open, the map's keyboard shortcuts do nothing.
+
+---
+
+## 23. Can I change a world map?
+
+Yes. If you don't like the world the app drew, or you need a particular world for your campaign,
+you can redesign it. The world is laid out as the classic Traveller 5 world map: 20 triangles of
+hexes, each showing one T5 terrain symbol (Ocean, Mountain, Desert, Icecap and so on). Choose a
+symbol for any hex you want to change, then click **Update World Image**, and the app draws a new
+world that follows your map. Hexes you didn't change keep the terrain they had.
+
+### Opening the world map
+
+Open a world's image (**Ctrl + Click** → **◎ VIEW WORLD IMAGE**, or a body's image button in the
+**System** accordion; see [question 13](#13-how-do-i-get-world-images)) and click **Edit Terrain
+(T5 Grid)**. The flat map (**Open Map**) has the same button. It works for a world built by any
+edition.
+
+The map opens showing the world as the app drew it, turned into T5 symbols, so you start from what
+you can already see. Bigger worlds get more hexes: each triangle's edge is as many hexes as the
+world's Size, from 1 to 16. The header shows the world's Size, the triangle edge (**N**) and how
+many hexes you've changed.
+
+### The symbols
+
+| Group | Symbols |
+|---|---|
+| Water | Ocean Depth, Ocean, Islands |
+| Land | Clear, Woods, Rough, Mountain |
+| Climate | Desert, Icecap |
+| Special | Crater, Volcano |
+
+Each symbol button also shows its T5 code. Hover a hex to see its ID, latitude and longitude, and
+symbol.
+
+### Changing hexes
+
+- **Pick a symbol**, then **click** a hex to give it that symbol, or **drag** across several.
+  **1 Hex** changes one hex at a time; **7-Hex Brush** changes a hex and its six neighbours.
+- **Eyedropper**, or **right-click** a hex, picks up that hex's symbol.
+- **Fill All** gives every hex the selected symbol (you're asked first), a quick start for a
+  water world or a desert world. **Reset All** puts every hex back the way the app drew it.
+- **Undo** / **Redo** (**Ctrl + Z** / **Ctrl + Y**) step through your changes.
+- **Scroll** or **−** / **+** to zoom, and **middle-drag** or **Space + drag** to pan. The **100%**
+  button resets the view.
+- On a world tidally locked to its star, **Show Baked / Twilight / Frozen Zones** tints the map
+  to show where those zones fall.
+
+### Making the new world
+
+**Update World Image** saves your map and redraws the world from it. Your changes blend into the
+terrain around them, so a mountain hex becomes a mountain range rather than a hexagon, and
+everything you didn't change stays exactly as it was. The new world appears wherever that world
+is shown: its world image, the flat maps, the globe you zoom to from the orrery, the System Sheet
+and the world images in **Export Wiki**. Other worlds don't change.
+
+**Cancel** throws away the changes you made since opening the map. **Esc** does too, but asks
+first if there are changes you haven't applied. While the map is open, the main map's keyboard
+shortcuts do nothing.
+
+> **Regional surface maps don't show your changes yet.** A regional map of a changed world (see
+> [question 14](#14-how-do-i-get-regional-surface-maps)) still shows the app's own terrain, and
+> says so in a note above the sheet.
+
+### What happens to your changes later
+
+- **They're saved with the map**, in the JSON file and the browser's autosave.
+- **Ctrl + Z on the main map doesn't undo them.** Once you've clicked **Update World Image**,
+  pressing Ctrl + Z on the hex map leaves your world map as it is. To undo changes, open the world
+  map again, change the hexes back (or click **Reset All**), and click **Update World Image**.
+  And if you set a hex empty or regenerate it by mistake, Ctrl + Z brings the world back with your
+  changed map still on it.
+- **Renaming a world in Edit System** keeps its changes. **Deleting a world** in Edit System
+  deletes them.
+- **Regenerating a system deletes its changes**, because the worlds that come back are new ones,
+  even if they reuse the old names. A system that comes back identical (the same seed) keeps
+  them, and so does **EXPAND SOCIOECONOMIC**. **Ctrl + Z** brings the old system back with its
+  changes.
+- **A change of Size** keeps the map your changes were made on.
+- **If the map's Generation Seed or World Look changes**, the terrain around your changes is
+  different, and an amber warning shows when you open the world map. Your changed hexes are kept;
+  click **Update World Image** to apply them again.
+
+To go back to the world the app drew, click **Reset All** and then **Update World Image**.
+
+---
+
+## 24. Does the app track me?
 
 No. The live web app (the [GitHub Pages site](https://bartlebythecoder.github.io/traveller_magnus/hex_map.html)) sends an anonymous count each time the page loads, and each time you start a
 generation from the right-click menu or a generation shortcut, recording only which edition and

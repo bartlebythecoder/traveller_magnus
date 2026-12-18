@@ -3177,6 +3177,74 @@ const SystemEditor = (() => {
         }
     }
 
+    // Painted terrain (state.terrainEdits) is stored under the body's name, so a
+    // rename in this editor left it under the old name, where no world could
+    // find it. Sean, 2026-12-15: the painting moves with the world. Bodies and
+    // moons are matched by _id between the copy taken when the editor opened
+    // and the working copy being saved. Renames are applied together, so two
+    // worlds swapping names swap their painting. A blank new name keeps the
+    // saved name, so nothing moves; a target that is not a body of the saved
+    // system, or that already holds another world's painting, is left alone.
+    function _moveTerrainEditsOnRename(hexId) {
+        if (!_originalCopy || !_workingCopy || typeof hexStates === 'undefined') return;
+        const st = hexStates.get(hexId);
+        if (!st || !st.terrainEdits || typeof st.terrainEdits !== 'object') return;
+        const keyOf = n => (window.TerrainEdits && typeof TerrainEdits.bodyNameOf === 'function')
+            ? TerrainEdits.bodyNameOf(n) : String(n || '').trim();
+        const namesById = wc => {
+            const m = new Map();
+            (wc.bodies || []).forEach(b => {
+                if (b && b._id != null) m.set(b._id, b.name);
+                (b && b.moons || []).forEach(x => { if (x && x._id != null) m.set(x._id, x.name); });
+            });
+            return m;
+        };
+        const before = namesById(_originalCopy);
+        const after  = namesById(_workingCopy);
+        const moves  = new Map();   // old key -> new key
+        before.forEach((oldName, id) => {
+            const newName = after.get(id);
+            if (!oldName || !newName || !String(newName).trim()) return;
+            const from = keyOf(oldName), to = keyOf(newName);
+            if (from !== to && Object.prototype.hasOwnProperty.call(st.terrainEdits, from)) moves.set(from, to);
+        });
+        if (moves.size === 0) return;
+
+        // Only move onto a body the saved system really has.
+        let saved = null;
+        try {
+            const n = (typeof SystemViewer !== 'undefined') ? SystemViewer.normalizeSystem(st) : null;
+            if (n) {
+                saved = new Set();
+                const walk = l => (l || []).forEach(w => { if (w) { saved.add(keyOf(w.name)); walk(w.moons); } });
+                walk(n.worlds);
+            }
+        } catch (e) { saved = null; }
+
+        const old = st.terrainEdits;
+        const has = k => Object.prototype.hasOwnProperty.call(old, k);
+        // A move is kept when its target is a saved body and is free: nobody's
+        // painting is there, or the painting there is itself moving away.
+        // Dropping one move can block another, so settle until nothing changes.
+        const accepted = new Map([...moves].filter(([, to]) => !saved || saved.has(to)));
+        for (let changed = true; changed; ) {
+            changed = false;
+            for (const [from, to] of accepted) {
+                if (has(to) && !accepted.has(to)) { accepted.delete(from); changed = true; }
+            }
+        }
+        if (accepted.size === 0) return;
+        const out = {};
+        Object.keys(old).forEach(k => { if (!accepted.has(k)) out[k] = old[k]; });
+        accepted.forEach((to, from) => { out[to] = old[from]; });
+        const movedFrom = new Set(accepted.keys());
+        st.terrainEdits = out;
+        if (typeof writeLogLine === 'function' && window.isLoggingEnabled) {
+            movedFrom.forEach(from => writeLogLine(`Terrain edits moved: "${from}" -> "${moves.get(from)}"`));
+        }
+        try { if (window.dbManager && typeof window.dbManager.saveHexes === 'function') window.dbManager.saveHexes([hexId]); } catch (e) { /* best effort */ }
+    }
+
     function _fillAndSave() {
         if (!_workingCopy) return;
         const hexId = _workingCopy.hexId;
@@ -3196,6 +3264,8 @@ const SystemEditor = (() => {
 
         const result = _generateAndCommit('Fill & Save');
         if (!result) return;
+        _moveTerrainEditsOnRename(hexId);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans({ existenceOnly: true });   // worlds deleted: drop their painting
 
         // AoW age-conflict gate (design decision 2, see directives/project_manifest.md OW-9):
         // aow_seed_bridge.js's reconcileSystemAge sets sys.ageConflict when manually-chosen

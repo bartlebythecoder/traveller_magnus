@@ -16,7 +16,7 @@
 //     regional map at the pressed point; Escape closes.
 //
 // Run from the repo root:  node utilities/approach_viewer_check.js
-// Loads sectors/solo_6.json (v0.18.3) and sectors/solo_6_2026_05_31.json
+// Loads sectors/solo_6_2026_11_15.json (v0.18.3) and sectors/solo_6_2026_05_31.json
 // (v0.13.3). About two minutes.
 // ---------------------------------------------------------------------------
 const path = require('path');
@@ -24,7 +24,7 @@ const REPO = path.resolve(__dirname, '..');
 const { chromium } = require(path.join(REPO, 'node_modules', 'playwright'));
 const APP_URL = 'file:///' + path.join(REPO, 'hex_map.html').split(path.sep).join('/');
 const MAPS = [
-    { file: path.join(REPO, 'sectors', 'solo_6.json'),            hex: '18-A-0103', renderer: true },
+    { file: path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),            hex: '18-A-0103', renderer: true },
     { file: path.join(REPO, 'sectors', 'solo_6_2026_05_31.json'), hex: '18-B-1107' },
 ];
 

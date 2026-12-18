@@ -465,7 +465,7 @@ const SystemSheet = (function () {
                 //    regional sheets so all three draw the same planet.
                 const seed = PlanetRenderer.imageSeed(hexId, world, seedFallback);
                 const rd = (window.ExportCore && ExportCore.rendererData)
-                    ? ExportCore.rendererData(world) : world;
+                    ? ExportCore.rendererData(world, hexId) : world;
                 PlanetRenderer.renderApproachFrame(off, rd, seed, 0);
             }
         } catch (e) {

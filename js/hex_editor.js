@@ -2250,6 +2250,9 @@ function openBodyImagePanel(worldData, label, seedFallback) {
         display: 'block',
     });
 
+    const _bodyName = window.TerrainEdits ? TerrainEdits.bodyNameOf(worldData) : (worldData.name || 'Unnamed');
+    if (window.TerrainEdits) worldData.terrainEdits = TerrainEdits.load(editingHexId, _bodyName);
+
     const openMapBtn = document.createElement('button');
     openMapBtn.textContent = 'Open Map';
     Object.assign(openMapBtn.style, {
@@ -2260,8 +2263,39 @@ function openBodyImagePanel(worldData, label, seedFallback) {
     });
     openMapBtn.addEventListener('click', () => {
         panel.remove();
-        openFlatMapPanel(worldData, _seed, label, editingHexId);
+        openFlatMapPanel(worldData, _seed, label, editingHexId, _bodyName);
     });
+
+    const btnRow = document.createElement('div');
+    Object.assign(btnRow.style, { display: 'flex', gap: '10px' });
+    btnRow.appendChild(openMapBtn);
+
+    if (window.WorldHexEditor && window.TerrainEdits) {
+        const editGridBtn = document.createElement('button');
+        editGridBtn.id = 'btn-edit-t5-grid';
+        editGridBtn.textContent = 'Edit Terrain (T5 Grid)';
+        Object.assign(editGridBtn.style, {
+            marginTop: '14px', padding: '6px 18px',
+            background: 'transparent', border: '1px solid #45a29e',
+            color: '#66fcf1', cursor: 'pointer',
+            fontFamily: 'inherit', fontSize: '12px',
+        });
+        editGridBtn.addEventListener('click', () => {
+            WorldHexEditor.open({
+                hexId: editingHexId,
+                bodyName: _bodyName,
+                worldData,
+                seed: _seed,
+                titleText: label,
+                onApply: () => {
+                    worldData.terrainEdits = TerrainEdits.load(editingHexId, _bodyName);
+                    PlanetRenderer.renderPlanetHemispheres(canvas, worldData, _seed);
+                    places.refresh(true);
+                },
+            });
+        });
+        btnRow.appendChild(editGridBtn);
+    }
 
     const closeBtn = document.createElement('button');
     closeBtn.textContent = 'Close';
@@ -2273,10 +2307,7 @@ function openBodyImagePanel(worldData, label, seedFallback) {
     });
     closeBtn.addEventListener('click', () => panel.remove());
     panel.addEventListener('click', e => { if (e.target === panel) panel.remove(); });
-
-    const btnRow = document.createElement('div');
-    Object.assign(btnRow.style, { display: 'flex', gap: '10px' });
-    btnRow.append(openMapBtn, closeBtn);
+    btnRow.appendChild(closeBtn);
 
     const places = _worldPlacesLayer(panel, canvas, editingHexId, worldData.name,
         () => ({ proj: 'globe', x: 0, y: 0, w: canvas.width, h: canvas.height }));
@@ -2369,6 +2400,9 @@ function openWorldImagePanel() {
         display: 'block',
     });
 
+    const _bodyName = window.TerrainEdits ? TerrainEdits.bodyNameOf(_seedBody) : (worldData.name || 'Unnamed');
+    if (window.TerrainEdits) worldData.terrainEdits = TerrainEdits.load(editingHexId, _bodyName);
+
     const openMapBtn = document.createElement('button');
     openMapBtn.textContent = 'Open Map';
     Object.assign(openMapBtn.style, {
@@ -2379,8 +2413,39 @@ function openWorldImagePanel() {
     });
     openMapBtn.addEventListener('click', () => {
         panel.remove();
-        openFlatMapPanel(worldData, _seed, worldName + '  ·  ' + editingHexId, editingHexId);
+        openFlatMapPanel(worldData, _seed, worldName + '  ·  ' + editingHexId, editingHexId, _bodyName);
     });
+
+    const btnRow = document.createElement('div');
+    Object.assign(btnRow.style, { display: 'flex', gap: '10px' });
+    btnRow.appendChild(openMapBtn);
+
+    if (window.WorldHexEditor && window.TerrainEdits) {
+        const editGridBtn = document.createElement('button');
+        editGridBtn.id = 'btn-edit-t5-grid';
+        editGridBtn.textContent = 'Edit Terrain (T5 Grid)';
+        Object.assign(editGridBtn.style, {
+            marginTop: '14px', padding: '6px 18px',
+            background: 'transparent', border: '1px solid #45a29e',
+            color: '#66fcf1', cursor: 'pointer',
+            fontFamily: 'inherit', fontSize: '12px',
+        });
+        editGridBtn.addEventListener('click', () => {
+            WorldHexEditor.open({
+                hexId: editingHexId,
+                bodyName: _bodyName,
+                worldData,
+                seed: _seed,
+                titleText: worldName + '  ·  ' + editingHexId,
+                onApply: () => {
+                    worldData.terrainEdits = TerrainEdits.load(editingHexId, _bodyName);
+                    PlanetRenderer.renderPlanetHemispheres(canvas, worldData, _seed);
+                    places.refresh(true);
+                },
+            });
+        });
+        btnRow.appendChild(editGridBtn);
+    }
 
     const closeBtn = document.createElement('button');
     closeBtn.textContent = 'Close';
@@ -2392,10 +2457,7 @@ function openWorldImagePanel() {
     });
     closeBtn.addEventListener('click', () => panel.remove());
     panel.addEventListener('click', e => { if (e.target === panel) panel.remove(); });
-
-    const btnRow = document.createElement('div');
-    Object.assign(btnRow.style, { display: 'flex', gap: '10px' });
-    btnRow.append(openMapBtn, closeBtn);
+    btnRow.appendChild(closeBtn);
 
     const places = _worldPlacesLayer(panel, canvas, editingHexId, worldData.name,
         () => ({ proj: 'globe', x: 0, y: 0, w: canvas.width, h: canvas.height }));
@@ -2411,7 +2473,11 @@ function openWorldImagePanel() {
 // both callers compute it so the flat map matches the globe it opened from.
 // `hexLabel` is the bare hex id, kept separate because it is printed in the
 // map header where a seed string would be meaningless.
-function openFlatMapPanel(worldData, seed, titleText, hexLabel) {
+function openFlatMapPanel(worldData, seed, titleText, hexLabel, bodyName) {
+    const _bodyName = bodyName || (window.TerrainEdits ? TerrainEdits.bodyNameOf(worldData) : (worldData.name || 'Unnamed'));
+    if (window.TerrainEdits && hexLabel) {
+        worldData.terrainEdits = TerrainEdits.load(hexLabel, _bodyName);
+    }
     const existing = document.getElementById('world-image-panel');
     if (existing) existing.remove();
 
@@ -2480,25 +2546,53 @@ function openFlatMapPanel(worldData, seed, titleText, hexLabel) {
         projRow.appendChild(btn);
     });
 
-    // ── Regional surface maps (v0.18) ─────────────────────────────────────────
-    // Zooms into a patch of this world's surface. All of its UI lives in
-    // terrain_panel.js; this is the only hook. Guarded so the app still works
-    // if the terrain modules are absent.
+    // ── T5 World Grid Editor (WH3) + Regional surface maps (v0.18) ───────────
+    const rightBtnGroup = document.createElement('div');
+    Object.assign(rightBtnGroup.style, { display: 'flex', gap: '6px', marginLeft: 'auto' });
+
+    if (window.WorldHexEditor && window.TerrainEdits && hexLabel) {
+        const editGridBtn = document.createElement('button');
+        editGridBtn.id = 'btn-edit-t5-grid';
+        editGridBtn.textContent = 'Edit Terrain (T5 Grid)';
+        Object.assign(editGridBtn.style, projBtnStyle);
+        editGridBtn.addEventListener('mouseenter', () => {
+            editGridBtn.style.borderColor = '#66fcf1'; editGridBtn.style.color = '#66fcf1';
+        });
+        editGridBtn.addEventListener('mouseleave', () => {
+            Object.assign(editGridBtn.style, projBtnStyle);
+        });
+        editGridBtn.addEventListener('click', () => {
+            WorldHexEditor.open({
+                hexId: hexLabel,
+                bodyName: _bodyName,
+                worldData,
+                seed,
+                titleText,
+                onApply: () => {
+                    worldData.terrainEdits = TerrainEdits.load(hexLabel, _bodyName);
+                    _doRender();
+                },
+            });
+        });
+        rightBtnGroup.appendChild(editGridBtn);
+    }
+
     if (window.TerrainPanel) {
         const regionalBtn = document.createElement('button');
         regionalBtn.textContent = 'Regional Maps \u2192';
-        Object.assign(regionalBtn.style, projBtnStyle, { marginLeft: 'auto' });
+        Object.assign(regionalBtn.style, projBtnStyle);
         regionalBtn.addEventListener('mouseenter', () => {
             regionalBtn.style.borderColor = '#66fcf1'; regionalBtn.style.color = '#66fcf1';
         });
         regionalBtn.addEventListener('mouseleave', () => {
-            Object.assign(regionalBtn.style, projBtnStyle, { marginLeft: 'auto' });
+            Object.assign(regionalBtn.style, projBtnStyle);
         });
         regionalBtn.addEventListener('click', () => {
             TerrainPanel.open(worldData, seed, titleText, hexLabel);
         });
-        projRow.appendChild(regionalBtn);
+        rightBtnGroup.appendChild(regionalBtn);
     }
+    if (rightBtnGroup.childNodes.length > 0) projRow.appendChild(rightBtnGroup);
 
     // ── Render + header helper ────────────────────────────────────────────────
     // Renders the terrain for the current projection then repaints the header

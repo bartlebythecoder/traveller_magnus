@@ -23,7 +23,7 @@ const { chromium } = require(path.join(REPO, 'node_modules', 'playwright'));
 const APP_URL = 'http://localhost:8765/hex_map.html';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'life-'));
 const F = {
-    solo6: path.join(REPO, 'sectors', 'solo_6.json'),                  // v0.18.3
+    solo6: path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),                  // v0.18.3
     v0133: path.join(REPO, 'sectors', 'solo_6_2026_05_31.json'),       // v0.13.3
 };
 

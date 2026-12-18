@@ -3,7 +3,7 @@
 Anonymous counts for the live app: one per page load, and one per generation started from the
 right-click menu or a generation shortcut, named after the menu item (for example
 `full-mgt2e-bu`). The Worker stores only the UTC date, the name and a total. The privacy note
-users see is `faq.md` question 22.
+users see is `faq.md` question 24.
 
 The app side is `countUsage()` in `js/core.js` (it sends only from `bartlebythecoder.github.io`,
 so local copies and the Netlify test copy send nothing, and it honours Do Not Track and Global

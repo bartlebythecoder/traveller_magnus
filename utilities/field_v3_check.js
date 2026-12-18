@@ -11,7 +11,7 @@
 // EXPECTED to disagree (that is the bug), which is what proves this check
 // can fail.
 //
-// Then the manifest's own example: Tutin (18-J-1624, sectors/solo_6.json,
+// Then the manifest's own example: Tutin (18-J-1624, sectors/solo_6_2026_11_15.json,
 // master seed TravellerMagnus) at 0°N 4°E is sea on the globe (0.21; sea
 // level 0.40) and land on the v2 sheet (0.67). On v3 it must be sea.
 //
@@ -24,7 +24,7 @@ const { boot, HELPERS } = require('./regional_baseline.js');
 
 const BASE_MAP = path.join(REPO, 'sectors', 'regional_v2_baseline.json');
 const BASE_HASHES = path.join(REPO, 'utilities', 'regional_v2_baseline_hashes.json');
-const SOLO6 = path.join(REPO, 'sectors', 'solo_6.json');
+const SOLO6 = path.join(REPO, 'sectors', 'solo_6_2026_11_15.json');
 
 async function loadMap(page, file) {
     await page.evaluate(() => hexStates.clear());

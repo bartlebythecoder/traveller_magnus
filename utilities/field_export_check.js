@@ -19,7 +19,7 @@
 //      is byte-identical to step 2.
 //   4. Forced back to v2 (WorldLooks.set): the export is byte-identical to step 1's
 //      and the bare sheets to the baseline again.
-//   5. A full-size older save with no terrainFieldVersion key (solo_6.json with
+//   5. A full-size older save with no terrainFieldVersion key (solo_6_2026_11_15.json with
 //      the key removed, standing in for a pre-v0.18 save) loads as 1, the
 //      picker on v1 with its upgrade line, with no page errors.
 // Every exported page's <img> must resolve to a file in the ZIP.
@@ -292,16 +292,16 @@ const check = (label, ok, detail) => results.push({ label, ok, detail });
     console.log('step 4 done');
 
     // ── 5. A full-size save with no field-version key ───────────────────────
-    const solo = JSON.parse(fs.readFileSync(path.join(REPO, 'sectors', 'solo_6.json'), 'utf8'));
+    const solo = JSON.parse(fs.readFileSync(path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'), 'utf8'));
     delete solo.settings.terrainFieldVersion;
     const nokey = path.join(tmp, 'solo_6_nokey.json');
     fs.writeFileSync(nokey, JSON.stringify(solo));
     const before = page._errors.length;
     await load(nokey);
     s = await state();
-    check('solo_6.json without terrainFieldVersion loads as 1: picker on v1 with the upgrade line',
+    check('solo_6_2026_11_15.json without terrainFieldVersion loads as 1: picker on v1 with the upgrade line',
           s.fv === 1 && s.look === '1' && s.upgrade, s);
-    check('solo_6.json without the key loads with no page errors', page._errors.length === before,
+    check('solo_6_2026_11_15.json without the key loads with no page errors', page._errors.length === before,
           page._errors.slice(before, before + 3));
 
     check('no page errors', page._errors.length === 0, page._errors.slice(0, 3));

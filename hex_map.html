@@ -91,6 +91,7 @@
     <!-- Modular JavaScript Input Handling -->
     <script src="js/input_init.js" defer></script>
     <script src="js/gif_encoder.js" defer></script>
+    <script src="js/star_path.js" defer></script>
     <script src="js/system_viewer.js" defer></script>
     <script src="js/mgt2e_editor_adapter.js" defer></script>
     <script src="js/ct_editor_adapter.js" defer></script>
@@ -997,9 +998,9 @@
     <div id="splash-screen">
         <div class="splash-content">
             <h1>Bartleby the Coder's:<br><span class="highlight">As Above<br> So Below</span></h1>
-            <div class="splash-banner">Edit World Images</div>
+            <div class="splash-banner">New: Interplanetary Distances</div>
             <p class="splash-subtitle">High-Fidelity Star System Generator</p>
-            <div class="splash-version">v0.22.0</div>
+            <div class="splash-version">v0.23.0</div>
 
             <div id="splash-shortcuts">
                 <h3>Controls & Shortcuts</h3>
@@ -1022,6 +1023,7 @@
                     <div class="shortcut-item"><strong>B Key</strong><span>Open Border Manager</span></div>
                     <div class="shortcut-item"><strong>G Key</strong><span>Open Region Manager</span></div>
                     <div class="shortcut-item"><strong>D Key</strong><span>Open Player Disclosure</span></div>
+                    <div class="shortcut-item"><strong>D Key (orrery)</strong><span>Show / Hide Distances</span></div>
                     <div class="shortcut-item"><strong>L Key</strong><span>Show / Hide Map Legend</span></div>
                     <div class="shortcut-item"><strong>Escape</strong><span>Cancel / Close All</span></div>
                     <div class="shortcut-item"><strong>Ctrl + Delete</strong><span>Clear Canvas</span></div>
@@ -1581,7 +1583,7 @@
             <div>
                 <label for="neighbourhood-sector-select"
                     style="display:block; color:#66fcf1; font-size:0.8rem; margin-bottom:6px;
-                           text-transform:uppercase; letter-spacing:0.05em;">Centre Sector</label>
+                           text-transform:uppercase; letter-spacing:0.05em;">Center Sector</label>
                 <select id="neighbourhood-sector-select"
                     style="width:100%; padding:6px; background:#0d1117; color:#c5c6c7;
                            border:1px solid #45a29e; border-radius:4px; font-size:0.85rem;"></select>
@@ -1772,7 +1774,7 @@
         </div>
         <div
             style="text-align: center; border-bottom: 1px solid rgba(69, 162, 158, 0.3); padding-bottom: 10px; margin-bottom: 20px;">
-            <p style="margin: 5px 0; color: #c5c6c7; font-size: 14px;">Version: <span id="app-version">v0.22.0</span>
+            <p style="margin: 5px 0; color: #c5c6c7; font-size: 14px;">Version: <span id="app-version">v0.23.0</span>
             </p>
             <!-- The published FAQ: GitHub Pages renders faq.md as faq.html. A relative
                  link would 404 on a local server, which serves only the raw .md. -->
@@ -1816,6 +1818,7 @@
                     <strong>B Key</strong><span>Open Border Manager</span>
                     <strong>G Key</strong><span>Open Region Manager</span>
                     <strong>D Key</strong><span>Open Player Disclosure</span>
+                    <strong>D Key (orrery)</strong><span>Show / Hide Distances</span>
                     <strong>L Key</strong><span>Show / Hide Map Legend</span>
                 </div>
             </div>

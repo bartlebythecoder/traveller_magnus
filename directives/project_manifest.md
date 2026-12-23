@@ -30,8 +30,10 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.21.1** (dated 2026-12-13; banner unchanged, "Updated World
-Images"). `APP_VERSION`, README header, splash and help screen all say v0.21.1. Changelog and
+**Version:** **v0.23.0** (dated 2026-12-23, not yet committed; banner "New: Interplanetary Distances"): the orrery Distances window,
+changelog item 1, uncommitted (§0.0.D open item 15). Version strings match everywhere. Before it, v0.22.0
+(2026-12-18) and **v0.21.1** (dated 2026-12-13; banner "Updated World
+Images"). Changelog and
 README `### [v0.21.1] - 2026-12-13`, items 1–41, identical. **All v0.21.1 work is uncommitted**
 (Sean commits by hand; ask him what is committed). **System Editor test plan (Sections A–F) is
 100% complete** (`directives/system_editor_test_plan.md`, §0.0 below).
@@ -67,7 +69,7 @@ orrery zoom fixes, items 1–41. Its rulings are in §0.0.D "v0.21.1" and still 
 never run git). It holds the T5 World Hex Editor ("Edit Terrain (T5 Grid)"; spec and rulings D1–D10
 in `directives/world_hex_editor_spec.md`), the Jump Map (`js/jump_map.js`), the linear orrery fix and
 the browser zoom fix: `changelog.md` / `README.md` "[v0.22.0] - 2026-12-18" items 1–4 (identical
-copies). Version strings are already v0.22.0 everywhere (`core.js`, README header, splash, help).
+copies). (The version strings have since moved on to v0.23.0.)
 
 **Where v0.22.0 stands (2026-12-18):**
 * The v0.22.0 test plan (`directives/v0220_test_plan.md`) has been run and **every finding is fixed
@@ -84,7 +86,9 @@ copies). Version strings are already v0.22.0 everywhere (`core.js`, README heade
 * **Solo Six preset replaced (Sean, 2026-12-15):** `sectors/solo_6.json` + `js/solo_6_data.js` are now
   v0.22.0. The v0.18.3 old save is `sectors/solo_6_2026_11_15.json`; never use `solo_6.json` as an old save.
 
-**NEXT STEP FOR A FRESH CHAT: ask Sean what's next.** Nothing is in flight. Candidates, none
+**NEXT STEP FOR A FRESH CHAT: ask Sean what's next.** v0.23.0 (the
+orrery Distances window, item 15) is dated 2026-12-23: item 15 is
+built and uncommitted; `v0220_export_check` was not run on it (Sean chose to skip it, 2026-12-23). Candidates, none
 scheduled (OPEN ITEMS in §0.0.D): 12 (MgT2E anomalous worlds to the WBH; two questions for Sean
 first), 13 (T5 moons sharing an orbit letter, orrery only), 14 (CT/T5 `↻` in Edit System), and later
 World Hex Editor phases (regional maps follow the edits, a standalone T5 hex export, the Navigator port).
@@ -2117,6 +2121,25 @@ for canonical OTU systems as ordinary **T5** systems.
     `orbits[].contents` / `capturedPlanets[]` / `star.nestedSystem` and T5's
     `stars[].orbits[].contents` / `mainworldUWP` shapes, preserving hand-set `_manualFields` on the
     target and restoring every other body unchanged.
+15. [x] **Orrery Distances window. BUILT 2026-12-23 (Sean: "Build it"), v0.23.0 changelog item 1,
+    uncommitted.** The **Distances** button or **D** in the orrery opens a window: one
+    "From" world, live Mkm to every other world at the orrery's date.
+    * **Ruling (Sean, 2026-12-22): how close a path may pass to a star is user configurable, 1 to
+      100 star diameters, default 10** (from the star's centre, like the 100D limit). Kept in
+      localStorage `traveller_orrery_star_clearance`, never in the map file.
+    * **As built:** `js/star_path.js` (pure geometry: exact shortest path round any number of
+      circles, overlapping or not); the window is in `js/system_viewer.js`. Positions use true AU
+      and `_worldAngle` / `_starAngle`, which the drawing now uses too; never screen positions.
+      A world inside a circle shrinks that circle to its own distance. "No clear path" is real but
+      rare: a world walled in by several stars' circles (solo_6 18-A-0405 at 100 diameters).
+    * Off for RTT (invented AU). Ordinary belts are left out; a belt mainworld, or a companion at a
+      stand-in distance (CT "Close"), shows "~". Moons count at their planet.
+    * AoW star size reaches the viewer as `radiusAU`, not `diam`, so the System Sheet doesn't change.
+    * On the map, D still opens Player Disclosure; the orrery catches the key first.
+    * **Units are explained in the window** (`#sv-dist-units`: Mkm, centre to centre, 1 AU in Mkm) and
+      under Distances in `faq.md` (Sean asked, 2026-12-23). Keep both in step if a unit changes.
+    * **Checks:** `node utilities/star_path_check.js`, `node utilities/orrery_distances_check.js`
+      (about a minute each).
 
 #### v0.18.3 — RULINGS AND AS-BUILT (Sean, 2026-11-14)
 

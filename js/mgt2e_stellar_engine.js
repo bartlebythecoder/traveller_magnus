@@ -1110,7 +1110,7 @@
         // the baseline it anchors to is moved to the HZ centre once Method 4 has made its rolls.
         const _earthlike = (mainworldBase != null && typeof expandEarthlike === 'function') ? expandEarthlike() : null;
         const useMethod4 = mainworldBase != null && (isMainworldInHZ(mainworldBase) || !!_earthlike);
-        if (_earthlike) tResult('Earth-like (Ea)', 'mainworld steered to the habitable-zone centre', 'Expand dialog');
+        if (_earthlike) tResult('Earth-like (Ea)', 'mainworld steered to the habitable-zone center', 'Expand dialog');
         tSection('Baseline Orbit Calculation');
 
         let baselineOrbit;
@@ -1428,7 +1428,7 @@
 
                 // Guard: Close stars with small orbitId produce outermost ≤ 0 — no centred orbits possible
                 if (outermost <= secMao) {
-                    tResult(`${hostStar.role} Orbital Space`, `None — outermost (${outermost.toFixed(2)}) ≤ MAO (${secMao.toFixed(2)}). Secondary too close to primary for centred orbits.`, 'WBH: Centred Orbits');
+                    tResult(`${hostStar.role} Orbital Space`, `None — outermost (${outermost.toFixed(2)}) ≤ MAO (${secMao.toFixed(2)}). Secondary too close to primary for centered orbits.`, 'WBH: Centered Orbits');
                     continue;
                 }
 

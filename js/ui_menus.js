@@ -1616,7 +1616,7 @@ function askExpandTradeCodeMode(edition, items, note = '') {
         const eaHtml = eaItems.length === 0 ? '' : `
             <div id="expand-ea-section" style="border-top:1px solid #2a3a3a; padding-top:10px; display:flex; flex-direction:column; gap:8px;">
                 <div style="color:#66fcf1; font-size:0.88rem;">Earth-like worlds (Ea): ${eaItems.length} hex(es)</div>
-                <div style="color:#8b9398; font-size:0.76rem;">Ea mainworlds are placed at the centre of the habitable zone, and every one in this batch gets the life profile below. The Ea code is always kept.</div>
+                <div style="color:#8b9398; font-size:0.76rem;">Ea mainworlds are placed at the center of the habitable zone, and every one in this batch gets the life profile below. The Ea code is always kept.</div>
                 <label style="color:#c5c6c7; font-size:0.84rem; display:flex; gap:8px; align-items:center;">
                     Life profile
                     <input id="expand-ea-life" type="text" maxlength="4" spellcheck="false" placeholder="XXXX" value="${esc(lastEa.lifeProfile || '')}"

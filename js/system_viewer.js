@@ -376,6 +376,26 @@ const SystemViewer = (() => {
         return _keplerYears(w.au || 1, starMass || 1);
     }
 
+    // Where the orrery's date puts a star or world on its orbit. One definition,
+    // shared by the drawing and the Distances window so they can never disagree.
+    // `wIdx`: the world's index in the non-Empty world list.
+    function _elapsedYears() {
+        return _gameYear + (_gameDay - 1) / 365.25;
+    }
+
+    function _worldAngle(w, wIdx, starMass, elapsed_years) {
+        const period = _worldPeriodYears(w, starMass);
+        const epoch  = _hashEpoch(_hexId + ':world:' + wIdx);
+        return epoch + (2 * Math.PI / period) * elapsed_years;
+    }
+
+    function _starAngle(s, sIdx, elapsed_years) {
+        const parentMass = ((_sys.stars || [])[s.parentStarIdx ?? 0] || {}).mass || 1;
+        const period     = s.periodYears || _keplerYears(Math.max(_starCompanionAU(s), 0.05), parentMass);
+        const epoch      = _hashEpoch(_hexId + ':star:' + sIdx);
+        return epoch + (2 * Math.PI / period) * elapsed_years;
+    }
+
     // Period in years for a moon.  Uses periodHrs if stored; otherwise derives
     // from pd (planetary diameters from parent centre) via Kepler in SI units.
     function _moonPeriodYears(m, parentWorld) {
@@ -524,13 +544,14 @@ const SystemViewer = (() => {
             // Mirrors the equivalent read-side fallback in system_editor.js's
             // _buildWorkingCopyFromState (orbitAU derivation for CT/RTT stars).
             let orbitAU = null;
+            let orbitStandIn = false;   // separation is a word or missing: orbitAU is only for drawing
             if (i > 0) {
                 if (typeof s.orbit === 'number') orbitAU = _orbitToAU(s.orbit);
                 else if (s.distAU)               orbitAU = s.distAU;
-                else if (s.orbit === 'Close')     orbitAU = 0.05;
+                else if (s.orbit === 'Close')     { orbitAU = 0.05; orbitStandIn = true; }
                 else if (s.orbitAU != null)       orbitAU = s.orbitAU;
                 else if (s.orbitId != null)       orbitAU = _orbitToAU(s.orbitId);
-                else                              orbitAU = 10;
+                else                            { orbitAU = 10; orbitStandIn = true; }
             }
             return {
                 name:           s.name || `${s.type}${s.decimal ?? ''} ${s.size}`,
@@ -546,6 +567,7 @@ const SystemViewer = (() => {
                 separation:     i > 0 ? (typeof s.orbit === 'string' ? s.orbit : null) : null,
                 orbitId:        typeof s.orbit === 'number' ? s.orbit : null,
                 orbitAU,
+                orbitStandIn,
                 parentStarIdx:  s.parentStarIdx ?? 0,
             };
         });
@@ -1038,6 +1060,8 @@ const SystemViewer = (() => {
                 lum:           star.luminosity ?? null,
                 age:           sys.systemAge ?? null,
                 orbitAU,
+                // Not `diam`: the System Sheet would start printing it.
+                radiusAU:      star.radius ?? null,
                 name:          (star.label ? `${star.label}: ` : '') + (sc || '?'),
             };
         });
@@ -1473,6 +1497,7 @@ const SystemViewer = (() => {
     function close() {
         if (!_overlay) return;
         _closeGifDialog();
+        _closeDistances();
         window.removeEventListener('mousemove', _onWindowMouseMove);
         window.removeEventListener('mouseup',   _onWindowMouseUp);
         cancelAnimationFrame(_animFrameId);
@@ -1819,6 +1844,22 @@ const SystemViewer = (() => {
             gifBtn.addEventListener('click', _openGifDialog);
         }
 
+        // Distances — live world-to-world distances (also the D key)
+        const distBtn = document.createElement('button');
+        distBtn.id = 'sv-dist-btn';
+        distBtn.textContent = 'Distances';
+        const canMeasure = _hasRealDistances(sys);
+        distBtn.disabled = !canMeasure;
+        distBtn.title = canMeasure
+            ? 'Show the distances between worlds in Mkm on the current date (D)'
+            : 'RTT systems record no orbital distances, so there is nothing to measure';
+        Object.assign(distBtn.style, {
+            background: 'transparent', border: `1px solid ${P.badge}`,
+            color: P.accent, padding: '3px 10px', cursor: canMeasure ? 'pointer' : 'not-allowed',
+            fontFamily: 'inherit', fontSize: '11px', whiteSpace: 'nowrap', opacity: canMeasure ? '1' : '0.45'
+        });
+        distBtn.addEventListener('click', () => { _toggleDistances(); distBtn.blur(); });
+
         const closeBtn = document.createElement('button');
         closeBtn.textContent = '✕';
         Object.assign(closeBtn.style, {
@@ -1830,7 +1871,7 @@ const SystemViewer = (() => {
         closeBtn.style.flexShrink = '0';
 
         topRow.append(title, editionBadge, sub, hint, closeBtn);
-        ctrlRow.append(...[yearWrap, dayWrap, speedWrap, linearWrap, orbitWrap, hideMoonsWrap, hideHZWrap, hideHighlightWrap, _pauseBtn, sheetBtn, gifBtn, editBtn].filter(Boolean));
+        ctrlRow.append(...[yearWrap, dayWrap, speedWrap, linearWrap, orbitWrap, hideMoonsWrap, hideHZWrap, hideHighlightWrap, _pauseBtn, distBtn, sheetBtn, gifBtn, editBtn].filter(Boolean));
         header.append(topRow, ctrlRow);
         _overlay.appendChild(header);
 
@@ -1890,6 +1931,7 @@ const SystemViewer = (() => {
             _drawOrrery();
             // Following a world: re-anchor it and draw again, so it never lags a frame.
             if (_follow && !_dragging && _applyFollow(dtSec)) _drawOrrery();
+            _updateDistances();
             _animFrameId = requestAnimationFrame(tick);
         }
         _animFrameId = requestAnimationFrame(tick);
@@ -2074,19 +2116,15 @@ const SystemViewer = (() => {
         starPos.set(0, { cx: originX, cy: originY });
 
         // Elapsed in-game years drives all orbital angles
-        const elapsed_years = _gameYear + (_gameDay - 1) / 365.25;
+        const elapsed_years = _elapsedYears();
 
         // Build a stable world→index map for epoch hashing
         const worldIdxMap = new Map(worlds.map((w, i) => [w, i]));
 
         // Companion star positions — physical Kepler periods
         companions.forEach((s, i) => {
-            const compAU    = _starCompanionAU(s);
             const dist      = _compRingR.get(s);
-            const parentMass = (stars[s.parentStarIdx ?? 0] || {}).mass || 1;
-            const period    = s.periodYears || _keplerYears(Math.max(compAU, 0.05), parentMass);
-            const epoch     = _hashEpoch(_hexId + ':star:' + (i + 1));
-            const angle     = epoch + (2 * Math.PI / period) * elapsed_years;
+            const angle     = _starAngle(s, i + 1, elapsed_years);
             const parentPos = starPos.get(s.parentStarIdx ?? 0) || { cx: originX, cy: originY };
             starPos.set(i + 1, {
                 cx: parentPos.cx + dist * Math.cos(angle),
@@ -2183,9 +2221,7 @@ const SystemViewer = (() => {
             const r      = ringR(w);
             const isMW   = _isMainworldBelt(w);
             const wIdx   = worldIdxMap.get(w) ?? 0;
-            const period = _worldPeriodYears(w, starMass);
-            const epoch  = _hashEpoch(_hexId + ':world:' + wIdx);
-            const angle  = epoch + (2 * Math.PI / period) * elapsed_years;
+            const angle  = _worldAngle(w, wIdx, starMass, elapsed_years);
             _drawBeltRing(ctx, cx, cy, r, isMW && !_hideMainworldHighlight, -(angle * r));
             if (isMW && w.name && !_hideMainworldHighlight) {
                 ctx.save();
@@ -2215,9 +2251,7 @@ const SystemViewer = (() => {
         bodies.forEach(w => {
             const r      = ringR(w);
             const wIdx   = worldIdxMap.get(w) ?? 0;
-            const period = _worldPeriodYears(w, starMass);
-            const epoch  = _hashEpoch(_hexId + ':world:' + wIdx);
-            const angle  = epoch + (2 * Math.PI / period) * elapsed_years;
+            const angle  = _worldAngle(w, wIdx, starMass, elapsed_years);
             const px     = cx + r * Math.cos(angle);
             const py     = cy + r * Math.sin(angle);
             _drawWorld(ctx, w, px, py, elapsed_years, wIdx);
@@ -2705,11 +2739,345 @@ const SystemViewer = (() => {
         if (_tooltip) _tooltip.style.display = 'none';
     }
 
+    // ── Distances window ─────────────────────────────────────────────────────
+    // World-to-world distances in Mkm at the orrery's date (Sean, 2026-12-22).
+    // A path may not pass closer to a star than a set number of star diameters,
+    // measured from its centre like the 100D limit: 1 to 100, default 10 (Sean's
+    // ruling); a blocked path goes round by the shortest way (js/star_path.js).
+    //
+    // Positions come from TRUE AU and the same angles _drawOrrery uses, never
+    // from screen positions: the log view squeezes orbits and nudges them apart.
+
+    const _MKM_PER_AU       = 149.597870;
+    const _SUN_DIAM_MKM     = 1.392700;
+    const _DIST_KEY         = 'traveller_orrery_star_clearance';
+    const _DIST_DEFAULT     = 10;
+    const _DIST_INTERVAL_MS = 100;   // ten readings a second is as fast as anyone can read
+
+    let _distPanel = null;   // { box, body, foot, select, from, clearance, last, stamp } while open
+
+    function _loadClearance() {
+        let v = NaN;
+        try { v = parseFloat(localStorage.getItem(_DIST_KEY)); } catch (e) { /* storage blocked */ }
+        return v >= 1 && v <= 100 ? v : _DIST_DEFAULT;
+    }
+
+    // RTT records no orbital distance: the orrery's AU for it is invented for
+    // drawing, and an invented value is never printed as fact (Sean, 2026-09-23).
+    function _hasRealDistances(sys) {
+        return !(sys && (sys.invented || []).includes('au'));
+    }
+
+    // Diameter in Mkm. A star with no recorded size gets the app's own estimate.
+    function _starDiamMkm(s) {
+        if (s.radiusAU > 0) return { mkm: 2 * s.radiusAU * _MKM_PER_AU, estimated: false };
+        const known = s.diam > 0 && !(s.invented || []).includes('diam');
+        const sol = known ? s.diam
+            : UniversalMath.estimateStellarDiameter(s.sType, Number(s.subType) || 0, s.sClass || 'V');
+        return { mkm: sol * _SUN_DIAM_MKM, estimated: !known };
+    }
+
+    // A companion whose separation is a word or missing is drawn at a stand-in distance.
+    function _isStandInCompanion(s) {
+        if (s.orbitAU != null) return !!s.orbitStandIn;
+        return s.orbitId == null || (_sys && _sys.edition === 'T5');   // T5 orbit ids don't share the AU table
+    }
+
+    // Every star and listable world of _sys in Mkm at the current date.
+    function _distPositions() {
+        const elapsed = _elapsedYears();
+        const starDefs = _sys.stars || [];
+        const stars = [];
+        starDefs.forEach((s, i) => {
+            const pIdx = i > 0 ? (s.parentStarIdx ?? 0) : -1;
+            const p = stars[pIdx] || { x: 0, y: 0, standIns: [] };   // same fallback as _drawOrrery
+            const out = { star: s, x: 0, y: 0, standIns: [], diam: _starDiamMkm(s) };
+            if (i > 0) {
+                const r = _starCompanionAU(s) * _MKM_PER_AU;
+                const ang = _starAngle(s, i, elapsed);
+                out.x = p.x + r * Math.cos(ang);
+                out.y = p.y + r * Math.sin(ang);
+                out.standIns = p.standIns.concat(_isStandInCompanion(s) ? [i] : []);
+            }
+            stars.push(out);
+        });
+
+        const worlds = [];
+        let belts = 0, unplaced = 0;
+        (_sys.worlds || []).filter(w => w.type !== 'Empty').forEach((w, wIdx) => {
+            if (w.type === 'Planetoid Belt') { belts++; return; }
+            const sIdx = w.orbitType === 'P-Type' ? 0 : (w.parentStarIdx ?? 0);
+            const s = stars[sIdx];
+            if (!(w.au > 0) || !s) { unplaced++; return; }
+            const ang = _worldAngle(w, wIdx, ((starDefs[sIdx] || {}).mass) || 1, elapsed);
+            const r = w.au * _MKM_PER_AU;
+            const mwMoon = (w.moons || []).find(m => m.type === 'Mainworld');
+            worlds.push({
+                world: w, wIdx, starIdx: sIdx, standIns: s.standIns,
+                isMain: w.type === 'Mainworld' || !!mwMoon,
+                isBelt: _isMainworldBelt(w),
+                name: (w.name || `${w.type} ${wIdx + 1}`) + (mwMoon && mwMoon.name ? ` (${mwMoon.name})` : ''),
+                x: s.x + r * Math.cos(ang), y: s.y + r * Math.sin(ang)
+            });
+        });
+        worlds.sort((a, b) => a.starIdx - b.starIdx || a.world.au - b.world.au);
+        return { stars, worlds, belts, unplaced };
+    }
+
+    // One row per other world, in orbital order. `approx`: a belt mainworld has
+    // no single position, or a stand-in value (above) affects the figure.
+    function _distRows(pos, from, clearance) {
+        const circles = pos.stars.map(s => ({ x: s.x, y: s.y, r: clearance * s.diam.mkm }));
+        const differ = (a, b) => a.some(i => !b.includes(i)) || b.some(i => !a.includes(i));
+        return pos.worlds.filter(w => w !== from).map(w => {
+            const p = StarPath.shortest(from, w, circles);
+            return {
+                to: w, dist: p.dist, straight: p.straight, via: p.via,
+                approx: from.isBelt || w.isBelt || differ(from.standIns, w.standIns) ||
+                    p.via.some(i => pos.stars[i].diam.estimated || differ(from.standIns, pos.stars[i].standIns))
+            };
+        });
+    }
+
+    function _fmtMkm(v) {
+        const dp = v < 10 ? 2 : 1;
+        return v.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    }
+
+    function _distFrom(pos) {
+        const d = _distPanel;
+        // By object, then by name: the System Editor's preview rebuilds every world object.
+        return pos.worlds.find(w => w.world === d.from) ||
+               pos.worlds.find(w => d.from && w.name === d.fromName) ||
+               pos.worlds.find(w => w.isMain) || pos.worlds[0] || null;
+    }
+
+    function _updateDistances(force) {
+        const d = _distPanel;
+        if (!d || !_sys) return;
+        const now = performance.now();
+        if (!force && now - d.last < _DIST_INTERVAL_MS) return;
+        const stamp = _elapsedYears();
+        if (!force && d.stamp === stamp && d.sys === _sys) return;   // paused: nothing moved
+        d.last = now;
+        d.stamp = stamp;
+
+        const pos = _distPositions();
+        const from = _distFrom(pos);
+        if (d.sys !== _sys) {
+            d.sys = _sys;
+            d.select.replaceChildren(...pos.worlds.map(w => {
+                const o = document.createElement('option');
+                o.value = String(w.wIdx);
+                o.textContent = (w.isMain ? '★ ' : '') + w.name;
+                Object.assign(o.style, { background: d.P.bg, color: d.P.text });
+                return o;
+            }));
+            const notes = [
+                `As the worlds stand on this date; a destination keeps moving during a trip.`,
+                `"Round" means the straight line passes too close to a star, so the shortest way round it is shown, with the extra Mkm after the +.`,
+                `A moon is counted at its planet.`
+            ];
+            if (pos.worlds.some(w => w.isBelt)) notes.push('An asteroid belt mainworld is measured from one point that orbits within the belt.');
+            if (pos.belts) notes.push(`Not listed: ${pos.belts} planetoid belt${pos.belts > 1 ? 's' : ''}, which have no single position.`);
+            if (pos.unplaced) notes.push(`Not listed: ${pos.unplaced} world${pos.unplaced > 1 ? 's' : ''} with no recorded distance from a star.`);
+            d.notes = notes;
+        }
+        if (from) { d.from = from.world; d.fromName = from.name; d.select.value = String(from.wIdx); }
+
+        const rows = from ? _distRows(pos, from, d.clearance) : [];
+        d.rows = rows;
+        // Reuse the row elements: only their text changes from one reading to the next.
+        while (d.body.children.length > rows.length) d.body.lastChild.remove();
+        while (d.body.children.length < rows.length) {
+            const tr = document.createElement('tr');
+            for (let i = 0; i < 3; i++) {
+                const td = document.createElement('td');
+                Object.assign(td.style, { padding: '2px 6px', whiteSpace: 'nowrap', borderTop: `1px solid ${d.P.line}` });
+                if (i === 1) Object.assign(td.style, { textAlign: 'right', color: d.P.accent });
+                if (i === 2) Object.assign(td.style, { overflow: 'hidden', textOverflow: 'ellipsis' });
+                if (i === 0) Object.assign(td.style, { overflow: 'hidden', textOverflow: 'ellipsis' });
+                tr.appendChild(td);
+            }
+            d.body.appendChild(tr);
+        }
+        const put = (td, text) => { if (td.textContent !== text) { td.textContent = text; td.title = text; } };
+        rows.forEach((r, i) => {
+            const [name, dist, route] = d.body.children[i].children;
+            put(name, (r.to.isMain ? '★ ' : '') + r.to.name);
+            put(dist, r.dist == null ? '—' : (r.approx ? '~' : '') + _fmtMkm(r.dist));
+            const detour = r.via.length > 0;
+            put(route, r.dist == null ? 'No clear path'
+                : detour ? `Round ${r.via.map(s => pos.stars[s].star.name || `star ${s + 1}`).join(', ')} (+${_fmtMkm(r.dist - r.straight)})`
+                : 'Direct');
+            route.style.color = detour || r.dist == null ? d.P.warn : d.P.sub;
+        });
+        const foot = d.notes.concat(rows.some(r => r.approx)
+            ? ['~ Approximate: it depends on a position or size the system does not record.'] : []);
+        if (!rows.length) foot.unshift('This system has no two worlds to measure between.');
+        const text = foot.join(' ');
+        if (d.foot.textContent !== text) d.foot.textContent = text;
+    }
+
+    function _closeDistances() {
+        if (!_distPanel) return;
+        _distPanel.box.remove();
+        _distPanel = null;
+    }
+
+    function _toggleDistances() {
+        if (_distPanel) { _closeDistances(); return; }
+        if (!_overlay || !_sys) return;
+        if (!_hasRealDistances(_sys)) {
+            if (typeof showToast === 'function') showToast('RTT systems record no orbital distances, so there is nothing to measure.', 4000);
+            return;
+        }
+        const P = _lightMode
+            ? { bg: '#ffffff', border: '#45a29e', line: '#45a29e44', text: '#1a1a2e', accent: '#0d6b64', sub: '#4a5568', warn: '#b45309' }
+            : { bg: '#0b0f14', border: '#45a29e', line: '#45a29e33', text: '#c5c6c7', accent: '#66fcf1', sub: '#8a8f94', warn: '#f0b45a' };
+        const el = (tag, text, style) => {
+            const e = document.createElement(tag);
+            if (text != null) e.textContent = text;
+            if (style) Object.assign(e.style, style);
+            return e;
+        };
+        const inputStyle = {
+            background: P.bg, border: `1px solid ${P.border}`, color: P.accent,
+            fontFamily: 'inherit', fontSize: '12px', padding: '2px 4px'
+        };
+
+        const box = el('div', null, {
+            position: 'fixed', right: '16px', top: `${_overlay.firstChild.getBoundingClientRect().bottom + 12}px`,
+            width: '430px', maxWidth: 'calc(100vw - 32px)', maxHeight: '70vh', zIndex: '9050',
+            display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
+            background: P.bg, color: P.text, border: `1px solid ${P.border}`,
+            fontSize: '12px', lineHeight: '1.5'
+        });
+        box.id = 'sv-distances';
+
+        const head = el('div', null, {
+            display: 'flex', alignItems: 'center', padding: '6px 10px', cursor: 'move',
+            borderBottom: `1px solid ${P.line}`, flexShrink: '0'
+        });
+        const x = el('button', '✕', {
+            marginLeft: 'auto', background: 'transparent', border: 'none', color: P.accent,
+            cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px'
+        });
+        x.title = 'Close the Distances window';
+        x.addEventListener('click', _closeDistances);
+        head.append(el('strong', 'Distances (Mkm)', { color: P.accent }), x);
+        head.addEventListener('mousedown', e => {
+            if (e.target === x) return;
+            e.preventDefault();
+            const r = box.getBoundingClientRect();
+            const dx = e.clientX - r.left, dy = e.clientY - r.top;
+            const move = m => {
+                box.style.right = 'auto';
+                box.style.left = `${Math.max(0, Math.min(window.innerWidth - 60, m.clientX - dx))}px`;
+                box.style.top  = `${Math.max(0, Math.min(window.innerHeight - 30, m.clientY - dy))}px`;
+            };
+            const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+            window.addEventListener('mousemove', move);
+            window.addEventListener('mouseup', up);
+        });
+
+        const controls = el('div', null, {
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', padding: '8px 10px', flexShrink: '0'
+        });
+        const select = el('select', null, Object.assign({}, inputStyle, { maxWidth: '190px' }));
+        select.id = 'sv-dist-from';
+        const fromLbl = el('label', 'From ', { color: P.sub });
+        fromLbl.appendChild(select);
+        const clear = el('input', null, Object.assign({}, inputStyle, { width: '52px' }));
+        Object.assign(clear, { id: 'sv-dist-clearance', type: 'number', min: '1', max: '100', step: '1' });
+        const clearLbl = el('label', 'Keep ', { color: P.sub });
+        clearLbl.title = 'How close a path may pass to a star, in star diameters from its center (1 to 100)';
+        clearLbl.append(clear, ' star diameters away');
+        controls.append(fromLbl, clearLbl);
+
+        const scroller = el('div', null, { overflowY: 'auto', padding: '0 4px', minHeight: '0' });
+        const table = el('table', null, { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' });
+        const hrow = el('tr');
+        [['To', '34%', 'left'], ['Distance', '25%', 'right'], ['Path', '41%', 'left']].forEach(([t, w, align]) =>
+            hrow.appendChild(el('th', t, { width: w, textAlign: align, padding: '2px 6px', color: P.sub, fontWeight: 'normal' })));
+        const thead = el('thead');
+        thead.appendChild(hrow);
+        const body = el('tbody');
+        table.append(thead, body);
+        scroller.appendChild(table);
+        const foot = el('div', null, {
+            padding: '6px 10px', color: P.sub, fontSize: '11px', borderTop: `1px solid ${P.line}`, flexShrink: '0'
+        });
+        const units = el('div', `Distances are in Mkm (millions of kilometers), measured center to center. 1\u00a0AU\u00a0=\u00a0${_MKM_PER_AU.toFixed(1)}\u00a0Mkm.`, {
+            padding: '0 10px 8px', color: P.sub, fontSize: '11px', flexShrink: '0'
+        });
+        units.id = 'sv-dist-units';
+        units.title = 'AU (astronomical unit): the average distance from the Earth to the Sun. The orrery\'s pop-up details give orbits in AU.';
+        box.append(head, controls, units, scroller, foot);
+        _overlay.appendChild(box);
+
+        _distPanel = { box, body, foot, select, P, from: null, fromName: null, sys: null, notes: [],
+                       rows: [], clearance: _loadClearance(), last: 0, stamp: null };
+        clear.value = String(_distPanel.clearance);
+
+        select.addEventListener('change', () => {
+            const w = _distPositions().worlds.find(o => String(o.wIdx) === select.value);
+            if (w) { _distPanel.from = w.world; _distPanel.fromName = w.name; }
+            _updateDistances(true);
+        });
+        const setClearance = v => {
+            _distPanel.clearance = v;
+            try { localStorage.setItem(_DIST_KEY, String(v)); } catch (e) { /* storage blocked */ }
+            _updateDistances(true);
+        };
+        clear.addEventListener('input', () => {   // live while typing, once it is a legal number
+            const v = parseFloat(clear.value);
+            if (v >= 1 && v <= 100) setClearance(v);
+        });
+        clear.addEventListener('change', () => {
+            const v = parseFloat(clear.value);
+            setClearance(isNaN(v) ? _DIST_DEFAULT : Math.max(1, Math.min(100, v)));
+            clear.value = String(_distPanel.clearance);
+        });
+        _updateDistances(true);
+    }
+
+    // D opens and closes the window while the orrery is the top view. Caught
+    // before the map's own listeners, which would open Player Disclosure (D) or
+    // a route type given the letter D behind the orrery.
+    window.addEventListener('keydown', e => {
+        if (!isOpen() || !e.key || e.key.toLowerCase() !== 'd' || e.ctrlKey || e.altKey || e.metaKey) return;
+        const t = e.target;
+        if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable ||
+            (t.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(t.type)))) return;
+        if (_gifDialog || (window.SystemSheet && window.SystemSheet.isOpen()) ||
+            (window.ApproachViewer && window.ApproachViewer.isOpen())) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) _toggleDistances();
+    }, true);
+
+    // For the check: what the window shows, and the positions behind it.
+    function debugDistances() {
+        if (!_distPanel) return null;
+        const pos = _distPositions();
+        return {
+            elapsed: _elapsedYears(), clearance: _distPanel.clearance, from: _distPanel.fromName,
+            stars: pos.stars.map(s => ({ name: s.star.name, x: s.x, y: s.y, diamMkm: s.diam.mkm, estimated: s.diam.estimated, standIns: s.standIns })),
+            worlds: pos.worlds.map(w => ({ name: w.name, x: w.x, y: w.y, au: w.world.au, starIdx: w.starIdx, isBelt: w.isBelt })),
+            belts: pos.belts, unplaced: pos.unplaced,
+            rows: _distPanel.rows.map(r => ({ to: r.to.name, dist: r.dist, straight: r.straight, via: r.via, approx: r.approx }))
+        };
+    }
+
     // ── ESC ───────────────────────────────────────────────────────────────────
     document.addEventListener('keydown', e => {
         // The GIF dialog sits on top of the orrery: Escape closes it (and
         // cancels any recording) without also closing the orrery.
         if (e.key === 'Escape' && _gifDialog) { _closeGifDialog(); return; }
+        if (e.key === 'Escape' && _distPanel && isOpen() &&
+            !(window.SystemSheet    && window.SystemSheet.isOpen()) &&
+            !(window.ApproachViewer && window.ApproachViewer.isOpen())) { _closeDistances(); return; }
         if (e.key === 'Escape' && isOpen() &&
             !(window.SystemSheet    && window.SystemSheet.isOpen()) &&
             !(window.ApproachViewer && window.ApproachViewer.isOpen())) close();
@@ -3366,7 +3734,7 @@ const SystemViewer = (() => {
     // are expected to check `orbitId != null` themselves first (loose, because
     // legacy saves omit the key entirely -- see project_manifest.md).
     return { open, close, isOpen, refresh, handleWheel, normalizeSystem, renderSnapshot,
-             renderGif, orbitToAU: _orbitToAU, breadcrumb, debugDisc };
+             renderGif, orbitToAU: _orbitToAU, breadcrumb, debugDisc, debugDistances };
 
 })();
 

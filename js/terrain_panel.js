@@ -908,7 +908,7 @@ const TerrainPanel = (() => {
                 });
             });
             const locGoBtn = mkBtn('Go', goToCoords, true);
-            locGoBtn.title = 'Centre the survey map on these coordinates';
+            locGoBtn.title = 'Center the survey map on these coordinates';
             const coordGroup = el('div', {
                 display: 'flex', alignItems: 'center', gap: '6px',
                 marginLeft: 'auto', fontSize: '11px', color: DIM,
@@ -1318,7 +1318,7 @@ const TerrainPanel = (() => {
                         textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
                         (st.stale ? '⚠ ' : '') + ((p.name && String(p.name).trim()) || cat.label)
                         + (p.gmOnly ? ' [GM]' : '')));
-                    r.appendChild(smallBtn('Go', 'Centre the map on this place',
+                    r.appendChild(smallBtn('Go', 'Center the map on this place',
                         () => render(+p.lat, +p.lon, VIEW_WIDTH_KM)));
                     r.appendChild(smallBtn('✎', 'Edit this place',
                         () => openPlaceDialog({ place: p })));

@@ -317,7 +317,7 @@ const HELPERS = function installHelpers() {
 
         // ── 8. Go centres the map on the place ──
         await page.evaluate(() => {
-            const b = [...__pc.panel().querySelectorAll('button')].find(b => b.textContent === 'Go' && b.title === 'Centre the map on this place');
+            const b = [...__pc.panel().querySelectorAll('button')].find(b => b.textContent === 'Go' && b.title === 'Center the map on this place');
             b.click();
         });
         await page.waitForTimeout(200);

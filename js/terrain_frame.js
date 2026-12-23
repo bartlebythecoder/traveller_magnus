@@ -413,7 +413,7 @@ const TerrainFrame = (() => {
 
         heading('Survey Data');
         const c = f;
-        row('Centre', `${c.lat0Deg.toFixed(2)}°, ${c.lon0Deg.toFixed(2)}°`);
+        row('Center', `${c.lat0Deg.toFixed(2)}°, ${c.lon0Deg.toFixed(2)}°`);
         row('Width', `${Math.round(c.widthKm).toLocaleString()} km`);
         row('Resolution', `${Math.round(c.metresPerPx)} m/px`);
         row('Relief', `${Math.round(c.elevMaxM - c.elevMinM).toLocaleString()} m`);

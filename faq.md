@@ -483,6 +483,18 @@ Inside it:
 - **Linear (true scale)** switches from a readable logarithmic orbit layout to true proportional
   distances
 - **Orbit Lines**, **Hide Moons**, **Hide HZ**, and **Hide MW** declutter the display
+- **Distances** (or press **D**) lists how far each world is from the one you choose, in millions
+  of kilometers (Mkm), changing as the date moves. When a star is in the way it gives the shortest
+  path round it; you set how close a path may pass, from 1 to 100 star diameters (default 10). Not
+  available for RTT systems, which record no orbital distances
+  - Distances are in **Mkm** (millions of kilometers): 150 Mkm is 150,000,000 km. They run from the
+    center of one world to the center of the other, and a moon is counted at its planet
+  - An asteroid belt mainworld is measured from one point that orbits within the belt, so its
+    distances are approximate and marked **~**
+  - **AU** (astronomical unit) is the average distance from the Earth to the Sun, about 149.6 Mkm.
+    The details you see when you hover over a world give its distance from its star in AU
+  - **Star diameters** are the width of the star in the way, so 10 diameters is much farther out
+    from a large star than from a small one. They are counted from the star's center
 - **Edit System** opens the System Editor on the system you're looking at
   (MgT2E, CT, and T5 only)
 - **Scroll out at full view**, press **Esc**, or click **✕** to return to the hex map
@@ -504,11 +516,11 @@ surface:
 2. **Globe → surface.** Drag the globe to turn and tilt it (as far as either pole) and scroll to
    bring it closer. A crosshair shows the latitude and longitude under the cursor, and a red box
    around it shows the area the regional map will cover, with its width in km. **Click** a spot and
-   its [regional surface map](#14-how-do-i-get-regional-surface-maps) opens, centred there.
+   its [regional surface map](#14-how-do-i-get-regional-surface-maps) opens, centered there.
    Scrolling in alone never opens it.
 3. **Places on the globe.** The world's [places](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
    show on the globe with the same icons and names as on its regional sheet. Click one to open the
-   regional map centred on that place. Untick **Places** in the globe's header to see the world
+   regional map centered on that place. Untick **Places** in the globe's header to see the world
    without them (it is ticked each time the globe opens); the crosshair and red box stay, and a
    click then lands on the ground you clicked. GM-only places stay hidden until you tick
    **GM-only places** (it is unticked each time the globe opens, and greyed out while **Places** is
@@ -784,7 +796,7 @@ This works from any body's world image, not only the mainworld — open a moon o
 the **System** accordion and its flat map carries the same button.
 
 You can also get there from the orrery: click a rocky world to open its globe, turn the globe to
-the area you want, and click a spot, or one of the world's places. The regional map opens centred
+the area you want, and click a spot, or one of the world's places. The regional map opens centered
 there (see [Zooming down to a world](#zooming-down-to-a-world)).
 
 ### Moving around
@@ -974,7 +986,7 @@ Each place has:
 The **PLACES** list shows every visible place on the world, with a category filter dropdown above
 it. Each row has three buttons:
 
-- **Go** — centres the regional sheet on that place
+- **Go** — centers the regional sheet on that place
 - **✎** — edits the place's details or coordinates
 - **×** — deletes it (with a confirmation)
 
@@ -1237,17 +1249,17 @@ Bug reports, questions and suggestions are welcome. You can find me on the forum
 
 A jump map is an image of the hexes around one world: how far each neighbour is, and how many
 jumps a ship with a given drive needs to reach it. Select **exactly one** hex (it can be empty)
-and right-click → **JUMP MAP…**. A preview window opens with the map centred on that hex.
+and right-click → **JUMP MAP…**. A preview window opens with the map centered on that hex.
 
 ### The settings
 
 | Setting | What it does |
 |---|---|
-| **Distance (1–12)** | How many hexes out from the centre the map shows (default 4). |
+| **Distance (1–12)** | How many hexes out from the center the map shows (default 4). |
 | **Jump (1–12)** | The drive rating used to count jumps (default 2). |
-| **Jump Numbers** | Puts the jump count on each world: the fewest jumps of up to that many parsecs from the centre. The centre shows **0**, and a world that can't be reached shows **—**. |
+| **Jump Numbers** | Puts the jump count on each world: the fewest jumps of up to that many parsecs from the center. The center shows **0**, and a world that can't be reached shows **—**. |
 | **World List** | Adds a panel listing each world on the map with its name, hex, UWP and jump count. |
-| **Radiating Highlight** | Shades the hexes in steps outward from the centre, **By Jumps** or **By Distance**, in a colour you pick (five presets or any colour), at an **Intensity** from 15 to 100%. **Ring Borders** outlines each step. |
+| **Radiating Highlight** | Shades the hexes in steps outward from the center, **By Jumps** or **By Distance**, in a colour you pick (five presets or any colour), at an **Intensity** from 15 to 100%. **Ring Borders** outlines each step. |
 
 The preview updates as you change a setting. The app remembers your settings until you close the
 tab, but they aren't saved with the map.
@@ -1263,7 +1275,7 @@ route may leave the map and come back. A world the **Filter** hides counts as an
 
 **Scroll** to zoom the preview, **drag** to pan, and **double-click** to see it at actual size.
 The header buttons zoom, fit the whole image, show it at 100% or maximise the window.
-**Download PNG** saves the image, named after the centre world, its hex, the jump rating and the
+**Download PNG** saves the image, named after the center world, its hex, the jump rating and the
 distance (for example *Kidderminster_18_J_1226_J2_R4_jumpmap.png*). The image follows
 **White Background Mode** (see [question 19](#19-how-do-i-change-how-the-map-looks)). **Esc**
 closes the window. While it's open, the map's keyboard shortcuts do nothing.

@@ -580,8 +580,17 @@ name in the system as pixels — invisible to any text-based filter or parity ch
 names at (g)+.** This is not a filter, it is a second rendering path, and it is the one
 place in Release 2 where the fog cannot be applied downstream of the exporter.
 
+**Worlds' faces too (Sean, 2026-12-24):** since v0.24.0 the orrery draws each world's own globe picture,
+which shows its water, ice and air. A players' export below (g) keeps the plain colored dots, belts, star
+and sky (`shaded` in `SystemViewer.renderSnapshot`).
+
 Note this is the *same class of bug* as §5.2.1's subsector map — a picture that bypasses
 the field filter — and the reason WP6 exists. Budget for it accordingly.
+
+### 9.2c — Objects on orbits are never in a players' export (Sean, 2026-12-27)
+
+The objects a referee places on orbits (`state.orbitObjects`) have no level: like Referee Notes, a players'
+export leaves them out at every level, from the orrery image and from the pages.
 
 ### 9.2b — The system sheet is a (g) image (Sean, 2026-09-24; built 2026-09-25)
 

@@ -29,7 +29,7 @@ const MAPS = [
     { file: path.join(REPO, 'sectors', 'solo_6_2026_11_15.json'),            hex: '18-A-0103' },
     { file: path.join(REPO, 'sectors', 'solo_6_2026_05_31.json'), hex: '18-B-1107' },
 ];
-const SNAPSHOTS = 250;
+const SNAPSHOTS = 40;    // drawn four times; each takes about 0.15 s since v0.24.0
 
 const results = [];
 const check = (label, ok, detail) => results.push({ label, ok: !!ok, detail });
@@ -163,8 +163,9 @@ async function runMap(browser, map) {
           below.length > 0 && below.every(t => t.renders === 0), below);
     check(`${tag}: the picture is rendered from the switch on`,
           above.length > 0 && above.every(t => t.renders >= 1 && t.cacheR > 0), above);
-    check(`${tag}: a flat disc below the switch (spread ${flatSpread && flatSpread.spread.toFixed(2)})`,
-          flatSpread && flatSpread.spread < 3, flatSpread);
+    // Since v0.24.0 the small disc is shaded by its star and wears its own face, not one flat color.
+    check(`${tag}: a shaded disc below the switch (spread ${flatSpread && flatSpread.spread.toFixed(2)})`,
+          flatSpread && flatSpread.spread >= 3, flatSpread);
     check(`${tag}: the planet shows on the grown disc (spread ${planetSpread && planetSpread.spread.toFixed(2)})`,
           planetSpread && planetSpread.spread > 6, planetSpread);
 

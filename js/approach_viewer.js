@@ -232,13 +232,23 @@ const ApproachViewer = (() => {
     // globe opens on. Same seed and renderer data as open(), so the pictures
     // agree. Returns { canvas, r } (r = the sphere's radius in its pixels).
     function renderOpeningDisc(world, hexId, seedFallback, radiusPx) {
+        return _renderDisc(world, hexId, seedFallback, radiusPx, EYE_LIGHT);
+    }
+
+    // The same face lit evenly from the viewer's side, for the orrery to shade by
+    // where the world's star is.
+    function renderEvenDisc(world, hexId, seedFallback, radiusPx) {
+        return _renderDisc(world, hexId, seedFallback, radiusPx, [0, 0, 1]);
+    }
+
+    function _renderDisc(world, hexId, seedFallback, radiusPx, eyeLight) {
         const r    = Math.max(2, radiusPx);
         const size = 2 * Math.ceil(r);
         const img  = new ImageData(size, size);
         PlanetRenderer.renderApproachView(img, _worldDataFromNormalised(world, hexId),
             PlanetRenderer.imageSeed(hexId, world, seedFallback),
             { cx: size / 2, cy: size / 2, r, lon: 0, lat: 0,
-              lightDir: _eyeToWorldAt(EYE_LIGHT, 0, 0) });
+              lightDir: _eyeToWorldAt(eyeLight, 0, 0) });
         const canvas = document.createElement('canvas');
         canvas.width = size; canvas.height = size;
         canvas.getContext('2d').putImageData(img, 0, 0);
@@ -1052,7 +1062,7 @@ const ApproachViewer = (() => {
     }
 
     return { open, close, closeRegional, isOpen, facingLatLon, debugState,
-             renderOpeningDisc, drawDiscOverlays,
+             renderOpeningDisc, renderEvenDisc, drawDiscOverlays,
              latLonAt: (x, y) => _latLonAt(x, y), screenOf: (la, lo) => _screenOf(la, lo) };
 
 })();

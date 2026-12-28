@@ -508,6 +508,11 @@ const SystemSheet = (function () {
         ['#c98f8f', '#e2b6b6', '#9d6161', '#efd2d2'],   // rust
     ];
 
+    // The colors drawGasGiant gives this giant, for the orrery to match.
+    function gasGiantColors(seedStr) {
+        return GG_PALETTES[Math.floor(rngFrom(seedStr + '|gg')() * GG_PALETTES.length)];
+    }
+
     function drawGasGiant(ctx, cx, cy, size, seedStr) {
         const rnd = rngFrom(seedStr + '|gg');
         const pal = GG_PALETTES[Math.floor(rnd() * GG_PALETTES.length)];
@@ -2182,7 +2187,7 @@ const SystemSheet = (function () {
         if (e.key === 'Escape' && isOpen()) { e.stopPropagation(); close(); }
     });
 
-    return { render, download, open, close, isOpen, starViews, resolveSystemName, tableLayout, displayBodies, bandOf, W, H, THEME: THEME_DARK, BAND_COLOR: BAND_COLOR_DARK, discSize, truncate, wrap };
+    return { render, download, open, close, isOpen, starViews, resolveSystemName, tableLayout, displayBodies, bandOf, isGasGiant, gasGiantColors, W, H, THEME: THEME_DARK, BAND_COLOR: BAND_COLOR_DARK, discSize, truncate, wrap };
 })();
 
 window.SystemSheet = SystemSheet;

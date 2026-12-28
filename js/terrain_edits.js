@@ -232,6 +232,9 @@ const TerrainEdits = (() => {
     // touched, so undoing the action brings the old painting back. Edit System
     // tracks worlds by _id itself (renames move painting there), so it only
     // needs the existence test. Returns the number of records deleted.
+    // Objects on a world's orbit (js/orbit_objects.js) go by the same rules
+    // (Sean, 2026-12-27).
+    const _BY_BODY = ['terrainEdits', 'orbitObjects'];
     function _worldsByName(sys) {
         const m = new Map();
         const walk = l => (l || []).forEach(w => { if (w) { const k = bodyNameOf(w.name); if (!m.has(k)) m.set(k, w); walk(w.moons); } });
@@ -253,7 +256,7 @@ const TerrainEdits = (() => {
         if (typeof hexStates === 'undefined' || !hexStates || typeof hexStates.forEach !== 'function') return 0;
         const painted = [];
         hexStates.forEach((st, hexId) => {
-            if (st && st.terrainEdits && typeof st.terrainEdits === 'object') painted.push(hexId);
+            if (st && _BY_BODY.some(f => st[f] && typeof st[f] === 'object')) painted.push(hexId);
         });
         if (painted.length === 0) return 0;
 
@@ -295,13 +298,18 @@ const TerrainEdits = (() => {
                 };
             }
             let n = 0;
-            Object.keys(st.terrainEdits).forEach(k => { if (drop(k)) { delete st.terrainEdits[k]; n++; } });
+            _BY_BODY.forEach(f => {
+                if (!st[f] || typeof st[f] !== 'object') return;
+                let gone = 0;
+                Object.keys(st[f]).forEach(k => { if (drop(k)) { delete st[f][k]; gone++; } });
+                if (gone && Object.keys(st[f]).length === 0) delete st[f];
+                n += gone;
+            });
             if (n === 0) return;
-            if (Object.keys(st.terrainEdits).length === 0) delete st.terrainEdits;
             removed += n;
             changed.push(hexId);
             if (typeof writeLogLine === 'function' && window.isLoggingEnabled) {
-                writeLogLine(`Terrain edits: ${n} record(s) on ${hexId} deleted, their world is gone or regenerated`);
+                writeLogLine(`Terrain edits and orbit objects: ${n} record(s) on ${hexId} deleted, their world is gone or regenerated`);
             }
         });
         if (changed.length) {

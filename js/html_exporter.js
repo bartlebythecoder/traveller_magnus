@@ -364,6 +364,10 @@ ${extraJs || ''}
             (w.moons || []).map((m, mi) =>
                 _uniqueSlug(`${EC.worldDisplayName(w, wi, LV)}-${EC.moonDisplayName(m, mi, LV)}`, used)));
 
+        // Objects placed on orbits: a Referee export only (see orbitObjectBlocks).
+        const objectsOn = _playerMode ? new Map() : SystemViewer.objectsByWorld(normalized, state);
+        const objectsId = objectsOn.size ? _uniqueSlug('objects-on-orbits', used) : null;
+
         const H = [];
 
         // Breadcrumb + theme toggle
@@ -426,6 +430,7 @@ ${extraJs || ''}
             }
             H.push('</li>');
         });
+        if (objectsId) H.push(`<li><a href="#${objectsId}">Objects on Orbits</a></li>`);
         // The nav link must go with the section — an entry reading "Referee
         // Notes" tells a player notes exist even though the section is gone.
         if (!_playerMode) H.push('<li><a href="#notes">Referee Notes</a></li>');
@@ -532,6 +537,7 @@ ${extraJs || ''}
             if (detailB.length) { H.push('<h3>Details</h3>'); H.push(_render(detailB)); }
             H.push(_render(physB));
             if (isMainworldBody) H.push(_render(_F(EC.socioBlocks(state, rawWorld), 'socio', LV)));
+            if (objectsOn.has(w)) H.push(_render(EC.orbitObjectBlocks(objectsOn.get(w).map(rec => ({ rec })))));
             H.push('</section>');
 
             (w.moons || []).forEach((m, mi) => {
@@ -570,6 +576,15 @@ ${extraJs || ''}
                 H.push('</section>');
             });
         });
+
+        if (objectsId) {
+            const entries = worlds.flatMap((w, wi) => (objectsOn.get(w) || []).map(rec => ({ rec,
+                host: raw(`<a href="#${worldIds[wi]}">${_esc(EC.worldDisplayName(w, wi, LV))}</a>`) })));
+            H.push(`<section id="${objectsId}" class="body">`);
+            H.push('<h2>Objects on Orbits</h2>');
+            H.push(_render(_stripHeading(EC.orbitObjectBlocks(entries))));
+            H.push('</section>');
+        }
 
         // Referee notes — GM-facing, and NEVER exported to players at any level
         // (manifest 5.2.4, HX-5). The whole section goes, not just its text:
@@ -1054,7 +1069,7 @@ tbody tr:nth-child(even) { background:var(--panel);
             if (sysImageMode !== 'none' && _show(oLV, 'd')) {
                 const imgs = await EC.renderSystemImages(state, hexId, {
                     mode: sysImageMode, sheetAllowed: _show(oLV, 'g'), level: oLV,
-                    systemName, hexCode });
+                    systemName, hexCode, objects: !_playerMode });
                 for (const im of imgs) {
                     const isSheet = im.kind === 'sheet';
                     const which = !isSheet ? 'orrery'

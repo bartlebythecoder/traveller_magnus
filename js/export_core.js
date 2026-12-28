@@ -691,6 +691,26 @@ const ExportCore = (() => {
         ])];
     }
 
+    // Objects the user placed on orbits (js/orbit_objects.js). REFEREE EXPORTS ONLY
+    // (Sean, 2026-12-27): names and notes are free text and may be secrets, so the
+    // exporters never call this for a players' export, at any level.
+    // `entries`: [{ rec, host }], where `host` is a ready-made cell linking to the
+    // body, or absent on that body's own page. `cell` escapes free text for the format.
+    function orbitObjectBlocks(entries, cell) {
+        if (!entries.length) return [];
+        const c = cell || (v => v), O = window.OrbitObjects;
+        const hosts = entries.some(e => e.host != null), notes = entries.some(e => e.rec.note);
+        const headers = ['Name', 'Kind', 'Position'];
+        if (hosts) headers.push('Orbit of');
+        if (notes) headers.push('Note');
+        return [GAP, h(2, hosts ? 'Objects on Orbits' : 'Objects on This Orbit'), tbl(headers, entries.map(({ rec, host }) => {
+            const row = [c(rec.name || 'Unnamed object'), O.kindOf(rec).label, O.positionText(rec)];
+            if (hosts) row.push(host);
+            if (notes) row.push(rec.note ? c(rec.note) : '—');
+            return row;
+        })), GAP];
+    }
+
     function notesBlocks(state) {
         const text = (state.notes || '').trim();
         return [GAP, h(2, 'Referee Notes'), txt(text || '_(none)_')];
@@ -1366,8 +1386,9 @@ const ExportCore = (() => {
     // below (g): there 'sheet' and 'both' fall back to the level-aware orrery,
     // exactly as before this option existed. A sheet that fails to render
     // falls back to the orrery too, so 'sheet' never silently yields nothing.
+    // `objects` (a Referee export only) draws the objects placed on orbits.
     async function renderSystemImages(state, hexId, opts) {
-        const { mode, sheetAllowed, level, systemName, hexCode } = opts;
+        const { mode, sheetAllowed, level, systemName, hexCode, objects } = opts;
         const out = [];
         if (mode === 'none') return out;
 
@@ -1385,7 +1406,7 @@ const ExportCore = (() => {
             }
         }
         if ((mode === 'orrery' || mode === 'both' || !sheet) && typeof SystemViewer !== 'undefined') {
-            const img = await SystemViewer.renderSnapshot(state, 900, 500, { level });
+            const img = await SystemViewer.renderSnapshot(state, 900, 500, { level, hexId, objects });
             if (img) out.push({ kind: 'orrery', data: img,
                                 filename: orreryFilename(systemName, hexCode) });
         }
@@ -1631,7 +1652,7 @@ const ExportCore = (() => {
         // block model
         GAP, h, f, fc, txt, tbl,
         // shared content
-        travelZone, uwpTableBlocks, notesBlocks, detailBlocks,
+        travelZone, uwpTableBlocks, notesBlocks, orbitObjectBlocks, detailBlocks,
         fallbackPhysicalBlocks, fallbackStarBlocks, systemOverviewBlocks,
         resolveWorldData, indexRowData, fmtNum,
         // Release 2 disclosure (WP5)

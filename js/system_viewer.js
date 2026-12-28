@@ -25,6 +25,14 @@ const SystemViewer = (() => {
     let _tooltip   = null;
     let _hitBodies = [];
 
+    // Objects the user placed on orbits (js/orbit_objects.js): Map world → [record].
+    // Null in the exporters' image, which never shows them (Sean, 2026-12-27).
+    let _objects     = null;
+    let _hideObjects = false;
+    let _placing     = null;   // while the user clicks an object's place, see _startPlacing
+    let _orbitPicks  = [];     // the orbits drawn in the last frame that a click can snap to
+    let _objPanel    = null;
+
     let _canvasW = 0;
     let _canvasH = 0;
 
@@ -52,12 +60,38 @@ const SystemViewer = (() => {
     let _dragging = false;
     let _dragLast = null;
 
+    // Tilted view (2026-12-24): holding the right button leans and spins the orbit
+    // plane. No perspective, so zoom, pan and follow (all in screen px) work on it
+    // unchanged, and the orbit layout is the flat one. Bodies stay round and full
+    // size. 0/0 is the flat view, drawn exactly as before. Display only, never saved.
+    // 90 degrees is edge-on, and past it the orbits are seen from below, up to straight
+    // below at 180. Exactly edge-on is stepped over: a plane with no height can't be drawn
+    // on or pointed at.
+    const _MAX_TILT = Math.PI;
+    const _EDGE_ON  = 0.3 * Math.PI / 180;   // nearest the tilt comes to 90 degrees
+    const _TILT_PER_PX = 0.4 * Math.PI / 180;
+    let _tilt = 0;            // radians from straight down
+    let _spin = 0;            // radians, clockwise on screen
+    let _tilting = null;      // { x, y }: last pointer position of a right-drag
+    let _swallowMenu = false; // a right-drag may end off the canvas: no browser menu there
+    let _tiltSlider = null;
+    let _bodyQueue = null;    // tilted: bodies waiting to be drawn, far to near
+    let _starLines = null;    // tilted: star index → lines round it, redrawn where they pass in front
+
     let _linearScale = false;
     let _orbitOpacity = 0.25;
 
     let _hideMoons              = false;
     let _hideHZ                 = false;
     let _hideMainworldHighlight = false;
+
+    // Simple orbits (Sean, 2026-12-24): every orbit drawn as a plain circle in one plane, so
+    // none cross. Changes the drawing only: each body keeps its true direction from its star,
+    // and Distances and the hover details keep the recorded orbit. Remembered in this
+    // browser, never in the map file; GIFs and exported orrery images follow it.
+    const _SIMPLE_KEY = 'traveller_orrery_simple_orbits';
+    let _simpleOrbits = false;
+    try { _simpleOrbits = localStorage.getItem(_SIMPLE_KEY) === '1'; } catch (e) { /* storage blocked */ }
 
     // Zooming into a world (Sean, 2026-12-05, after Navigator's system view):
     // worlds grow with zoom; the world zoomed toward is followed and glides to
@@ -82,6 +116,15 @@ const SystemViewer = (() => {
     const DISC_SOLID_R   = 36;     // ...and from here it is wholly the planet
     const DISC_AHEAD     = 1.6;    // render this much bigger than drawn, to re-render rarely
     const DISC_PREVIEW_PX = 20000; // sphere pixels at most: the globe's own preview budget
+
+    // Shaded looks (Sean, 2026-12-24: "B, real faces"): bodies wear their own faces,
+    // lit by their star; belts are rocks; richer stars and sky. Display only.
+    let _shaded     = true;    // live viewer; render states without it keep the plain look (players' exports below Full UWP)
+    let _lookHex    = null;    // hex whose faces and sky to draw when it isn't _hexId (the exporters' image)
+    let _faces      = new WeakMap();   // body → { r, canvas } (canvas null: a plain disc)
+    let _faceBudget = Infinity;        // rocky faces that may still be rendered this frame
+    let _faceRenders = 0;              // for the check
+    let _sky        = null;    // { key, canvas }
 
     let _animFrameId   = null;
     let _lastFrameTime = 0;
@@ -170,6 +213,9 @@ const SystemViewer = (() => {
     const _MIN_BODY_FIT = 0.5;  // never shrink bodies further than this (past it, the view overflows)
     const _STAR_CLEAR  = 1.5;   // keep clear of a star's disc and the bright core of its glow
     let _bodyFit = 1;           // set per frame by _drawOrrery; 1 = full size
+    let _crossBodies = new Set();   // worlds drawn crossing other orbits, and their moons, for debugDisc
+    let _drawnOrbits = [];      // { name, r, e, trueE } per world orbit, for debugDisc
+    let _layoutFit = null;      // { sys, key, R, fit, cap, crossers }: _drawOrrery's solved layout, checked against sys and key on every use
 
     // Moon slots, outward: unscaled distance from the planet's centre and disc
     // radius. Neighbouring slots are 6 px apart, which only fits two 3 px moons;
@@ -208,22 +254,110 @@ const SystemViewer = (() => {
         return reach;
     }
 
-    // items [{ key, nat, reach }] in px. Each ring keeps its natural radius unless
-    // that is too close to the one inside it. Returns the radii, the outer edge,
+    // items [{ key, nat, reach, e, peri }] in px. Each ring keeps its natural radius
+    // unless that is too close to the one inside it. Returns the radii, the outer edge,
     // and [natural, drawn] pairs for mapping other radii (the HZ band).
-    function _pushRings(items, innerR, gap) {
+    // An elliptical orbit (e > 0, semi-major axis = the ring radius, star at a focus)
+    // is nearer the star on one side than the other, so the clearance is kept
+    // direction by direction: `edge` is how far out the space is taken at each angle.
+    // Reach is measured across the orbit line, which is slanted there by `cos`.
+    const _EDGE_N = 72;
+    function _orbitProfile(e, peri) {
+        const f = new Float64Array(_EDGE_N).fill(1), cos = new Float64Array(_EDGE_N).fill(1);
+        if (e > 0) for (let i = 0; i < _EDGE_N; i++) {
+            const c = Math.cos(i * 2 * Math.PI / _EDGE_N - peri);
+            f[i]   = (1 - e * e) / (1 + e * c);
+            cos[i] = (1 + e * c) / Math.sqrt(1 + e * e + 2 * e * c);
+        }
+        return { f, cos };
+    }
+    // `outer` is the farthest reach from the star; `span` is the half-height a view
+    // needs, when it is `wide` times as far across as it is high.
+    function _pushRings(items, innerR, gap, wide = 1) {
         const sorted = items.slice().sort((a, b) => (a.nat - b.nat) || ((a.au ?? Infinity) - (b.au ?? Infinity)));   // stable: AU then list order on ties
         const radii = new Map();
         const pairs = [[0, 0]];
-        let cursor = innerR + gap, outer = innerR;
+        const ecc   = new Map();   // key → eccentricity as drawn
+        const edge  = new Float64Array(_EDGE_N).fill(innerR + gap);
+        let outer = innerR, span = innerR;
         sorted.forEach(it => {
-            const r = Math.max(it.nat, cursor + it.reach);
+            const { f, cos } = _orbitProfile(it.e || 0, it.peri || 0);
+            let r = it.nat;
+            for (let i = 0; i < _EDGE_N; i++) r = Math.max(r, (edge[i] + it.reach / cos[i]) / f[i]);
+            let far = 0;
+            for (let i = 0; i < _EDGE_N; i++) {
+                edge[i] = r * f[i] + (it.reach + gap) / cos[i];
+                far     = Math.max(far, r * f[i] + it.reach / cos[i]);
+            }
             radii.set(it.key, r);
+            ecc.set(it.key, it.e || 0);
             pairs.push([it.nat, r]);
-            cursor = r + it.reach + gap;
-            outer  = r + it.reach;
+            it.far = far;
+            outer  = Math.max(outer, far);
+            if (it.e > 0) {
+                for (let i = 0; i < _EDGE_N; i++) {
+                    const a = i * 2 * Math.PI / _EDGE_N;
+                    span = Math.max(span, r * f[i] * Math.abs(Math.sin(a)) + it.reach,
+                                    (r * f[i] * Math.abs(Math.cos(a)) + it.reach) / wide);
+                }
+            } else span = Math.max(span, far);
         });
-        return { radii, outer, pairs };
+        return { radii, ecc, outer, span, pairs };
+    }
+
+    // Worlds whose recorded orbit really crosses another round the same star. Those are
+    // drawn crossing (Sean, 2026-12-24) and take no part in the no-overlap pass, which is
+    // about bodies drawn too big for their spacing. `orbits`: [{ body, au, e, star }] round
+    // one star. All point the same way, so two of them cross exactly when their nearest and
+    // farthest points come in opposite orders. The more stretched world of a pair is the one
+    // that crosses. Nearly round orbits (under _CROSS_E) are pushed clear as before, or
+    // worlds sharing an orbit would sit on each other; a companion star is never let through.
+    const _CROSS_E = 0.1;
+    function _findCrossers(orbits) {
+        const out = new Set();
+        const near = o => o.au * (1 - o.e), far = o => o.au * (1 + o.e);
+        let left = orbits.slice();
+        for (;;) {
+            let worst = null;
+            for (let i = 0; i < left.length; i++) for (let j = i + 1; j < left.length; j++) {
+                const a = left[i], b = left[j];
+                if ((near(a) - near(b)) * (far(a) - far(b)) > 0) continue;
+                [a, b].filter(o => !o.star && o.e >= _CROSS_E).forEach(o => { if (!worst || o.e > worst.e) worst = o; });
+            }
+            if (!worst) return out;
+            out.add(worst.body);
+            left = left.filter(o => o !== worst);
+        }
+    }
+
+    // Places the crossing worlds among an existing layout: the nearest and farthest points
+    // go where their true distances fall between the other orbits' nearest and farthest
+    // points, so a drawn orbit crosses a neighbour exactly when the real one does.
+    // items: [{ key, au, e, reach }]; `placed`: [{ au, trueE, r, e }] already laid out.
+    function _placeCrossers(lay, items, placed, core, gap, fallbackR, wide) {
+        const lg = au => Math.log(1 + Math.max(au, 0) / _NAV.logAu);
+        const mapper = side => {
+            const knots = [[0, core]];
+            placed.map(p => [lg(p.au * (1 + side * p.trueE)), p.r * (1 + side * p.e)])
+                  .sort((a, b) => a[0] - b[0])
+                  .forEach(k => { const l = knots[knots.length - 1]; if (k[0] > l[0] && k[1] > l[1]) knots.push(k); });
+            if (knots.length === 1) knots.push([lg(items[0].au), Math.max(fallbackR, core + gap)]);
+            const [xl, yl] = knots[knots.length - 1];
+            return x => {
+                if (x >= xl) return yl + (x - xl) * (yl - core) / xl;
+                const i = knots.findIndex(k => k[0] > x), [x0, y0] = knots[i - 1], [x1, y1] = knots[i];
+                return y0 + (x - x0) / (x1 - x0) * (y1 - y0);
+            };
+        };
+        const nearR = mapper(-1), farR = mapper(1);
+        items.forEach(it => {
+            const rp = Math.max(nearR(lg(it.au * (1 - it.e))), core + gap + it.reach);
+            const ra = Math.max(farR(lg(it.au * (1 + it.e))), rp);
+            lay.radii.set(it.key, (rp + ra) / 2);
+            lay.ecc.set(it.key, (ra - rp) / (ra + rp));
+            lay.outer = Math.max(lay.outer, ra + it.reach);
+            lay.span  = Math.max(lay.span, Math.sqrt(rp * ra) + it.reach, (ra + it.reach) / wide);
+        });
     }
 
     // Navigator's layout constants (ss6_navigator SystemViewStyle), as fractions of the
@@ -383,17 +517,243 @@ const SystemViewer = (() => {
         return _gameYear + (_gameDay - 1) / 365.25;
     }
 
-    function _worldAngle(w, wIdx, starMass, elapsed_years) {
+    // ── Elliptical orbits (Sean, 2026-12-24) ─────────────────────────────────
+    // MgT2E and AoW record an eccentricity for worlds and companion stars; the
+    // other editions record none and keep circles. No edition records which way
+    // an orbit points, so that is a display-only direction from the same kind of
+    // hash as the starting angle: never printed or exported as data.
+
+    // Belts are drawn as round bands. Capped below 1, where an orbit stops closing.
+    function _eccOf(body) {
+        const e = _isBeltBody(body) ? 0 : Number(body.eccentricity);
+        return e > 0 ? Math.min(e, 0.95) : 0;
+    }
+
+    // The eccentricity to draw with; _eccOf is the recorded one.
+    function _shownEcc(body) {
+        return _simpleOrbits ? 0 : _eccOf(body);
+    }
+
+    // Direction of an orbit's nearest point to its star: left or right, the same for
+    // everything round one star. Pointing the same way lets the ellipses nest, and lying
+    // along the screen's long side gives them room; pointing each its own way left so
+    // little that the log view had to round them nearly to circles.
+    function _periAngle(body) {
+        const star = body.orbitType === 'P-Type' ? 0 : (body.parentStarIdx ?? 0);
+        return _hashEpoch(_hexId + ':peri:' + star) < Math.PI ? 0 : Math.PI;
+    }
+
+    // Distance from the star over the semi-major axis, at `nu` past the nearest point.
+    function _ellipseF(e, nu) {
+        return e > 0 ? (1 - e * e) / (1 + e * Math.cos(nu)) : 1;
+    }
+
+    // Kepler's equation: mean anomaly → true anomaly, so a world runs fastest
+    // where it is nearest its star.
+    function _trueAnomaly(M, e) {
+        const m = Math.atan2(Math.sin(M), Math.cos(M));
+        let E = e > 0.8 ? Math.PI * Math.sign(m) : m;
+        for (let i = 0; i < 30; i++) {
+            const d = (E - e * Math.sin(E) - m) / (1 - e * Math.cos(E));
+            E -= d;
+            if (Math.abs(d) < 1e-10) break;
+        }
+        return 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
+    }
+
+    // `mean`: the angle a circular orbit would be at.
+    function _orbitAngle(mean, e, peri) {
+        return e > 0 ? peri + _trueAnomaly(mean - peri, e) : mean;
+    }
+
+    // ── Tilted view ───────────────────────────────────────────────────────────
+
+    // Orbit-plane offset → screen offset, plus z: how much nearer the viewer it is.
+    // `lean` (optional): the orbit's own lean out of the plane, see _worldLean.
+    function _project(x, y, lean) {
+        const p = _leanPoint(x, y, lean);
+        const c = Math.cos(_spin), s = Math.sin(_spin), ct = Math.cos(_tilt), st = Math.sin(_tilt);
+        const across = p.x * c - p.y * s, down = p.x * s + p.y * c;
+        return { x: across, y: down * ct - p.h * st, z: down * st + p.h * ct };
+    }
+
+    // ── Leaning orbits (Sean, 2026-12-24) ─────────────────────────────────────
+    // An MgT2E "Inclined" world records how far its orbit leans out of the plane the
+    // others share. The rules don't say which way, so the app picks the line it leans
+    // about (Sean's OK), fixed for each world like its starting angle. Belts stay flat.
+    // Returns { inc, node } in radians, or null for an orbit in the plane.
+    function _worldLean(w, wIdx) {
+        const deg = _isBeltBody(w) ? 0 : Number(w.inclination);
+        return deg > 0 ? { inc: deg * Math.PI / 180, node: _hashEpoch(_hexId + ':node:' + wIdx) } : null;
+    }
+
+    // The same for a secondary or companion star given an inclination by hand (Sean,
+    // 2026-12-24; no edition rolls one). Whatever goes round that star is carried up and
+    // down with it, and its worlds' orbits stay level with the main plane unless they
+    // lean themselves: an inclination is always measured from that one plane.
+    function _starLean(s, sIdx) {
+        const deg = sIdx > 0 ? Number(s.inclination) : 0;
+        return deg > 0 ? { inc: deg * Math.PI / 180, node: _hashEpoch(_hexId + ':starnode:' + sIdx) } : null;
+    }
+
+    // A point on a leaning orbit, given where it would be with the orbit laid flat.
+    // `h` is its height above the plane.
+    function _leanPoint(x, y, lean) {
+        if (!lean) return { x, y, h: 0 };
+        const c = Math.cos(lean.node), s = Math.sin(lean.node);
+        const along = x * c + y * s, off = y * c - x * s, up = off * Math.sin(lean.inc), k = off * Math.cos(lean.inc);
+        return { x: along * c - k * s, y: along * s + k * c, h: up };
+    }
+
+    // The lean as drawn. The view from straight above keeps every orbit laid flat, since
+    // its no-overlap layout and true shapes depend on that; the lean comes in over the
+    // first _LEAN_FULL of tilt and is exact from there on. The Distances window always
+    // uses the true lean.
+    const _LEAN_FULL = 20 * Math.PI / 180;
+    function _drawnLean(lean) {   // from _worldLean or _starLean
+        if (!lean || !_tilt || _simpleOrbits) return null;
+        const t = Math.min(1, _tilt / _LEAN_FULL);
+        return { inc: lean.inc * t * t * (3 - 2 * t), node: lean.node };
+    }
+
+    // How a leaning orbit's plane faces the viewer. `k`: its narrowest scale on screen.
+    // `front`: the screen direction in which it comes toward the viewer.
+    function _planeFacing(lean) {
+        if (!lean) {   // seen from below, the far half is the lower one
+            const c = Math.cos(_tilt);
+            return { k: Math.abs(c), front: c < 0 ? -Math.PI / 2 : Math.PI / 2 };
+        }
+        const p = _project(1, 0, lean), q = _project(0, 1, lean);
+        const det = p.x * q.y - p.y * q.x, sg = det < 0 ? -1 : 1;
+        return { k: Math.abs(det), front: Math.atan2(sg * (p.x * q.z - q.x * p.z), sg * (p.z * q.y - q.z * p.y)) };
+    }
+
+    // Runs `draw` with (0, 0) at (cx, cy) and the orbit plane laid onto the screen.
+    // A path built inside keeps its shape afterwards, so stroke it outside to keep
+    // the line an even width.
+    function _inPlane(ctx, cx, cy, draw, lean) {
+        const p = _project(1, 0, lean), q = _project(0, 1, lean);
+        ctx.save();
+        ctx.transform(p.x, p.y, q.x, q.y, cx, cy);
+        draw();
+        ctx.restore();
+    }
+
+    // Changes the view about the middle of the screen, so what is there stays there.
+    function _setView(tilt, spin) {
+        const c = Math.cos(_spin), s = Math.sin(_spin);
+        // The point on the orbit plane there. Near edge-on, a view panned off the plane has
+        // that point far away, so it is held to `most` and the rest is height above the plane.
+        const most = Math.max(_canvasW, _canvasH) * Math.max(1, _viewZoom);
+        const across = -_viewOffX, ct = Math.cos(_tilt), st = Math.sin(_tilt);
+        const flat = -_viewOffY / ct, down = Math.max(-most, Math.min(most, flat));
+        const h = down === flat ? 0 : (down * ct + _viewOffY) / st;
+        const x = across * c + down * s, y = down * c - across * s;
+        _tilt = Math.max(0, Math.min(_MAX_TILT, tilt));
+        const past = _tilt - Math.PI / 2;
+        if (Math.abs(past) < _EDGE_ON) _tilt = Math.PI / 2 + (past < 0 ? -_EDGE_ON : _EDGE_ON);
+        _spin = Math.atan2(Math.sin(spin), Math.cos(spin));
+        const p = _project(x, y);
+        _viewOffX = -p.x;
+        _viewOffY = -(p.y - h * Math.sin(_tilt));
+        if (_tiltSlider) _tiltSlider.value = String(Math.round(_tilt * 180 / Math.PI));
+        _hideTooltip();
+    }
+
+    // Is the point in this body's padded hit area? A belt or ring is a band either side of its line, as wide on screen
+    // whatever the tilt.
+    function _inHitArea(b, mx, my) {
+        const dx = mx - b.cx, dy = my - b.cy;
+        const d  = Math.hypot(dx, dy);
+        if (b.innerR === undefined) return d <= b.r;
+        if (!_tilt) return d <= b.r && d >= b.innerR;
+        const inPlane = Math.hypot(dx, dy / Math.cos(_tilt));
+        if (!inPlane) return false;
+        const mid = (b.r + b.innerR) / 2, half = (b.r - b.innerR) / 2;
+        if (Math.abs(inPlane - mid) * d / inPlane <= half) return true;
+        // Near edge-on the ring is almost a line: straight up or down to it is the short way
+        return Math.abs(dx) <= mid && Math.abs(Math.abs(dy) - Math.sqrt(mid * mid - dx * dx) * Math.abs(Math.cos(_tilt))) <= half;
+    }
+
+    // Tilted, bodies pass in front of each other: the nearest one whose drawn disc
+    // holds the point. Null in the flat view, which keeps its own picking.
+    function _frontDiscAt(mx, my) {
+        if (!_tilt) return null;
+        for (let i = _hitBodies.length - 1; i >= 0; i--) {
+            const b = _hitBodies[i];
+            const r = b.kind === 'star' ? _starBodyRadius(b.body) : b.bodyR;
+            if (r !== undefined && b.innerR === undefined && Math.hypot(mx - b.cx, my - b.cy) <= r) return b;
+        }
+        return null;
+    }
+
+    // Tilted, the near half of a line round a body passes in front of it: draws the line
+    // again on that half of the body's disc only: the lower half, unless the line leans or is
+    // seen from below (`front`, from _planeFacing).
+    function _clipFrontHalf(ctx, cx, cy, r, draw, front = _planeFacing().front) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, front - Math.PI / 2, front + Math.PI / 2);
+        ctx.clip();
+        draw();
+        ctx.restore();
+    }
+
+    // Draws a line round star `sIdx` now, and remembers it if, tilted, it is close
+    // enough to pass in front of the star's disc.
+    function _lineRoundStar(sIdx, nearest, draw, lean) {
+        draw();
+        if (!_starLines) return;
+        const st = (_sys.stars || [])[sIdx];
+        const { k, front } = _planeFacing(lean);
+        if (!st || nearest * k > _starBodyRadius(st) + 4) return;
+        if (!_starLines.has(sIdx)) _starLines.set(sIdx, []);
+        _starLines.get(sIdx).push({ draw, front });
+    }
+
+    // Path of an orbit round (cx, cy): semi-major axis r, star at a focus.
+    function _orbitPath(ctx, cx, cy, r, e, peri, lean) {
+        if (_tilt || _spin) {
+            ctx.beginPath();
+            _inPlane(ctx, cx, cy, () => {
+                if (!(e > 0)) ctx.arc(0, 0, r, 0, Math.PI * 2);
+                else ctx.ellipse(-r * e * Math.cos(peri), -r * e * Math.sin(peri),
+                                 r, r * Math.sqrt(1 - e * e), peri, 0, Math.PI * 2);
+            }, lean);
+            return;
+        }
+        ctx.beginPath();
+        if (!(e > 0)) { ctx.arc(cx, cy, r, 0, Math.PI * 2); return; }
+        ctx.ellipse(cx - r * e * Math.cos(peri), cy - r * e * Math.sin(peri),
+                    r, r * Math.sqrt(1 - e * e), peri, 0, Math.PI * 2);
+    }
+
+    // `ahead` (optional): radians along the orbit in the direction of travel, for an
+    // object sharing it. Counted in time, so it stays on the line of an ellipse.
+    function _worldAngle(w, wIdx, starMass, elapsed_years, ahead = 0) {
         const period = _worldPeriodYears(w, starMass);
         const epoch  = _hashEpoch(_hexId + ':world:' + wIdx);
-        return epoch + (2 * Math.PI / period) * elapsed_years;
+        const way    = w.retrograde ? -1 : 1;   // an MgT2E "Retrograde" world goes round backwards
+        return _orbitAngle(epoch + way * ((2 * Math.PI / period) * elapsed_years + ahead), _eccOf(w), _periAngle(w));
+    }
+
+    // The other way round: the `ahead`, in radians from -PI to PI, that puts an object in
+    // direction `angle` from the star.
+    function _aheadAt(w, wIdx, starMass, elapsed_years, angle) {
+        const e = _eccOf(w), peri = _periAngle(w), way = w.retrograde ? -1 : 1;
+        const nu = angle - peri;
+        const E = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(nu / 2), Math.sqrt(1 + e) * Math.cos(nu / 2));
+        const mean = peri + E - e * Math.sin(E);
+        const now  = _hashEpoch(_hexId + ':world:' + wIdx) + way * (2 * Math.PI / _worldPeriodYears(w, starMass)) * elapsed_years;
+        const d    = way * (mean - now);
+        return Math.atan2(Math.sin(d), Math.cos(d));
     }
 
     function _starAngle(s, sIdx, elapsed_years) {
         const parentMass = ((_sys.stars || [])[s.parentStarIdx ?? 0] || {}).mass || 1;
         const period     = s.periodYears || _keplerYears(Math.max(_starCompanionAU(s), 0.05), parentMass);
         const epoch      = _hashEpoch(_hexId + ':star:' + sIdx);
-        return epoch + (2 * Math.PI / period) * elapsed_years;
+        return _orbitAngle(epoch + (2 * Math.PI / period) * elapsed_years, _eccOf(s), _periAngle(s));
     }
 
     // Period in years for a moon.  Uses periodHrs if stored; otherwise derives
@@ -1060,6 +1420,8 @@ const SystemViewer = (() => {
                 lum:           star.luminosity ?? null,
                 age:           sys.systemAge ?? null,
                 orbitAU,
+                eccentricity:  own ? ((own[0] && own[0].E) || 0)
+                               : ((idx > 0 && sortedOrbits[idx - 1] && sortedOrbits[idx - 1].E) || 0),
                 // Not `diam`: the System Sheet would start printing it.
                 radiusAU:      star.radius ?? null,
                 name:          (star.label ? `${star.label}: ` : '') + (sc || '?'),
@@ -1204,6 +1566,8 @@ const SystemViewer = (() => {
     // hit areas are padded, so a planet's overlaps its close moons: the body
     // whose drawn disc holds the point wins, else the nearest centre.
     function _findDiscUnderCursor(mx, my) {
+        const front = _frontDiscAt(mx, my);
+        if (front) return front.kind === 'star' || front.kind === 'object' ? null : front;
         let best = null, bestD = Infinity, bestInDisc = false;
         _hitBodies.forEach(b => {
             if (b.kind !== 'world' && b.kind !== 'moon') return;
@@ -1280,10 +1644,254 @@ const SystemViewer = (() => {
         };
     }
 
-    // A world or moon disc: flat in `color`, or (pd from _planetDiscFor)
+    // ── Shaded looks ──────────────────────────────────────────────────────────
+
+    function _seededRnd(str) {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
+        return () => {
+            h = (h + 0x6D2B79F5) | 0;
+            let t = Math.imul(h ^ (h >>> 15), 1 | h);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    // Night side of a ball lit from the right, `phase` (0 to pi) round from the viewer:
+    // black, clear where lit. One set serves every body, turned to face its star.
+    const _SHADE_STEPS = 48, _SHADE_R = 48;
+    const _shades = [];
+    function _shadeFor(phase) {
+        const i = Math.round(phase / Math.PI * _SHADE_STEPS);
+        if (_shades[i]) return _shades[i];
+        const size = 2 * _SHADE_R, c = document.createElement('canvas');
+        c.width = c.height = size;
+        const g = c.getContext('2d'), img = g.createImageData(size, size);
+        const a = i / _SHADE_STEPS * Math.PI, lx = Math.sin(a), lz = Math.cos(a);
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+            let nx = (x + 0.5) / _SHADE_R - 1, ny = (y + 0.5) / _SHADE_R - 1;
+            const q = Math.hypot(nx, ny);
+            if (q > 1) nx /= q;   // carry the rim's shade outward; the body's own circle clips it
+            const nz = Math.sqrt(Math.max(0, 1 - q * q));
+            const t = Math.max(0, Math.min(1, (nx * lx + nz * lz + 0.25) / 0.95));
+            img.data[(y * size + x) * 4 + 3] = 219 * (1 - t * t * (3 - 2 * t));
+        }
+        g.putImageData(img, 0, 0);
+        return _shades[i] = c;
+    }
+
+    function _isGiant(body) {
+        return body.type === 'Gas Giant' ||
+            !!(window.SystemSheet && SystemSheet.isGasGiant && SystemSheet.isGasGiant(body));
+    }
+
+    // Banded giant in the System Sheet's colors for it. Bands bow the way its rings do.
+    function _giantFace(body, R) {
+        const seed = PlanetRenderer.imageSeed(_lookHex || _hexId, body, _seedFallbackFor(body));
+        const pal  = (window.SystemSheet && SystemSheet.gasGiantColors) ? SystemSheet.gasGiantColors(seed)
+                                                                      : ['#c9a87c', '#e6d3b0', '#9d7b52', '#f0e4cc'];
+        const rnd = _seededRnd(seed + '|bands');
+        const c = document.createElement('canvas');
+        c.width = c.height = 2 * R;
+        const g = c.getContext('2d');
+        g.fillStyle = pal[0];
+        g.fillRect(0, 0, 2 * R, 2 * R);
+        for (let v = -1; v < 1.2;) {
+            const h = 0.08 + rnd() * 0.22, w = Math.sqrt(Math.max(0, 1 - v * v));
+            g.globalAlpha = 0.35 + rnd() * 0.45;
+            g.strokeStyle = pal[1 + Math.floor(rnd() * 3)];
+            g.lineWidth   = h * R;
+            g.beginPath();
+            g.ellipse(R, R * (1 + 0.92 * v), Math.max(1, 1.06 * w * R), 0.3 * w * R, 0, 0, Math.PI);
+            g.stroke();
+            v += h * 0.9;
+        }
+        return c;
+    }
+
+    // The body's face for a disc of radius r (`scale` device px to each), evenly lit, or null for a plain
+    // disc. Rendered once and kept, again only when the disc outgrows it. Rocky faces
+    // cost some milliseconds, so a frame makes no more than _faceBudget of them and the
+    // rest wait, plain or at their smaller size.
+    const _FACE_R = { rocky: [24, 79], giant: [64, 256] };   // 79: the globe's own preview budget
+    function _faceFor(body, r, scale) {
+        const giant = _isGiant(body);
+        const have  = _faces.get(body);
+        if (!giant && (!_isTerrestrial(body) || !window.ApproachViewer)) return null;
+        const sizes = giant ? _FACE_R.giant : _FACE_R.rocky;
+        const need  = r * scale;
+        const want  = need > sizes[0] * 1.3 ? sizes[1] : sizes[0];
+        if (have && have.r >= want) return have.canvas;
+        if (!giant && _faceBudget <= 0) return have ? have.canvas : null;
+        let canvas = null;
+        try {
+            if (giant) canvas = _giantFace(body, want);
+            else {
+                _faceBudget--;
+                _faceRenders++;
+                canvas = ApproachViewer.renderEvenDisc(body, _lookHex || _hexId, _seedFallbackFor(body), want).canvas;
+            }
+        } catch (e) {
+            console.warn('[SystemViewer] world face not drawn:', e);
+        }
+        _faces.set(body, { r: canvas ? want : Infinity, canvas });
+        return canvas;
+    }
+
+    // A body lit from `light` (toward its star: screen x and y, and z toward the viewer).
+    // Small discs are shaded gently and brightened, or they vanish against the sky.
+    function _drawShadedDisc(ctx, x, y, r, color, body, light) {
+        const seen  = x + r > 0 && y + r > 0 && x - r < _canvasW && y - r < _canvasH;
+        if (!seen) return;
+        const face  = _faceFor(body, r, ctx.getTransform().a || 1);
+        const grown = Math.max(0, Math.min(1, (r - 3) / 11));
+        const rocky = face && !_isGiant(body);
+        const d     = Math.hypot(light.x, light.y, light.z) || 1;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        if (!face) ctx.fill();
+        ctx.clip();
+        if (face) {
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(face, x - r, y - r, 2 * r, 2 * r);
+            if (rocky) {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = 0.65 - 0.4 * grown;
+                ctx.drawImage(face, x - r, y - r, 2 * r, 2 * r);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        }
+        ctx.globalAlpha = (_lightMode ? 0.35 : 0.5) + 0.45 * grown;
+        ctx.translate(x, y);
+        ctx.rotate(Math.atan2(light.y, light.x));
+        const k = r + 1;
+        ctx.drawImage(_shadeFor(Math.acos(Math.max(-1, Math.min(1, light.z / d)))), -k, -k, 2 * k, 2 * k);
+        ctx.restore();
+    }
+
+    // A belt as rocks along its ring, turned by `angle`. Only the stretch on screen is
+    // drawn. Zooming in adds rocks between the ones already there, fading them in.
+    const _ROCK_SHADES = [0, 1, 2, 3, 4, 5].map(i => 125 + i * 16);
+    function _drawBeltRocks(ctx, cx, cy, r, angle, isMainworld, seed) {
+        // Corners of the screen as seen from the star, in the orbit plane
+        const c = Math.cos(_spin), s = Math.sin(_spin), k = Math.cos(_tilt), PAD = 8;
+        const at = (X, Y) => { const a = X - cx, d = (Y - cy) / k; return [a * c + d * s, d * c - a * s]; };
+        const corners = [at(-PAD, -PAD), at(_canvasW + PAD, -PAD), at(_canvasW + PAD, _canvasH + PAD), at(-PAD, _canvasH + PAD)];
+        if (Math.max(...corners.map(p => Math.hypot(p[0], p[1]))) < r - PAD) return;
+        let from = 0, span = 2 * Math.PI;
+        if (cx < -PAD || cy < -PAD || cx > _canvasW + PAD || cy > _canvasH + PAD) {
+            const mid  = at(_canvasW / 2, _canvasH / 2), m = Math.atan2(mid[1], mid[0]);
+            const offs = corners.map(p => { const a = Math.atan2(p[1], p[0]) - m; return Math.atan2(Math.sin(a), Math.cos(a)); });
+            from = m + Math.min(...offs);
+            span = Math.max(...offs) - Math.min(...offs);
+        }
+        const BASE  = 64;
+        const total = Math.min(3.2 * r, 1500 * 2 * Math.PI / span);
+        const depth = Math.max(0, Math.log2(total / BASE));
+        const hash0 = Math.floor(_seededRnd(seed)() * 4294967296);
+        const grey  = v => _lightMode ? `rgb(${v - 60},${v - 70},${v - 80})` : `rgb(${v},${v - 10},${v - 24})`;
+        const fills = _ROCK_SHADES.map(v => isMainworld ? (_lightMode ? '#1f8f78' : '#4fc3a1') : grey(v));
+        ctx.save();
+        // Level 0 has BASE rocks, level n adds BASE * 2^(n-1) more: twice as many in all
+        for (let lv = 0; lv <= Math.ceil(depth); lv++) {
+            const n = BASE * (lv ? Math.pow(2, lv - 1) : 1), cell = 2 * Math.PI / n;
+            const fade = Math.min(1, depth - lv + 1);
+            const i0 = Math.floor((from - angle) / cell) - 1;
+            const i1 = span >= 2 * Math.PI ? i0 + n - 1 : Math.ceil((from + span - angle) / cell);
+            for (let i = i0; i <= i1; i++) {
+                let h = Math.imul(hash0 ^ (((i % n) + n) % n), 2654435761) ^ Math.imul(lv + 1, 40503);
+                const next = () => {
+                    h = Math.imul(h ^ (h >>> 15), 2246822519);
+                    h = Math.imul(h ^ (h >>> 13), 3266489917);
+                    h ^= h >>> 16;
+                    return (h >>> 0) / 4294967296;
+                };
+                const a = angle + (i + next()) * cell, q = r + (next() + next() - 1) * _BELT_REACH;
+                const x = q * Math.cos(a), y = q * Math.sin(a), g = next(), size = 0.7 + g * g * 1.7;
+                ctx.globalAlpha = (0.35 + next() * 0.6) * fade;
+                ctx.fillStyle   = fills[Math.floor(next() * fills.length)];
+                ctx.fillRect(cx + x * c - y * s - size / 2, cy + (x * s + y * c) * k - size / 2, size, size);
+            }
+        }
+        ctx.restore();
+    }
+
+    // A star's glow and disc, for _drawStar.
+    function _drawBrightStar(ctx, cx, cy, r, color) {
+        const ball = (R, stops) => {
+            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+            stops.forEach(([at, col]) => g.addColorStop(at, col));
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(cx, cy, R, 0, Math.PI * 2);
+            ctx.fill();
+        };
+        const near = color + (_lightMode ? '44' : '77'), far = color + (_lightMode ? '18' : '22');
+        ctx.save();
+        if (!_lightMode) ctx.globalCompositeOperation = 'lighter';
+        ball(r * 5, [[0, near], [0.2, near], [0.45, far], [1, color + '00']]);
+        ctx.globalCompositeOperation = 'source-over';
+        ball(r * 1.25, [[0, color], [0.78, color], [1, color + '00']]);
+        ball(r, _lightMode ? [[0, '#fff3d6'], [0.35, color], [1, color]]
+                           : [[0, '#ffffff'], [0.45, '#ffffff'], [0.85, color], [1, color]]);
+        ctx.restore();
+    }
+
+    // The sky: faint stars, thicker along a hazy band. Drawn once per system and size.
+    function _drawSky(ctx, W, H) {
+        const scale = ctx.getTransform().a || 1;
+        const hex   = _lookHex || _hexId;
+        const key   = [hex, W, H, scale].join('|');
+        if (!_sky || _sky.key !== key) {
+            const canvas = document.createElement('canvas');
+            canvas.width  = Math.max(1, Math.round(W * scale));
+            canvas.height = Math.max(1, Math.round(H * scale));
+            const g = canvas.getContext('2d'), rnd = _seededRnd('sky' + hex);
+            g.scale(scale, scale);
+            const lean = rnd() * Math.PI, c = Math.cos(lean), s = Math.sin(lean), L = Math.hypot(W, H);
+            const fit  = Math.min(1, L / 1600);   // a small picture gets a smaller sky, not a denser one
+            const band = (u, v) => [W / 2 + u * c - v * s, H / 2 + u * s + v * c];
+            // The haze is painted eight times too strong at quarter size, then laid down once
+            // at an eighth: painted faintly, its many layers round off into stripes.
+            const haze = document.createElement('canvas');
+            haze.width  = Math.max(1, Math.ceil(W / 4));
+            haze.height = Math.max(1, Math.ceil(H / 4));
+            const hz = haze.getContext('2d');
+            hz.scale(haze.width / W, haze.height / H);
+            for (let i = 0; i < 46; i++) {
+                const [x, y] = band((i / 45 - 0.5) * L, (rnd() + rnd() - 1) * 90 * fit), R = (90 + rnd() * 130) * fit;
+                const blue = rnd() < 0.5, q = hz.createRadialGradient(x, y, 0, x, y, R);
+                q.addColorStop(0, blue ? 'rgba(90,110,170,0.28)' : 'rgba(150,110,120,0.22)');
+                q.addColorStop(1, blue ? 'rgba(90,110,170,0)' : 'rgba(150,110,120,0)');
+                hz.fillStyle = q;
+                hz.fillRect(x - R, y - R, 2 * R, 2 * R);
+            }
+            g.globalAlpha = 0.14;
+            g.imageSmoothingQuality = 'high';
+            g.drawImage(haze, 0, 0, W, H);
+            const tints = ['#ffffff', '#cfdcff', '#ffe6c8', '#ffd0b0'];
+            for (let i = 0; i < 1300 * fit * fit; i++) {
+                const [x, y] = i % 2 ? band((rnd() - 0.5) * L, (rnd() + rnd() + rnd() - 1.5) * 170 * fit)
+                                     : [rnd() * W, rnd() * H];
+                const m = rnd();
+                g.globalAlpha = 0.06 + m * m * m * 0.3;
+                g.fillStyle   = tints[Math.floor(rnd() * tints.length)];
+                g.beginPath();
+                g.arc(x, y, 0.35 + m * m * m * m * 0.55, 0, Math.PI * 2);
+                g.fill();
+            }
+            _sky = { key, canvas };
+        }
+        ctx.drawImage(_sky.canvas, 0, 0, W, H);
+    }
+
+    // A world or moon disc: shaded (above) or flat in `color`, or (pd from _planetDiscFor)
     // the planet cross-faded over it, with the globe's limb and terminator.
-    function _drawBodyDisc(ctx, x, y, r, color, pd) {
-        if (!pd || pd.alpha < 1) {
+    function _drawBodyDisc(ctx, x, y, r, color, pd, body, light) {
+        if (_shaded && (!pd || pd.alpha < 1)) _drawShadedDisc(ctx, x, y, r, color, body, light);
+        else if (!pd || pd.alpha < 1) {
             ctx.fillStyle = color;
             ctx.beginPath();
             ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -1309,6 +1917,8 @@ const SystemViewer = (() => {
     }
 
     function _findTerrestrialUnderCursor(mx, my) {
+        const front = _frontDiscAt(mx, my);
+        if (front) return front.kind !== 'star' && front.kind !== 'object' && _isTerrestrial(front.body) ? front.body : null;
         for (let i = _hitBodies.length - 1; i >= 0; i--) {
             const b = _hitBodies[i];
             if (b.kind !== 'world' && b.kind !== 'moon') continue;
@@ -1458,6 +2068,9 @@ const SystemViewer = (() => {
         else if (found.edition === 'T5')    _sys = _normalizeT5(found.raw);
         else                                _sys = _normalizeRTT(found.raw);
         _hitBodies = [];
+        _faces     = new WeakMap();   // an edited moon can be the same object as before
+        _loadObjects();
+        if (_objPanel) _objPanel.render();
         if (_tooltip) _tooltip.style.display = 'none';
     }
 
@@ -1483,13 +2096,20 @@ const SystemViewer = (() => {
         _viewZoom    = 1.0;
         _viewOffX    = 0;
         _viewOffY    = 0;
+        _tilt        = 0;
+        _spin        = 0;
+        _tilting     = null;
+        _swallowMenu = false;
         _follow      = null;
         _growBase    = null;
         _globeArmed  = true;
         _discCache   = null;
+        _faces       = new WeakMap();
+        _sky         = null;
         _gameYear    = (window.orreryDefaultYear !== undefined) ? window.orreryDefaultYear : 0;
         _gameDay     = (window.orreryDefaultDay  !== undefined) ? window.orreryDefaultDay  : 1;
         _paused      = false;
+        _loadObjects();
         _buildOverlay(hexId);
         _startLoop();
     }
@@ -1498,8 +2118,12 @@ const SystemViewer = (() => {
         if (!_overlay) return;
         _closeGifDialog();
         _closeDistances();
+        if (_objPanel) _objPanel.close();
+        _objects     = null;
+        _hideObjects = false;
         window.removeEventListener('mousemove', _onWindowMouseMove);
         window.removeEventListener('mouseup',   _onWindowMouseUp);
+        window.removeEventListener('contextmenu', _onContextMenu, true);
         cancelAnimationFrame(_animFrameId);
         _overlay.remove();
         _overlay     = null;
@@ -1514,10 +2138,16 @@ const SystemViewer = (() => {
         _viewZoom    = 1.0;
         _viewOffX    = 0;
         _viewOffY    = 0;
+        _tilt        = 0;
+        _spin        = 0;
+        _tilting     = null;
+        _swallowMenu = false;
         _follow      = null;
         _growBase    = null;
         _globeArmed  = true;
         _discCache   = null;
+        _faces       = new WeakMap();
+        _sky         = null;
         _dragging      = false;
         _dragLast      = null;
         _animFrameId   = null;
@@ -1528,6 +2158,7 @@ const SystemViewer = (() => {
         _dayInput      = null;
         _paused        = false;
         _pauseBtn      = null;
+        _tiltSlider    = null;
         _hideMoons              = false;
         _hideHZ                 = false;
         _hideMainworldHighlight = false;
@@ -1616,7 +2247,7 @@ const SystemViewer = (() => {
             fontSize: '11px', color: P.hint,
             marginLeft: 'auto', flex: '0 1 auto', textAlign: 'right'
         }, oneLine);
-        hint.textContent = 'Scroll over a world to zoom in on it  ·  Drag to pan  ·  Zoom close or click a world for its globe  ·  Scroll out at full view or ESC to return';
+        hint.textContent = 'Scroll over a world to zoom in on it  ·  Drag to pan  ·  Right-drag to tilt and spin  ·  Zoom close or click a world for its globe  ·  Scroll out at full view or ESC to return';
         hint.title = hint.textContent;
 
         // Year input
@@ -1706,6 +2337,27 @@ const SystemViewer = (() => {
         });
         linearWrap.append(linearCheck, linearLbl);
 
+        const simpleWrap = document.createElement('label');
+        Object.assign(simpleWrap.style, {
+            display: 'flex', alignItems: 'center', gap: '5px',
+            fontSize: '11px', cursor: 'pointer', whiteSpace: 'nowrap'
+        });
+        simpleWrap.title = 'Draw every orbit as a plain circle in one plane, so none cross. Remembered until you untick it; GIFs and exported orrery images follow it. The system itself is not changed.';
+        const simpleChk = document.createElement('input');
+        simpleChk.id      = 'sv-simple-orbits';
+        simpleChk.type    = 'checkbox';
+        simpleChk.checked = _simpleOrbits;
+        Object.assign(simpleChk.style, { cursor: 'pointer' });
+        const simpleLbl = document.createElement('span');
+        simpleLbl.textContent = 'Simple orbits';
+        Object.assign(simpleLbl.style, { color: P.sub });
+        simpleChk.addEventListener('change', () => {
+            _simpleOrbits = simpleChk.checked;
+            try { localStorage.setItem(_SIMPLE_KEY, _simpleOrbits ? '1' : '0'); } catch (e) { /* storage blocked */ }
+            if (_distPanel) { _distPanel.sys = null; _updateDistances(true); }   // its notes mention this
+        });
+        simpleWrap.append(simpleChk, simpleLbl);
+
         // Orbit lines slider
         const orbitWrap = document.createElement('span');
         Object.assign(orbitWrap.style, { display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px' });
@@ -1720,6 +2372,34 @@ const SystemViewer = (() => {
             _orbitOpacity = parseFloat(orbitSlider.value);
         });
         orbitWrap.append(orbitLbl, orbitSlider);
+
+        // Tilt slider and Flat button (the same view as a right-drag, for trackpads)
+        const tiltWrap = document.createElement('span');
+        Object.assign(tiltWrap.style, { display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px' });
+        const tiltLbl = document.createElement('span');
+        tiltLbl.textContent = 'Tilt:';
+        Object.assign(tiltLbl.style, { color: P.sub, whiteSpace: 'nowrap' });
+        _tiltSlider = document.createElement('input');
+        _tiltSlider.id = 'sv-tilt';
+        _tiltSlider.type = 'range'; _tiltSlider.min = '0'; _tiltSlider.step = '1';
+        _tiltSlider.max = String(Math.round(_MAX_TILT * 180 / Math.PI));
+        _tiltSlider.value = String(Math.round(_tilt * 180 / Math.PI));
+        _tiltSlider.title = 'Tilt the view: from above, through edge-on in the middle, to below (or hold the right mouse button and drag)';
+        Object.assign(_tiltSlider.style, { width: '100px', cursor: 'pointer' });
+        _tiltSlider.addEventListener('input', () => {
+            _setView(parseFloat(_tiltSlider.value) * Math.PI / 180, _spin);
+        });
+        const flatBtn = document.createElement('button');
+        flatBtn.id = 'sv-flat-btn';
+        flatBtn.textContent = 'Flat';
+        flatBtn.title = 'Back to the flat view from straight above';
+        Object.assign(flatBtn.style, {
+            background: 'transparent', border: `1px solid ${P.badge}`,
+            color: P.accent, padding: '1px 7px', cursor: 'pointer',
+            fontFamily: 'inherit', fontSize: '11px', whiteSpace: 'nowrap'
+        });
+        flatBtn.addEventListener('click', () => { _setView(0, 0); flatBtn.blur(); });
+        tiltWrap.append(tiltLbl, _tiltSlider, flatBtn);
 
         const hideMoonsWrap = document.createElement('label');
         Object.assign(hideMoonsWrap.style, {
@@ -1860,6 +2540,14 @@ const SystemViewer = (() => {
         });
         distBtn.addEventListener('click', () => { _toggleDistances(); distBtn.blur(); });
 
+        // Objects on orbits — asteroids, stations and the like the user places
+        const objBtn = document.createElement('button');
+        objBtn.id = 'sv-obj-btn';
+        objBtn.textContent = 'Objects';
+        objBtn.title = 'Place an asteroid, station or other object on a world\'s or belt\'s orbit';
+        objBtn.style.cssText = gifBtn ? gifBtn.style.cssText : distBtn.style.cssText;
+        objBtn.addEventListener('click', () => { _toggleObjects(); objBtn.blur(); });
+
         const closeBtn = document.createElement('button');
         closeBtn.textContent = '✕';
         Object.assign(closeBtn.style, {
@@ -1871,7 +2559,7 @@ const SystemViewer = (() => {
         closeBtn.style.flexShrink = '0';
 
         topRow.append(title, editionBadge, sub, hint, closeBtn);
-        ctrlRow.append(...[yearWrap, dayWrap, speedWrap, linearWrap, orbitWrap, hideMoonsWrap, hideHZWrap, hideHighlightWrap, _pauseBtn, distBtn, sheetBtn, gifBtn, editBtn].filter(Boolean));
+        ctrlRow.append(...[yearWrap, dayWrap, speedWrap, linearWrap, simpleWrap, orbitWrap, tiltWrap, hideMoonsWrap, hideHZWrap, hideHighlightWrap, _pauseBtn, distBtn, window.OrbitObjects ? objBtn : null, sheetBtn, gifBtn, editBtn].filter(Boolean));
         header.append(topRow, ctrlRow);
         _overlay.appendChild(header);
 
@@ -1907,9 +2595,10 @@ const SystemViewer = (() => {
         _orrCanvas.addEventListener('wheel',      _onWheel,     { passive: false });
         _orrCanvas.addEventListener('mousedown',  _onMouseDown);
         _orrCanvas.addEventListener('mousemove',  _onMouseMove);
-        _orrCanvas.addEventListener('mouseleave', _hideTooltip);
+        _orrCanvas.addEventListener('mouseleave', () => { _hideTooltip(); if (_placing) _placing.mouse = null; });
         window.addEventListener('mousemove', _onWindowMouseMove);
         window.addEventListener('mouseup',   _onWindowMouseUp);
+        window.addEventListener('contextmenu', _onContextMenu, true);
     }
 
     // ── Orrery Draw ───────────────────────────────────────────────────────────
@@ -1928,9 +2617,11 @@ const SystemViewer = (() => {
             }
             const dtSec = (now - _lastFrameTime) / 1000;
             _lastFrameTime = now;
+            _faceBudget = 1;
             _drawOrrery();
             // Following a world: re-anchor it and draw again, so it never lags a frame.
             if (_follow && !_dragging && _applyFollow(dtSec)) _drawOrrery();
+            if (_placing) _drawPlacing();
             _updateDistances();
             _animFrameId = requestAnimationFrame(tick);
         }
@@ -1945,18 +2636,22 @@ const SystemViewer = (() => {
 
         ctx.clearRect(0, 0, W, H);
         _hitBodies = [];
+        _drawnOrbits = [];
+        if (_placing) _orbitPicks = [];
+        // Tilted: lines first, then every body from far to near. Flat: drawn as they come.
+        _bodyQueue = _tilt ? [] : null;
+        _starLines = _tilt ? new Map() : null;
 
         const sys    = _sys;
         const stars  = sys.stars || [];
         const worlds = (sys.worlds || []).filter(w => w.type !== 'Empty');
 
         // Max AU in system → calibrate base log scale
+        // (true scale fits the far end of an elliptical orbit; the log view's layout does its own fitting)
         let maxAU = 1;
-        worlds.forEach(w => { if ((w.au || 0) > maxAU) maxAU = w.au; });
-        stars.slice(1).forEach(s => {
-            const au = _starCompanionAU(s);
-            if (au > maxAU) maxAU = au;
-        });
+        const farthest = (b, au) => _linearScale ? au * (1 + _shownEcc(b)) : au;
+        worlds.forEach(w => { maxAU = Math.max(maxAU, farthest(w, w.au || 0)); });
+        stars.slice(1).forEach(s => { maxAU = Math.max(maxAU, farthest(s, _starCompanionAU(s))); });
         maxAU = Math.max(maxAU * 1.18, 2);
 
         const margin     = 70;
@@ -2015,7 +2710,16 @@ const SystemViewer = (() => {
         // the whole layout (companions too) is scaled to fit the view, as Navigator fits its
         // content; bodies shrink (_bodyFit) only if the pushes alone overflow it. Zoom stays
         // geometric.
+        // Elliptical orbits (2026-12-24): a world whose orbit really crosses another's is
+        // drawn crossing it (_findCrossers, _placeCrossers). For the rest the layout keeps
+        // the same clearance all the way round. If they still leave no room with bodies at
+        // their smallest, how far an ellipse may sit off-centre (px, `cap`) is limited to
+        // the most that fits, and orbits past it are rounded off. Linear is always true.
+        _crossBodies = new Set();
         let primaryRadii = null;
+        let primaryEcc   = null;
+        const compEcc    = new Map();   // companion star → eccentricity as drawn
+        const worldIdxMap = new Map(worlds.map((w, i) => [w, i]));   // stable index for the angle hashes
         let subRadii     = new Map();   // companion star → its layout (radii: Map world → drawn radius)
         let hzPairs      = null;
         _bodyFit = 1;
@@ -2028,20 +2732,34 @@ const SystemViewer = (() => {
             const g         = zoomScale > 1 ? 1 : _bodyGrowth();
             const avail     = (_growBodies && _viewZoom < 1) ? baseMaxR * _viewZoom : baseMaxR;
             const byAu  = (a, b) => (a.au || 0) - (b.au || 0) || String(a.name || '').localeCompare(String(b.name || ''));
-            const layoutAt = (R, fit) => {
+            const wide = Math.max(1, (W / 2 - margin) / baseMaxR);
+            const setOf = sIdx => sIdx === 0 ? primaryWorlds
+                : worlds.filter(w => w.orbitType === 'S-Type' && w.parentStarIdx === sIdx);
+            const fitKey = [_hexId, avail, wide, g, _hideMoons, _hideMainworldHighlight, _simpleOrbits].join('|');
+            const fresh  = !_layoutFit || _layoutFit.sys !== sys || _layoutFit.key !== fitKey;
+            const crossers = fresh ? new Set() : _layoutFit.crossers;
+            if (fresh) stars.forEach((_, sIdx) => {
+                _findCrossers(setOf(sIdx).map(w => ({ body: w, au: w.au || 0, e: _shownEcc(w) })).concat(
+                    stars.filter((c, ci) => ci !== 0 && ci !== sIdx && (c.parentStarIdx ?? 0) === sIdx)
+                         .map(c => ({ body: c, star: true, au: _starCompanionAU(c), e: _shownEcc(c) }))
+                )).forEach(w => crossers.add(w));
+            });
+            crossers.forEach(w => { _crossBodies.add(w); (w.moons || []).forEach(m => _crossBodies.add(m)); });
+            const layoutAt = (R, fit, cap) => {
                 const gs = g * fit, gap = _LAYOUT_GAP * fit;
                 const subs = new Map();
                 const around = (sIdx, depth) => {
                     const top  = sIdx === 0;
                     const st   = stars[sIdx] || {};
-                    const wl   = (top ? primaryWorlds
-                                      : worlds.filter(w => w.orbitType === 'S-Type' && w.parentStarIdx === sIdx)).slice().sort(byAu);
+                    const own  = setOf(sIdx).slice().sort(byAu);
+                    const wl   = own.filter(w => !crossers.has(w));
                     const core = _starBodyRadius(st) * _STAR_CLEAR;
                     const inner = top ? Math.max(_NAV.inner * R, core + gap) : core + _NAV.compInnerGap * R;
                     const outer = top ? Math.max(R, inner) : inner + Math.max(_NAV.compSpan, (wl.length - 1) * _NAV.compGap) * R;
                     const radii = _navOrbitRadii(wl.map(w => w.au || 0), inner, outer, (top ? _NAV.minGap : _NAV.compGap) * R);
                     const items = wl.map((w, i) => ({
                         key: w, world: true, au: w.au || 0, nat: radii[i],
+                        e: Math.min(_shownEcc(w), cap / Math.max(radii[i], 1)), peri: _periAngle(w),
                         reach: _isBeltBody(w) ? _BELT_REACH : _worldReach(w, gs),
                     }));
                     const lastAu = wl.length ? (wl[wl.length - 1].au || 0) : 0;
@@ -2056,13 +2774,19 @@ const SystemViewer = (() => {
                             let nat;
                             if (wl.length && au <= lastAu) nat = _navAmongWorlds(au, wl, radii, inner);
                             else { nat = stackR + reach; stackR = nat + reach + _NAV.compOutsideGap * R; }
-                            items.push({ key: c, au, nat, reach });
+                            items.push({ key: c, au, nat, reach,
+                                         e: Math.min(_shownEcc(c), cap / Math.max(nat, 1)), peri: _periAngle(c) });
                         });
-                    const lay = _pushRings(items, core, gap);
+                    const lay = _pushRings(items, core, gap, wide);
                     lay.worldsOuter = 0;
                     items.forEach(it => {
-                        if (it.world) lay.worldsOuter = Math.max(lay.worldsOuter, lay.radii.get(it.key) + it.reach);
+                        if (it.world) lay.worldsOuter = Math.max(lay.worldsOuter, it.far);
                     });
+                    const crossing = own.filter(w => crossers.has(w)).map(w => ({
+                        key: w, au: w.au || 0, e: _shownEcc(w), reach: _worldReach(w, gs) }));
+                    if (crossing.length) _placeCrossers(lay, crossing, items.map(it => ({
+                        au: it.au, trueE: _shownEcc(it.key), r: lay.radii.get(it.key), e: it.e })),
+                        core, gap, (inner + outer) / 2, wide);
                     if (top) {   // natural log radius → drawn, for the HZ band
                         lay.pairs = [[0, 0]].concat(items.map(it => [
                             it.world ? _scaleR(it.key.au || 0, maxAU, scaledMaxR) : _compRingR.get(it.key),
@@ -2075,23 +2799,44 @@ const SystemViewer = (() => {
                 return lay;
             };
             // Fit the whole layout to the view (Navigator fits its content radius).
-            let R = avail, lay = layoutAt(R, 1);
-            for (let k = 0; k < 6 && lay.outer > avail * 1.001; k++) {
-                const prevOuter = lay.outer;
-                R *= avail / lay.outer;
-                lay = layoutAt(R, 1);
-                if (lay.outer >= prevOuter - 0.5) break;
-            }
-            let fit = 1;
-            if (lay.outer > avail * 1.001) {
-                let lo = _MIN_BODY_FIT, hi = 1;
-                for (let k = 0; k < 16; k++) {
-                    const mid = (lo + hi) / 2;
-                    if (layoutAt(R, mid).outer > avail) hi = mid; else lo = mid;
+            const solve = cap => {
+                let R = avail, lay = layoutAt(R, 1, cap);
+                for (let k = 0; k < 6 && lay.span > avail * 1.001; k++) {
+                    const prevOuter = lay.span;
+                    R *= avail / lay.span;
+                    lay = layoutAt(R, 1, cap);
+                    if (lay.span >= prevOuter - 0.5) break;
                 }
-                fit = lo;
-                lay = layoutAt(R, fit);
+                let fit = 1;
+                if (lay.span > avail * 1.001) {
+                    let lo = _MIN_BODY_FIT, hi = 1;
+                    for (let k = 0; k < 16; k++) {
+                        const mid = (lo + hi) / 2;
+                        if (layoutAt(R, mid, cap).span > avail) hi = mid; else lo = mid;
+                    }
+                    fit = lo;
+                    lay = layoutAt(R, fit, cap);
+                }
+                return { R, fit, cap, span: lay.span };
+            };
+            // Solved once and kept until something it depends on changes: the
+            // search for the cap is too much work for every frame.
+            if (fresh) {
+                const maxE = Math.max(0, ...worlds.map(_shownEcc), ...stars.slice(1).map(_shownEcc));
+                let best = solve(Infinity);
+                if (maxE > 0 && best.span > avail * 1.001) {
+                    best = solve(0);
+                    const limit = Math.max(avail * 1.001, best.span);   // never spill further than circles do
+                    let lo = 0, hi = avail;
+                    for (let k = 0; k < 10; k++) {
+                        const mid = (lo + hi) / 2, got = solve(mid);
+                        if (got.span > limit) hi = mid; else { lo = mid; best = got; }
+                    }
+                }
+                _layoutFit = Object.assign(best, { sys, key: fitKey, crossers });
             }
+            const fit = _layoutFit.fit;
+            const lay = layoutAt(_layoutFit.R, fit, _layoutFit.cap);
             if (zoomScale > 1) {
                 lay.radii.forEach((v, k) => lay.radii.set(k, v * zoomScale));
                 lay.subs.forEach(sub => sub.radii.forEach((v, k) => sub.radii.set(k, v * zoomScale)));
@@ -2099,12 +2844,13 @@ const SystemViewer = (() => {
             }
             _bodyFit     = fit;
             primaryRadii = lay.radii;
+            primaryEcc   = lay.ecc;
             subRadii     = lay.subs;
             hzPairs      = lay.pairs;
             const all = [lay, ...lay.subs.values()];
             stars.slice(1).forEach(s => {
                 const owner = all.find(l => l.radii.has(s));
-                if (owner) _compRingR.set(s, owner.radii.get(s));
+                if (owner) { _compRingR.set(s, owner.radii.get(s)); compEcc.set(s, owner.ecc.get(s)); }
             });
         }
         const _compNatR = new Map(_compRingR);   // sub-systems are drawn by their own layout above
@@ -2113,26 +2859,22 @@ const SystemViewer = (() => {
         // Companion star screen positions
         const companions = stars.slice(1);
         const starPos    = new Map();
-        starPos.set(0, { cx: originX, cy: originY });
+        starPos.set(0, { cx: originX, cy: originY, cz: 0 });
 
         // Elapsed in-game years drives all orbital angles
         const elapsed_years = _elapsedYears();
 
-        // Build a stable world→index map for epoch hashing
-        const worldIdxMap = new Map(worlds.map((w, i) => [w, i]));
-
         // Companion star positions — physical Kepler periods
         companions.forEach((s, i) => {
-            const dist      = _compRingR.get(s);
             const angle     = _starAngle(s, i + 1, elapsed_years);
-            const parentPos = starPos.get(s.parentStarIdx ?? 0) || { cx: originX, cy: originY };
-            starPos.set(i + 1, {
-                cx: parentPos.cx + dist * Math.cos(angle),
-                cy: parentPos.cy + dist * Math.sin(angle)
-            });
+            const dist      = _compRingR.get(s) *
+                              _ellipseF(compEcc.get(s) ?? _shownEcc(s), angle - _periAngle(s));
+            const parentPos = starPos.get(s.parentStarIdx ?? 0) || starPos.get(0);
+            const p         = _project(dist * Math.cos(angle), dist * Math.sin(angle), _drawnLean(_starLean(s, i + 1)));
+            starPos.set(i + 1, { cx: parentPos.cx + p.x, cy: parentPos.cy + p.y, cz: parentPos.cz + p.z });
         });
 
-        if (!_lightMode) _drawStarField(ctx, W, H);
+        if (!_lightMode) (_shaded ? _drawSky : _drawStarField)(ctx, W, H);
 
         // HZ band — hzAU is set by the normaliser for all editions
         const hzAU      = sys.hzAU !== undefined ? sys.hzAU : _orbitToAU(sys.hzco || 3);
@@ -2153,13 +2895,16 @@ const SystemViewer = (() => {
 
             if (_orbitOpacity > 0 && orbitR <= _MAX_DASHED_RING_RADIUS) {
                 const orbitAlpha = _lightMode ? _orbitOpacity * 0.80 : _orbitOpacity * 0.55;
-                ctx.beginPath();
-                ctx.arc(parentPos.cx, parentPos.cy, orbitR, 0, Math.PI * 2);
-                ctx.strokeStyle = `rgba(69, 162, 158, ${orbitAlpha.toFixed(3)})`;
-                ctx.lineWidth   = 1 + _orbitOpacity * 1.5;
-                ctx.setLineDash([4, 6]);
-                ctx.stroke();
-                ctx.setLineDash([]);
+                const e = compEcc.get(s) ?? _shownEcc(s);
+                const lean = _drawnLean(_starLean(s, sIdx));
+                _lineRoundStar(s.parentStarIdx ?? 0, orbitR * (1 - e), () => {
+                    _orbitPath(ctx, parentPos.cx, parentPos.cy, orbitR, e, _periAngle(s), lean);
+                    ctx.strokeStyle = `rgba(69, 162, 158, ${orbitAlpha.toFixed(3)})`;
+                    ctx.lineWidth   = 1 + _orbitOpacity * 1.5;
+                    ctx.setLineDash([4, 6]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }, lean);
             }
 
             const sWorlds = worlds.filter(
@@ -2172,28 +2917,41 @@ const SystemViewer = (() => {
                 const subMaxR     = _compNatR.get(s) * 0.28;
                 const compStarMass = ((stars[sIdx] || {}).mass) || 1;
                 const sub = subRadii.get(s);
-                _drawWorldSet(ctx, sWorlds, pos.cx, pos.cy, subMaxAU, subMaxR, elapsed_years, compStarMass, worldIdxMap,
-                              sub ? sub.radii : null);
+                _drawWorldSet(ctx, sWorlds, sIdx, pos, subMaxAU, subMaxR, elapsed_years, compStarMass, worldIdxMap,
+                              sub ? sub.radii : null, sub ? sub.ecc : null);
             }
         });
 
         // Primary worlds
         if (primaryWorlds.length > 0) {
             const primaryStarMass = ((stars[0] || {}).mass) || 1;
-            _drawWorldSet(ctx, primaryWorlds, originX, originY, maxAU, scaledMaxR, elapsed_years, primaryStarMass, worldIdxMap,
-                          primaryRadii);
+            _drawWorldSet(ctx, primaryWorlds, 0, starPos.get(0), maxAU, scaledMaxR, elapsed_years, primaryStarMass, worldIdxMap,
+                          primaryRadii, primaryEcc);
         }
 
         // Stars — topmost layer
         stars.forEach((s, i) => {
             const pos = starPos.get(i);
-            _drawStar(ctx, s, pos.cx, pos.cy, i);
-            _hitBodies.push({
-                kind: 'star', body: s,
-                cx: pos.cx, cy: pos.cy,
-                r: _starBodyRadius(s) + 8
+            _drawBody(pos.cz, () => {
+                _drawStar(ctx, s, pos.cx, pos.cy, i);
+                const lines = _starLines && _starLines.get(i);
+                if (lines) lines.forEach(l => _clipFrontHalf(ctx, pos.cx, pos.cy, _starBodyRadius(s), l.draw, l.front));
+                _hitBodies.push({
+                    kind: 'star', body: s,
+                    cx: pos.cx, cy: pos.cy, z: pos.cz,
+                    r: _starBodyRadius(s) + 8
+                });
             });
         });
+
+        if (_bodyQueue) _bodyQueue.sort((a, b) => a.z - b.z).forEach(b => b.draw());
+        _bodyQueue = null;
+        _starLines = null;
+    }
+
+    // Draws a body now, or (tilted) queues it to be drawn in order of depth.
+    function _drawBody(z, draw) {
+        if (_bodyQueue) _bodyQueue.push({ z, draw }); else draw();
     }
 
     // ── World set ─────────────────────────────────────────────────────────────
@@ -2211,24 +2969,36 @@ const SystemViewer = (() => {
     }
 
     // `radii` (optional): Map world → drawn ring radius from the no-overlap
-    // layout; without it each ring sits at its natural radius.
-    function _drawWorldSet(ctx, worldList, cx, cy, maxAU, maxPx, elapsed_years, starMass, worldIdxMap, radii) {
+    // layout; without it each ring sits at its natural radius. `eccs` likewise:
+    // Map world → eccentricity as drawn; without it, the true one.
+    // `sIdx`, `pos`: the star they go round and where it is drawn.
+    function _drawWorldSet(ctx, worldList, sIdx, pos, maxAU, maxPx, elapsed_years, starMass, worldIdxMap, radii, eccs) {
+        const { cx, cy, cz } = pos;
+        const eccR   = w => (eccs && eccs.has(w)) ? eccs.get(w) : _shownEcc(w);
         const ringR  = w => (radii && radii.has(w)) ? radii.get(w) : _scaleR(w.au || 0, maxAU, maxPx);
         const belts  = worldList.filter(_isBeltBody);
         const bodies = worldList.filter(w => !_isBeltBody(w));
+
+        if (_placing) worldList.forEach(w => {
+            const r = ringR(w);
+            if (r >= 2) _orbitPicks.push({ world: w, wIdx: worldIdxMap.get(w) ?? 0, starMass, elapsed_years,
+                                           cx, cy, r, e: eccR(w), peri: _periAngle(w) });
+        });
 
         belts.forEach(w => {
             const r      = ringR(w);
             const isMW   = _isMainworldBelt(w);
             const wIdx   = worldIdxMap.get(w) ?? 0;
             const angle  = _worldAngle(w, wIdx, starMass, elapsed_years);
-            _drawBeltRing(ctx, cx, cy, r, isMW && !_hideMainworldHighlight, -(angle * r));
+            _lineRoundStar(sIdx, r, () => _shaded
+                ? _drawBeltRocks(ctx, cx, cy, r, angle, isMW && !_hideMainworldHighlight, _hexId + '|belt|' + (w.name || wIdx))
+                : _drawBeltRing(ctx, cx, cy, r, isMW && !_hideMainworldHighlight, -(angle * r)));
             if (isMW && w.name && !_hideMainworldHighlight) {
                 ctx.save();
                 ctx.fillStyle = _lightMode ? '#0d6b64' : '#66fcf1';
                 ctx.font      = '11px "Share Tech Mono", monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText(w.name, cx, cy - r - 8);
+                ctx.fillText(w.name, cx, cy - r * Math.abs(Math.cos(_tilt)) - 8);
                 ctx.restore();
             }
             _hitBodies.push({
@@ -2241,20 +3011,209 @@ const SystemViewer = (() => {
             const r = ringR(w);
             if (r < 2) return;
             const worldAlpha = _lightMode ? _orbitOpacity * 0.65 : _orbitOpacity * 0.40;
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(69, 162, 158, ${worldAlpha.toFixed(3)})`;
-            ctx.lineWidth   = 1 + _orbitOpacity * 1.5;
-            ctx.stroke();
+            const lean = _drawnLean(_worldLean(w, worldIdxMap.get(w) ?? 0));
+            _lineRoundStar(sIdx, r * (1 - eccR(w)), () => {
+                _orbitPath(ctx, cx, cy, r, eccR(w), _periAngle(w), lean);
+                ctx.strokeStyle = `rgba(69, 162, 158, ${worldAlpha.toFixed(3)})`;
+                ctx.lineWidth   = 1 + _orbitOpacity * 1.5;
+                ctx.stroke();
+            }, lean);
         });
 
         bodies.forEach(w => {
-            const r      = ringR(w);
             const wIdx   = worldIdxMap.get(w) ?? 0;
             const angle  = _worldAngle(w, wIdx, starMass, elapsed_years);
-            const px     = cx + r * Math.cos(angle);
-            const py     = cy + r * Math.sin(angle);
-            _drawWorld(ctx, w, px, py, elapsed_years, wIdx);
+            _drawnOrbits.push({ name: w.name || '', r: ringR(w), e: eccR(w), trueE: _eccOf(w), au: w.au || 0,
+                                star: w.orbitType === 'P-Type' ? 0 : (w.parentStarIdx ?? 0), crosses: _crossBodies.has(w),
+                                angle, lean: _worldLean(w, wIdx), retrograde: !!w.retrograde });
+            const r      = ringR(w) * _ellipseF(eccR(w), angle - _periAngle(w));
+            const p      = _project(r * Math.cos(angle), r * Math.sin(angle), _drawnLean(_worldLean(w, wIdx)));
+            const light  = { x: -p.x, y: -p.y, z: -p.z };   // toward its star; its moons share it
+            _drawBody(cz + p.z, () => _drawWorld(ctx, w, cx + p.x, cy + p.y, elapsed_years, wIdx, cz + p.z, light));
+        });
+
+        if (_objects && !_hideObjects) worldList.forEach(w => (_objects.get(w) || []).forEach(rec => {
+            const wIdx  = worldIdxMap.get(w) ?? 0;
+            const angle = _worldAngle(w, wIdx, starMass, elapsed_years, OrbitObjects.offsetDeg(rec) * Math.PI / 180);
+            const r     = ringR(w) * _ellipseF(eccR(w), angle - _periAngle(w));
+            const p     = _project(r * Math.cos(angle), r * Math.sin(angle), _drawnLean(_worldLean(w, wIdx)));
+            _drawBody(cz + p.z, () => _drawObject(ctx, rec, w, cx + p.x, cy + p.y, cz + p.z));
+        }));
+    }
+
+    // ── Objects on orbits ─────────────────────────────────────────────────────
+
+    // The bodies an object can share an orbit with, keyed by name; the first of a
+    // name wins, as everywhere else a body is looked up by its name.
+    function _objectHosts(sys = _sys) {
+        const seen = new Map();
+        ((sys && sys.worlds) || []).forEach(w => {
+            if (w.type === 'Empty' || !(w.au > 0) || !w.name || !w.name.trim()) return;
+            const key = OrbitObjects.keyOf(w.name);
+            if (!seen.has(key)) seen.set(key, w);
+        });
+        return seen;
+    }
+
+    // Map world of `sys` → its records. The exporters list objects from this too, so
+    // a page names exactly the objects its orrery image draws.
+    function objectsByWorld(sys, state) {
+        const out = new Map();
+        if (!window.OrbitObjects || !state) return out;
+        const hosts = _objectHosts(sys);
+        OrbitObjects.list(state).forEach(({ host, rec }) => {
+            const w = hosts.get(host);
+            if (w) out.set(w, (out.get(w) || []).concat(rec));
+        });
+        return out;
+    }
+
+    function _loadObjects() {
+        _objects = objectsByWorld(_sys, (typeof hexStates !== 'undefined') ? hexStates.get(_hexId) : null);
+    }
+
+    // A small marker in its own color, with its name beside it. Fixed shapes, not to scale.
+    function _drawObject(ctx, rec, host, x, y, z) {
+        const r    = Math.max(3.5, 4 * _bodyGrowth() * _bodyFit);
+        const ink  = _lightMode ? '#b45309' : '#f0b45a';
+        const poly = pts => { ctx.beginPath(); pts.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](x + a * r, y + b * r)); ctx.closePath(); };
+        ctx.save();
+        ctx.fillStyle = ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.2;
+        switch (OrbitObjects.kindOf(rec).key) {
+            case 'asteroid':  poly([[-1, -0.2], [-0.4, -0.9], [0.5, -0.8], [1, 0], [0.5, 0.9], [-0.5, 0.7]]); ctx.fill(); break;
+            case 'ship':      poly([[0, -1.1], [0.9, 0.9], [0, 0.4], [-0.9, 0.9]]); ctx.fill(); break;
+            case 'station':   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+                              ctx.beginPath(); ctx.arc(x, y, r * 0.4, 0, Math.PI * 2); ctx.fill(); break;
+            case 'satellite': ctx.fillRect(x - r * 0.35, y - r * 0.35, r * 0.7, r * 0.7);
+                              ctx.strokeRect(x - r * 1.2, y - r * 0.4, r * 0.6, r * 0.8);
+                              ctx.strokeRect(x + r * 0.6, y - r * 0.4, r * 0.6, r * 0.8); break;
+            default:          poly([[0, -1], [1, 0], [0, 1], [-1, 0]]); ctx.fill();
+        }
+        if (rec.name) {
+            ctx.font = '10px "Share Tech Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(rec.name, x + r * 1.3 + 4, y + 3);
+        }
+        ctx.restore();
+        _hitBodies.push({ kind: 'object', body: rec, host, cx: x, cy: y, z, r: r + 5, bodyR: r });
+    }
+
+    // ── Placing an object with a click (Sean, 2026-12-28) ─────────────────────
+    // The click snaps to an orbit and becomes an angle from its host, so nothing new is
+    // saved. The view is laid flat (near edge-on, an orbit's front and back halves meet)
+    // and the clock stopped until it is done. The preview is drawn by the live loop
+    // only, never by _drawOrrery, so no GIF or exported image can hold it.
+    const _PLACE_SNAP_PX = 12;   // how near an orbit a click must be
+    const _PLACE_TIE_PX  = 3;    // orbits this close to equally near: the form's own choice wins
+
+    // opts: { host(): the form's host key, onPick(hostKey, degrees), onEnd() }
+    function _startPlacing(opts) {
+        _endPlacing();
+        const back = { tilt: _tilt, spin: _spin, paused: _paused };
+        _setView(0, 0);
+        if (!_paused) _togglePause();
+        _follow = null;   // a followed world would drag the view, and the zoom, back to itself
+        _tiltSlider.disabled = _pauseBtn.disabled = true;
+        _placing = Object.assign({ back, mouse: null }, opts);
+    }
+
+    function _endPlacing() {
+        if (!_placing) return;
+        const { back, onEnd } = _placing;
+        _placing = null;
+        _orbitPicks = [];
+        _tiltSlider.disabled = _pauseBtn.disabled = false;
+        _setView(back.tilt, back.spin);
+        if (_paused !== back.paused) _togglePause();
+        onEnd();
+    }
+
+    // Nearest point of a drawn orbit to a point on screen.
+    function _nearestOnOrbit(o, mx, my) {
+        const at = a => {
+            const r = o.r * _ellipseF(o.e, a - o.peri), x = o.cx + r * Math.cos(a), y = o.cy + r * Math.sin(a);
+            return { angle: a, x, y, d: Math.hypot(mx - x, my - y) };
+        };
+        if (!(o.e > 0)) return at(Math.atan2(my - o.cy, mx - o.cx));
+        const N = 360, step = 2 * Math.PI / N;
+        let best = at(0);
+        for (let i = 1; i < N; i++) { const p = at(i * step); if (p.d < best.d) best = p; }
+        let lo = best.angle - step, hi = best.angle + step;
+        for (let k = 0; k < 60; k++) {
+            const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3;
+            if (at(a).d < at(b).d) hi = b; else lo = a;
+        }
+        return at((lo + hi) / 2);
+    }
+
+    // What a click here would choose: { orbit, key, x, y, deg, onHost }, or null.
+    function _placeAt(mx, my) {
+        const hosts = _objectHosts(), want = _placing.host();
+        const near = _orbitPicks.filter(o => hosts.get(OrbitObjects.keyOf(o.world.name)) === o.world)
+            .map(o => Object.assign({ orbit: o, key: OrbitObjects.keyOf(o.world.name) }, _nearestOnOrbit(o, mx, my)))
+            .filter(p => p.d <= _PLACE_SNAP_PX).sort((a, b) => a.d - b.d);
+        if (!near.length) return null;
+        const p = near.find(q => q.key === want && q.d <= near[0].d + _PLACE_TIE_PX) || near[0], o = p.orbit;
+        const deg = _aheadAt(o.world, o.wIdx, o.starMass, o.elapsed_years, p.angle) * 180 / Math.PI;
+        p.deg = Number(deg.toFixed(4));   // finer than shown: on a very stretched orbit 0.1° of time can be 10° of direction
+        const disc = _hitBodies.find(b => b.body === o.world && b.bodyR !== undefined && b.innerR === undefined);
+        p.onHost = !!disc && Math.hypot(p.x - disc.cx, p.y - disc.cy) <= disc.bodyR;
+        return p;
+    }
+
+    function _drawPlacing() {
+        if (document.getElementById('se-editor-panel')) { _endPlacing(); return; }   // objects can't change while it is open
+        const ctx = _orrCtx, m = _placing.mouse, panning = _dragging && !_downAt;
+        const p   = m && !panning ? _placeAt(m.x, m.y) : null;
+        const o   = p ? p.orbit : _orbitPicks.find(q => OrbitObjects.keyOf(q.world.name) === _placing.host());
+        const ink = _lightMode ? '#b45309' : '#f0b45a';
+        ctx.save();
+        ctx.strokeStyle = ctx.fillStyle = ink;
+        if (o) {
+            ctx.globalAlpha = p ? 0.9 : 0.45;
+            ctx.lineWidth = 1.5;
+            _orbitPath(ctx, o.cx, o.cy, o.r, o.e, o.peri);
+            ctx.stroke();
+        }
+        if (p) {
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+            ctx.stroke();
+            const text = p.onHost ? `On top of ${p.orbit.world.name}: zoom in, or type an angle`
+                : `${p.orbit.world.name}: ${OrbitObjects.positionText({ pos: 'angle', angle: p.deg })}`;
+            ctx.font = '12px "Share Tech Mono", monospace';
+            const wide = ctx.measureText(text).width, x = Math.max(4, Math.min(_canvasW - wide - 8, p.x + 14)), y = Math.max(16, p.y - 12);
+            ctx.fillStyle = _lightMode ? 'rgba(255,255,255,0.9)' : 'rgba(11,15,20,0.9)';
+            ctx.fillRect(x - 4, y - 12, wide + 8, 17);
+            ctx.fillStyle = ink;
+            ctx.textAlign = 'left';
+            ctx.fillText(text, x, y);
+        }
+        ctx.restore();
+    }
+
+    function _toggleObjects() {
+        if (_objPanel) { _objPanel.close(); return; }
+        if (!_overlay || !window.OrbitObjects) return;
+        const changed = () => {
+            _loadObjects();
+            _hideTooltip();
+            if (_distPanel) { _distPanel.sys = null; _updateDistances(true); }
+        };
+        _objPanel = OrbitObjects.openPanel({
+            parent: _overlay, top: _overlay.firstChild.getBoundingClientRect().bottom + 12,
+            hexId: _hexId, light: _lightMode, shown: !_hideObjects,
+            hosts:    () => [..._objectHosts().values()].map(w => ({ name: w.name, belt: _isBeltBody(w) })),
+            onShow:   on => { _hideObjects = !on; changed(); },
+            onChange: changed,
+            onClose:  () => { _endPlacing(); _objPanel = null; },
+            startPlacing: _startPlacing,
+            stopPlacing:  _endPlacing,
+            // Edit System puts back or replaces the hex's state when it closes
+            locked:   () => !!document.getElementById('se-editor-panel'),
         });
     }
 
@@ -2285,6 +3244,11 @@ const SystemViewer = (() => {
         grad.addColorStop(0.75, 'rgba(80,200,100,0.07)');
         grad.addColorStop(1,    'rgba(80,200,100,0)');
         ctx.save();
+        if (_tilt) {   // lay the band and its fade onto the orbit plane
+            ctx.translate(cx, cy);
+            ctx.scale(1, Math.cos(_tilt));
+            ctx.translate(-cx, -cy);
+        }
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(cx, cy, outerR, 0, Math.PI * 2, false);
@@ -2297,6 +3261,23 @@ const SystemViewer = (() => {
         const r     = _starBodyRadius(s);
         const color = _starColor(s);
 
+        if (_shaded) _drawBrightStar(ctx, cx, cy, r, color);
+        else _drawPlainStar(ctx, cx, cy, r, color);
+
+        ctx.save();
+        ctx.fillStyle = _lightMode ? '#1a1a2e' : '#c5c6c7';
+        ctx.font      = '11px "Share Tech Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(s.name, cx, cy + r + 15);
+        if (idx > 0 && s.separation) {
+            ctx.fillStyle = _lightMode ? '#4a5568' : '#65706e';
+            ctx.font      = '10px "Share Tech Mono", monospace';
+            ctx.fillText(s.separation, cx, cy + r + 27);
+        }
+        ctx.restore();
+    }
+
+    function _drawPlainStar(ctx, cx, cy, r, color) {
         ctx.save();
         const glow = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 3);
         glow.addColorStop(0, color + (_lightMode ? '66' : 'aa'));
@@ -2315,18 +3296,6 @@ const SystemViewer = (() => {
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
-
-        ctx.save();
-        ctx.fillStyle = _lightMode ? '#1a1a2e' : '#c5c6c7';
-        ctx.font      = '11px "Share Tech Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(s.name, cx, cy + r + 15);
-        if (idx > 0 && s.separation) {
-            ctx.fillStyle = _lightMode ? '#4a5568' : '#65706e';
-            ctx.font      = '10px "Share Tech Mono", monospace';
-            ctx.fillText(s.separation, cx, cy + r + 27);
-        }
-        ctx.restore();
     }
 
     // A planetary ring — a thin static stroked circle, not an animated orbiting dot. Shared by
@@ -2336,14 +3305,13 @@ const SystemViewer = (() => {
     // styling from _drawBeltRing's dashed belt line (solid, thinner, silvery) so the two read as
     // different things at a glance.
     function _drawStaticRing(ctx, px, py, dist) {
-        ctx.beginPath();
-        ctx.arc(px, py, dist, 0, Math.PI * 2);
+        _orbitPath(ctx, px, py, dist, 0, 0);
         ctx.strokeStyle = _lightMode ? '#8a8f9488' : '#c8ccd0aa';
         ctx.lineWidth   = 1;
         ctx.stroke();
     }
 
-    function _drawWorld(ctx, w, px, py, elapsed_years, wIdx) {
+    function _drawWorld(ctx, w, px, py, elapsed_years, wIdx, pz, light) {
         const g     = _bodyGrowth() * _bodyFit;
         const baseR = _worldBodyRadius(w);
         const r     = baseR * g;
@@ -2362,7 +3330,15 @@ const SystemViewer = (() => {
             ctx.restore();
         }
 
-        _drawBodyDisc(ctx, px, py, r, color, pd);
+        // Tilted: the planet's rings and the moons beyond it go under its disc, then the near
+        // half of the rings and the nearer moons over it. Flat: disc, moons, rings.
+        const ringsRound = [];
+        const later      = [];   // tilted: [depth, draw] of each moon
+        const drawRing   = dist => {
+            if (_tilt) ringsRound.push(dist);
+            _drawStaticRing(ctx, px, py, dist);
+        };
+        if (!_tilt) _drawBodyDisc(ctx, px, py, r, color, pd, w, light);
 
         // Slots from _moonSlots: by orbit letter for T5, list order otherwise,
         // spaced so neighbouring moon discs never touch.
@@ -2374,7 +3350,7 @@ const SystemViewer = (() => {
             // is a band around the planet, not a discrete orbiting body — skip the per-frame
             // orbital angle entirely and draw a thin static circle instead.
             if (m.size === 'R') {
-                _drawStaticRing(ctx, px, py, mDist);
+                drawRing(mDist);
                 _hitBodies.push({ kind: 'moon', body: m, cx: px, cy: py, r: mDist + 3, innerR: mDist - 3 });
                 return;
             }
@@ -2382,38 +3358,42 @@ const SystemViewer = (() => {
             const period = _moonPeriodYears(m, w);
             const mAngle = _hashEpoch(_hexId + ':moon:' + wIdx + ':' + mi)
                          + (2 * Math.PI / period) * elapsed_years;
-            const mx          = px + mDist * Math.cos(mAngle);
-            const my          = py + mDist * Math.sin(mAngle);
+            const mp          = _project(mDist * Math.cos(mAngle), mDist * Math.sin(mAngle));
+            const mx          = px + mp.x;
+            const my          = py + mp.y;
             const isMainworld = m.type === 'Mainworld';
             const moonR       = (isMainworld ? 5 : 3) * g;
             const mpd         = _planetDiscFor(m, moonR);
             const mMarkA      = mpd ? 1 - mpd.fadeOut : 1;
 
-            if (isMainworld && !_hideMainworldHighlight && mMarkA > 0) {
-                ctx.save();
-                ctx.globalAlpha = mMarkA;
-                ctx.beginPath();
-                ctx.arc(mx, my, moonR + 3, 0, Math.PI * 2);
-                ctx.strokeStyle = _lightMode ? '#0d6b64' : '#66fcf1';
-                ctx.lineWidth   = 1.2;
-                ctx.stroke();
-                ctx.restore();
-            }
+            const drawMoon = () => {
+                if (isMainworld && !_hideMainworldHighlight && mMarkA > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = mMarkA;
+                    ctx.beginPath();
+                    ctx.arc(mx, my, moonR + 3, 0, Math.PI * 2);
+                    ctx.strokeStyle = _lightMode ? '#0d6b64' : '#66fcf1';
+                    ctx.lineWidth   = 1.2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
 
-            _drawBodyDisc(ctx, mx, my, moonR,
-                (isMainworld && !_hideMainworldHighlight) ? '#4fc3a1' : '#6a7070', mpd);
+                _drawBodyDisc(ctx, mx, my, moonR,
+                    (isMainworld && !_hideMainworldHighlight) ? '#4fc3a1' : '#6a7070', mpd, m, light);
 
-            if (isMainworld && m.name && !_hideMainworldHighlight && mMarkA > 0) {
-                ctx.save();
-                ctx.globalAlpha = mMarkA;
-                ctx.fillStyle = _lightMode ? '#0d6b64' : '#66fcf1';
-                ctx.font      = '10px "Share Tech Mono", monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText(m.name, mx, my - moonR - 5);
-                ctx.restore();
-            }
+                if (isMainworld && m.name && !_hideMainworldHighlight && mMarkA > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = mMarkA;
+                    ctx.fillStyle = _lightMode ? '#0d6b64' : '#66fcf1';
+                    ctx.font      = '10px "Share Tech Mono", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(m.name, mx, my - moonR - 5);
+                    ctx.restore();
+                }
 
-            _hitBodies.push({ kind: 'moon', body: m, cx: mx, cy: my, r: Math.max(moonR + 6, 9), bodyR: moonR });
+                _hitBodies.push({ kind: 'moon', body: m, cx: mx, cy: my, z: pz + mp.z, r: Math.max(moonR + 6, 9), bodyR: moonR });
+            };
+            if (_tilt) later.push([mp.z, drawMoon]); else drawMoon();
         });
 
         // MgT2E rings: RAW's "moon-size roll comes up Ring" outcome is stored on the planet
@@ -2427,9 +3407,17 @@ const SystemViewer = (() => {
         const ringHits = [];
         if (!_hideMoons) rings.forEach((rg, ri) => {
             const rDist = (baseR + 6 + ri * 5) * g;
-            _drawStaticRing(ctx, px, py, rDist);
+            drawRing(rDist);
             ringHits.push({ kind: 'ring', body: rg, parent: w, ringIdx: ri, ringCount: rings.length, cx: px, cy: py, r: rDist + 3, innerR: rDist - 3 });
         });
+
+        if (_tilt) {
+            later.sort((a, b) => a[0] - b[0]);
+            later.filter(m => m[0] < 0).forEach(m => m[1]());
+            _drawBodyDisc(ctx, px, py, r, color, pd, w, light);
+            if (ringsRound.length) _clipFrontHalf(ctx, px, py, r,
+                () => ringsRound.forEach(d => _drawStaticRing(ctx, px, py, d)));
+        }
 
         if (w.type === 'Mainworld' && w.name && !_hideMainworldHighlight && markA > 0) {
             ctx.save();
@@ -2441,15 +3429,15 @@ const SystemViewer = (() => {
             ctx.restore();
         }
 
-        _hitBodies.push({ kind: 'world', body: w, cx: px, cy: py, r: Math.max(r + 9, 14), bodyR: r });
+        _hitBodies.push({ kind: 'world', body: w, cx: px, cy: py, z: pz, r: Math.max(r + 9, 14), bodyR: r });
         ringHits.forEach(h => _hitBodies.push(h));
+        if (_tilt) later.filter(m => m[0] >= 0).forEach(m => m[1]());
     }
 
     function _drawBeltRing(ctx, cx, cy, r, isMainworld = false, dashOffset = 0) {
         if (r < 2 || r > _MAX_DASHED_RING_RADIUS) return;
         ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        _orbitPath(ctx, cx, cy, r, 0, 0);
         ctx.strokeStyle    = isMainworld ? '#4fc3a188' : '#88888855';
         ctx.lineWidth      = isMainworld ? 7 : 5;
         ctx.lineDashOffset = dashOffset;
@@ -2479,7 +3467,7 @@ const SystemViewer = (() => {
         // its own moons passing under it must not take over.
         const aimed = !_follow || !_follow.cursor ||
             Math.hypot(mx - _follow.cursor.x, my - _follow.cursor.y) > CLICK_SLOP_PX;
-        if (direction > 0 && aimed) {
+        if (direction > 0 && aimed && !_placing) {
             const under = _findDiscUnderCursor(mx, my);
             if (under && (!_follow || under.body !== _follow.body)) {
                 const startZoom = _follow ? _follow.startZoom : (_growBase != null ? _growBase : _viewZoom);
@@ -2499,7 +3487,7 @@ const SystemViewer = (() => {
             (followed.bodyR >= _globeOpenRadius() || _viewZoom >= _MAX_ZOOM)) {
             if (_openGlobe(followed.body)) { _globeArmed = false; return; }
         }
-        if (direction > 0 && !followed && _viewZoom >= _MAX_ZOOM) {
+        if (direction > 0 && !followed && !_placing && _viewZoom >= _MAX_ZOOM) {
             const body = _findTerrestrialUnderCursor(mx, my);
             if (body && _openGlobe(body)) return;
         }
@@ -2532,7 +3520,7 @@ const SystemViewer = (() => {
         } else {
             const newZoom = _viewZoom / factor;
             if (newZoom < 0.5) {
-                close();
+                if (!_placing) close();
             } else {
                 const growthBefore = _bodyGrowth();
                 const ratio = newZoom / _viewZoom;
@@ -2559,8 +3547,25 @@ const SystemViewer = (() => {
     const CLICK_SLOP_PX = 4;
     let _downAt = null;
 
+    // Right-drag: up leans the view over, left/right spins it (the near side follows
+    // the pointer). A followed world stays followed.
+    function _onContextMenu(e) {
+        if (e.target !== _orrCanvas && !_tilting && !_swallowMenu) return;
+        e.preventDefault();
+        _swallowMenu = false;
+    }
+
     function _onMouseDown(e) {
-        if (e.button !== 0) return;
+        _swallowMenu = false;
+        if (e.button === 2 && _placing) return;   // the view stays flat
+        if (e.button === 2 && !_dragging) {
+            _tilting = { x: e.clientX, y: e.clientY };
+            _swallowMenu = true;
+            _hideTooltip();
+            _orrCanvas.style.cursor = 'move';
+            return;
+        }
+        if (e.button !== 0 || _tilting) return;
         _dragging = true;
         _dragLast = { x: e.clientX, y: e.clientY };
         _downAt   = { x: e.clientX, y: e.clientY };
@@ -2568,6 +3573,13 @@ const SystemViewer = (() => {
     }
 
     function _onWindowMouseMove(e) {
+        if (_tilting) {
+            if (!(e.buttons & 2)) { _endTilt(); return; }   // released outside the window
+            _setView(_tilt - (e.clientY - _tilting.y) * _TILT_PER_PX,
+                     _spin - (e.clientX - _tilting.x) * _TILT_PER_PX);
+            _tilting = { x: e.clientX, y: e.clientY };
+            return;
+        }
         if (!_dragging) return;
         if (_downAt && Math.hypot(e.clientX - _downAt.x, e.clientY - _downAt.y) > CLICK_SLOP_PX) {
             _downAt = null;
@@ -2580,8 +3592,14 @@ const SystemViewer = (() => {
         _redraw();
     }
 
+    function _endTilt() {
+        _tilting = null;
+        if (_orrCanvas) _orrCanvas.style.cursor = 'crosshair';
+    }
+
     function _onWindowMouseUp(e) {
-        if (!_dragging) return;
+        if (_tilting) { if (e.button === 2) _endTilt(); return; }
+        if (!_dragging || (e && e.button === 2)) return;
         _dragging = false;
         if (_orrCanvas) _orrCanvas.style.cursor = 'crosshair';
         const down = _downAt;
@@ -2589,28 +3607,26 @@ const SystemViewer = (() => {
         if (!down || !_orrCanvas || !e) return;
         if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) return;
         const rect = _orrCanvas.getBoundingClientRect();
+        if (_placing) {
+            const p = _placeAt(e.clientX - rect.left, e.clientY - rect.top), pick = _placing.onPick;
+            if (p && !p.onHost) { _endPlacing(); pick(p.key, p.deg); }
+            return;
+        }
         _openGlobe(_findTerrestrialUnderCursor(e.clientX - rect.left, e.clientY - rect.top));
     }
 
     // ── Hover / tooltip ───────────────────────────────────────────────────────
 
     function _onMouseMove(e) {
-        if (_dragging) return;
+        if (_dragging || _tilting) return;
         const rect = _orrCanvas.getBoundingClientRect();
         const mx   = e.clientX - rect.left;
         const my   = e.clientY - rect.top;
+        if (_placing) { _placing.mouse = { x: mx, y: my }; _orrCanvas.style.cursor = 'crosshair'; return; }
 
-        let hit = null;
-        for (let i = _hitBodies.length - 1; i >= 0; i--) {
-            const b  = _hitBodies[i];
-            const dx = mx - b.cx;
-            const dy = my - b.cy;
-            const d  = Math.sqrt(dx * dx + dy * dy);
-            if (b.innerR !== undefined) {
-                if (d <= b.r && d >= b.innerR) { hit = b; break; }
-            } else {
-                if (d <= b.r) { hit = b; break; }
-            }
+        let hit = _frontDiscAt(mx, my);
+        for (let i = _hitBodies.length - 1; i >= 0 && !hit; i--) {
+            if (_inHitArea(_hitBodies[i], mx, my)) hit = _hitBodies[i];
         }
 
         if (hit) {
@@ -2650,6 +3666,7 @@ const SystemViewer = (() => {
             if (s.role !== 'Primary') {
                 const compAU = _starCompanionAU(s);
                 if (compAU)   html += `<div>Distance: ${compAU.toFixed(3)} AU</div>`;
+                if (s.inclination > 0) html += `<div>Inclination: ${s.inclination}°</div>`;
             }
 
         } else if (hit.kind === 'world') {
@@ -2663,6 +3680,8 @@ const SystemViewer = (() => {
             if (w.orbitId != null) html += `<div>Orbit #: ${w.orbitId.toFixed ? w.orbitId.toFixed(2) : w.orbitId}</div>`;
             if (w.au)              html += `<div>Distance: ${w.au.toFixed(3)} AU</div>`;
             if (w.eccentricity)    html += `<div>Eccentricity: ${w.eccentricity.toFixed(3)}</div>`;
+            if (w.inclination > 0) html += `<div>Inclination: ${w.inclination}°</div>`;
+            if (w.retrograde)      html += `<div>Orbit: Retrograde</div>`;
             if (w.uwp)             html += `<div style="margin-top:4px">UWP: <strong>${w.uwp}</strong></div>`;
             if (w.starport)        html += `<div>Starport: ${w.starport}</div>`;
             if (w.tl != null)      html += `<div>TL: ${w.tl}</div>`;
@@ -2677,6 +3696,20 @@ const SystemViewer = (() => {
             const moons = (w.moons || []).filter(m => m.type !== 'Empty');
             if (moons.length)      html += `<div style="margin-top:4px">Moons: ${moons.length}</div>`;
             if (w.rings && w.rings.length) html += `<div>Rings: ${w.rings.length}</div>`;
+
+        } else if (hit.kind === 'object') {
+            // Every object under the pointer: two can share a point. Names and notes are
+            // typed by the user, so they are escaped.
+            const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            _hitBodies.filter(b => b.kind === 'object' && Math.hypot(b.cx - hit.cx, b.cy - hit.cy) < 4).forEach((b, i) => {
+                const rec = b.body;
+                html += `<div style="color:${TH};margin:${i ? '8px' : '0'} 0 5px;border-bottom:1px solid ${TBORDER};padding-bottom:4px">`;
+                html += `${esc(rec.name || 'Unnamed object')} <span style="color:${TSUB}">(${OrbitObjects.kindOf(rec).label})</span></div>`;
+                html += `<div>Shares the orbit of: ${esc(b.host.name)}</div>`;
+                html += `<div>Position: ${OrbitObjects.positionText(rec)}</div>`;
+                if (_hasRealDistances(_sys)) html += `<div>Distance: ${b.host.au.toFixed(3)} AU</div>`;
+                if (rec.note) html += `<div style="margin-top:4px">${esc(rec.note)}</div>`;
+            });
 
         } else if (hit.kind === 'ring') {
             // MgT2E ring (w.rings[]) — it had no tooltip at all before 2026-11-18.
@@ -2745,8 +3778,9 @@ const SystemViewer = (() => {
     // measured from its centre like the 100D limit: 1 to 100, default 10 (Sean's
     // ruling); a blocked path goes round by the shortest way (js/star_path.js).
     //
-    // Positions come from TRUE AU and the same angles _drawOrrery uses, never
-    // from screen positions: the log view squeezes orbits and nudges them apart.
+    // Positions come from TRUE AU, the true eccentricity and the same angles
+    // _drawOrrery uses, never from screen positions: the log view squeezes
+    // orbits, nudges them apart and can round off a very stretched one.
 
     const _MKM_PER_AU       = 149.597870;
     const _SUN_DIAM_MKM     = 1.392700;
@@ -2790,13 +3824,16 @@ const SystemViewer = (() => {
         const stars = [];
         starDefs.forEach((s, i) => {
             const pIdx = i > 0 ? (s.parentStarIdx ?? 0) : -1;
-            const p = stars[pIdx] || { x: 0, y: 0, standIns: [] };   // same fallback as _drawOrrery
-            const out = { star: s, x: 0, y: 0, standIns: [], diam: _starDiamMkm(s) };
+            const p = stars[pIdx] || { x: 0, y: 0, z: 0, standIns: [], leans: [] };   // same fallback as _drawOrrery
+            const out = { star: s, x: 0, y: 0, z: 0, lean: _starLean(s, i), standIns: [], leans: [], diam: _starDiamMkm(s) };
             if (i > 0) {
-                const r = _starCompanionAU(s) * _MKM_PER_AU;
                 const ang = _starAngle(s, i, elapsed);
-                out.x = p.x + r * Math.cos(ang);
-                out.y = p.y + r * Math.sin(ang);
+                const r = _starCompanionAU(s) * _MKM_PER_AU * _ellipseF(_eccOf(s), ang - _periAngle(s));
+                const at = _leanPoint(r * Math.cos(ang), r * Math.sin(ang), out.lean);
+                out.x = p.x + at.x;
+                out.y = p.y + at.y;
+                out.z = p.z + at.h;
+                out.leans = p.leans.concat(out.lean ? [i] : []);
                 out.standIns = p.standIns.concat(_isStandInCompanion(s) ? [i] : []);
             }
             stars.push(out);
@@ -2805,36 +3842,53 @@ const SystemViewer = (() => {
         const worlds = [];
         let belts = 0, unplaced = 0;
         (_sys.worlds || []).filter(w => w.type !== 'Empty').forEach((w, wIdx) => {
-            if (w.type === 'Planetoid Belt') { belts++; return; }
+            const belt = w.type === 'Planetoid Belt';
+            if (belt) belts++;
             const sIdx = w.orbitType === 'P-Type' ? 0 : (w.parentStarIdx ?? 0);
             const s = stars[sIdx];
-            if (!(w.au > 0) || !s) { unplaced++; return; }
-            const ang = _worldAngle(w, wIdx, ((starDefs[sIdx] || {}).mass) || 1, elapsed);
-            const r = w.au * _MKM_PER_AU;
+            if (!(w.au > 0) || !s) { if (!belt) unplaced++; return; }
+            const lean = _worldLean(w, wIdx);
+            const at = ahead => {   // z: height above the main plane
+                const ang = _worldAngle(w, wIdx, ((starDefs[sIdx] || {}).mass) || 1, elapsed, ahead);
+                const r = w.au * _MKM_PER_AU * _ellipseF(_eccOf(w), ang - _periAngle(w));
+                const p = _leanPoint(r * Math.cos(ang), r * Math.sin(ang), lean);
+                return { x: s.x + p.x, y: s.y + p.y, z: s.z + p.h };
+            };
+            const share = { world: w, wIdx, starIdx: sIdx, standIns: s.standIns, leans: s.leans, lean };
+            // Objects on this orbit, listed after it (the sort below keeps their order)
+            const objs = ((!_hideObjects && _objects && _objects.get(w)) || []).map(rec => Object.assign({
+                ref: rec, key: rec.id, object: true, isMain: false, isBelt: false, name: rec.name || 'Unnamed object'
+            }, share, at(OrbitObjects.offsetDeg(rec) * Math.PI / 180)));
+            if (belt) { worlds.push(...objs); return; }
             const mwMoon = (w.moons || []).find(m => m.type === 'Mainworld');
-            worlds.push({
-                world: w, wIdx, starIdx: sIdx, standIns: s.standIns,
+            worlds.push(Object.assign({
+                ref: w, key: String(wIdx), object: false,
                 isMain: w.type === 'Mainworld' || !!mwMoon,
                 isBelt: _isMainworldBelt(w),
-                name: (w.name || `${w.type} ${wIdx + 1}`) + (mwMoon && mwMoon.name ? ` (${mwMoon.name})` : ''),
-                x: s.x + r * Math.cos(ang), y: s.y + r * Math.sin(ang)
-            });
+                name: (w.name || `${w.type} ${wIdx + 1}`) + (mwMoon && mwMoon.name ? ` (${mwMoon.name})` : '')
+            }, share, at(0)), ...objs);
         });
         worlds.sort((a, b) => a.starIdx - b.starIdx || a.world.au - b.world.au);
         return { stars, worlds, belts, unplaced };
     }
 
     // One row per other world, in orbital order. `approx`: a belt mainworld has
-    // no single position, or a stand-in value (above) affects the figure.
+    // no single position, a stand-in value (above) affects the figure, or an orbit
+    // leans (the world's, or a star's that only one of the two goes round), in a
+    // direction the system doesn't record (_worldLean, _starLean).
     function _distRows(pos, from, clearance) {
-        const circles = pos.stars.map(s => ({ x: s.x, y: s.y, r: clearance * s.diam.mkm }));
+        const circles = pos.stars.map(s => ({ x: s.x, y: s.y, z: s.z, r: clearance * s.diam.mkm }));
         const differ = (a, b) => a.some(i => !b.includes(i)) || b.some(i => !a.includes(i));
         return pos.worlds.filter(w => w !== from).map(w => {
-            const p = StarPath.shortest(from, w, circles);
+            const level = from.z === w.z && pos.stars.every(s => s.z === from.z);
+            const p = (from.lean || w.lean || !level ? StarPath.shortest3 : StarPath.shortest)(from, w, circles);
+            const lean = from.world !== w.world && (from.lean || w.lean);   // on one orbit its direction doesn't matter
             return {
                 to: w, dist: p.dist, straight: p.straight, via: p.via,
-                approx: from.isBelt || w.isBelt || differ(from.standIns, w.standIns) ||
-                    p.via.some(i => pos.stars[i].diam.estimated || differ(from.standIns, pos.stars[i].standIns))
+                approx: from.isBelt || w.isBelt || !!lean ||
+                    differ(from.standIns, w.standIns) || differ(from.leans, w.leans) ||
+                    p.via.some(i => pos.stars[i].diam.estimated || differ(from.standIns, pos.stars[i].standIns) ||
+                        differ(from.leans, pos.stars[i].leans))
             };
         });
     }
@@ -2847,7 +3901,7 @@ const SystemViewer = (() => {
     function _distFrom(pos) {
         const d = _distPanel;
         // By object, then by name: the System Editor's preview rebuilds every world object.
-        return pos.worlds.find(w => w.world === d.from) ||
+        return pos.worlds.find(w => w.ref === d.from) ||
                pos.worlds.find(w => d.from && w.name === d.fromName) ||
                pos.worlds.find(w => w.isMain) || pos.worlds[0] || null;
     }
@@ -2868,8 +3922,8 @@ const SystemViewer = (() => {
             d.sys = _sys;
             d.select.replaceChildren(...pos.worlds.map(w => {
                 const o = document.createElement('option');
-                o.value = String(w.wIdx);
-                o.textContent = (w.isMain ? '★ ' : '') + w.name;
+                o.value = w.key;
+                o.textContent = (w.isMain ? '★ ' : w.object ? '◇ ' : '') + w.name;
                 Object.assign(o.style, { background: d.P.bg, color: d.P.text });
                 return o;
             }));
@@ -2878,12 +3932,17 @@ const SystemViewer = (() => {
                 `"Round" means the straight line passes too close to a star, so the shortest way round it is shown, with the extra Mkm after the +.`,
                 `A moon is counted at its planet.`
             ];
+            if (pos.worlds.some(w => w.object)) notes.push('◇ marks an object you placed on an orbit.');
             if (pos.worlds.some(w => w.isBelt)) notes.push('An asteroid belt mainworld is measured from one point that orbits within the belt.');
+            const leaning = pos.stars.filter(s => s.lean).map(s => ({ name: s.star.name, world: s.star })).concat(pos.worlds.filter(w => w.lean && !w.object));
+            if (leaning.length) notes.push(`${leaning.map(w => `${w.name} (${w.world.inclination}°)`).join(', ')} ${leaning.length > 1 ? 'have orbits' : 'has an orbit'} that leans out of the plane of the others. The system records the angle but not the direction, so the direction is the app's own.`);
+            if (_simpleOrbits && (leaning.length || pos.stars.some((s, i) => i && _eccOf(s.star) > 0) || pos.worlds.some(w => _eccOf(w.world) > 0)))
+                notes.push('Simple orbits is on: the picture shows plain circles, while these distances use the real orbits.');
             if (pos.belts) notes.push(`Not listed: ${pos.belts} planetoid belt${pos.belts > 1 ? 's' : ''}, which have no single position.`);
             if (pos.unplaced) notes.push(`Not listed: ${pos.unplaced} world${pos.unplaced > 1 ? 's' : ''} with no recorded distance from a star.`);
             d.notes = notes;
         }
-        if (from) { d.from = from.world; d.fromName = from.name; d.select.value = String(from.wIdx); }
+        if (from) { d.from = from.ref; d.fromName = from.name; d.select.value = from.key; }
 
         const rows = from ? _distRows(pos, from, d.clearance) : [];
         d.rows = rows;
@@ -2904,7 +3963,7 @@ const SystemViewer = (() => {
         const put = (td, text) => { if (td.textContent !== text) { td.textContent = text; td.title = text; } };
         rows.forEach((r, i) => {
             const [name, dist, route] = d.body.children[i].children;
-            put(name, (r.to.isMain ? '★ ' : '') + r.to.name);
+            put(name, (r.to.isMain ? '★ ' : r.to.object ? '◇ ' : '') + r.to.name);
             put(dist, r.dist == null ? '—' : (r.approx ? '~' : '') + _fmtMkm(r.dist));
             const detour = r.via.length > 0;
             put(route, r.dist == null ? 'No clear path'
@@ -3021,8 +4080,8 @@ const SystemViewer = (() => {
         clear.value = String(_distPanel.clearance);
 
         select.addEventListener('change', () => {
-            const w = _distPositions().worlds.find(o => String(o.wIdx) === select.value);
-            if (w) { _distPanel.from = w.world; _distPanel.fromName = w.name; }
+            const w = _distPositions().worlds.find(o => o.key === select.value);
+            if (w) { _distPanel.from = w.ref; _distPanel.fromName = w.name; }
             _updateDistances(true);
         });
         const setClearance = v => {
@@ -3057,14 +4116,20 @@ const SystemViewer = (() => {
         if (!e.repeat) _toggleDistances();
     }, true);
 
+    // For utilities/orrery_faces_check.js: the drawn body's face, once made.
+    function debugFace(name) {
+        const hit = _hitBodies.find(h => h.bodyR !== undefined && h.body.name === name);
+        return (hit && _faces.get(hit.body)) || null;
+    }
+
     // For the check: what the window shows, and the positions behind it.
     function debugDistances() {
         if (!_distPanel) return null;
         const pos = _distPositions();
         return {
             elapsed: _elapsedYears(), clearance: _distPanel.clearance, from: _distPanel.fromName,
-            stars: pos.stars.map(s => ({ name: s.star.name, x: s.x, y: s.y, diamMkm: s.diam.mkm, estimated: s.diam.estimated, standIns: s.standIns })),
-            worlds: pos.worlds.map(w => ({ name: w.name, x: w.x, y: w.y, au: w.world.au, starIdx: w.starIdx, isBelt: w.isBelt })),
+            stars: pos.stars.map(s => ({ name: s.star.name, x: s.x, y: s.y, z: s.z, lean: s.lean, diamMkm: s.diam.mkm, estimated: s.diam.estimated, standIns: s.standIns })),
+            worlds: pos.worlds.map(w => ({ name: w.name, x: w.x, y: w.y, z: w.z, lean: w.lean, au: w.world.au, ecc: _eccOf(w.world), starIdx: w.starIdx, isBelt: w.isBelt, object: w.object })),
             belts: pos.belts, unplaced: pos.unplaced,
             rows: _distPanel.rows.map(r => ({ to: r.to.name, dist: r.dist, straight: r.straight, via: r.via, approx: r.approx }))
         };
@@ -3075,6 +4140,12 @@ const SystemViewer = (() => {
         // The GIF dialog sits on top of the orrery: Escape closes it (and
         // cancels any recording) without also closing the orrery.
         if (e.key === 'Escape' && _gifDialog) { _closeGifDialog(); return; }
+        if (e.key === 'Escape' && _placing &&
+            !(window.SystemSheet    && window.SystemSheet.isOpen()) &&
+            !(window.ApproachViewer && window.ApproachViewer.isOpen())) { _endPlacing(); return; }
+        if (e.key === 'Escape' && _objPanel && isOpen() &&
+            !(window.SystemSheet    && window.SystemSheet.isOpen()) &&
+            !(window.ApproachViewer && window.ApproachViewer.isOpen())) { _objPanel.close(); return; }
         if (e.key === 'Escape' && _distPanel && isOpen() &&
             !(window.SystemSheet    && window.SystemSheet.isOpen()) &&
             !(window.ApproachViewer && window.ApproachViewer.isOpen())) { _closeDistances(); return; }
@@ -3182,8 +4253,19 @@ const SystemViewer = (() => {
             hideMoons:              _hideMoons,
             hideHZ:                 _hideHZ,
             hideMainworldHighlight: _hideMainworldHighlight,
+            simpleOrbits:           _simpleOrbits,
             growBodies:             _growBodies,
             planetDiscs:            _planetDiscs,
+            shaded:                 _shaded,
+            lookHex:                _lookHex,
+            faces:                  _faces,
+            faceBudget:             _faceBudget,
+            sky:                    _sky,
+            tilt:                   _tilt,
+            spin:                   _spin,
+            objects:                _objects,
+            hideObjects:            _hideObjects,
+            placing:                _placing,
         };
     }
 
@@ -3205,11 +4287,26 @@ const SystemViewer = (() => {
         _hideMoons              = s.hideMoons;
         _hideHZ                 = s.hideHZ;
         _hideMainworldHighlight = s.hideMainworldHighlight;
+        _simpleOrbits           = !!s.simpleOrbits;
         // Absent (renderSnapshot's state, i.e. the exporters' orrery image) = fixed sizes.
         _growBodies             = !!s.growBodies;
         // Absent = flat discs only (the exporters' image). The GIF copies the
         // live state, so like growth it matches the screen.
         _planetDiscs            = !!s.planetDiscs;
+        // Absent = the plain look. The GIF matches the screen; the exporters' image has its
+        // own hex, faces and sky, all made at once.
+        _shaded                 = !!s.shaded;
+        _lookHex                = s.lookHex || null;
+        _faces                  = s.faces || new WeakMap();
+        _faceBudget             = s.faceBudget != null ? s.faceBudget : Infinity;
+        _sky                    = s.sky || null;
+        // Absent = the flat view (the exporters' image). The GIF matches the screen.
+        _tilt                   = s.tilt || 0;
+        _spin                   = s.spin || 0;
+        // Absent = none: a players' exported image. A Referee's passes them; the GIF matches the screen.
+        _objects                = s.objects || null;
+        _hideObjects            = !!s.hideObjects;
+        _placing                = s.placing || null;   // only the live view collects orbits to click
     }
 
     // Draws one frame with `state` installed and always restores the live
@@ -3222,6 +4319,7 @@ const SystemViewer = (() => {
         try {
             _drawOrrery();
         } finally {
+            state.sky = _sky;   // a GIF's next frame uses it again
             _installRenderState(saved);
         }
     }
@@ -3317,6 +4415,7 @@ const SystemViewer = (() => {
         _gifJob = job;
         cancelAnimationFrame(_animFrameId);
         _animFrameId = null;
+        _faceBudget  = Infinity;   // every face from the first frame, not popping in
 
         try {
             const sizes = _gifSizes();
@@ -3410,6 +4509,7 @@ const SystemViewer = (() => {
 
     function _openGifDialog() {
         if (_gifDialog || !_overlay) return;
+        _endPlacing();
 
         const P = _lightMode
             ? { bg: '#ffffff', border: '#45a29e', text: '#1a1a2e', accent: '#0d6b64', sub: '#4a5568', warn: '#b45309' }
@@ -3458,6 +4558,7 @@ const SystemViewer = (() => {
             _hideMoons ? 'moons hidden' : 'moons shown',
             _hideHZ ? 'HZ hidden' : 'HZ shown',
             _linearScale ? 'linear scale' : 'log scale',
+            ...(_simpleOrbits ? ['simple orbits'] : []),
         ].join(' · '), { color: P.sub, marginBottom: '8px' });
         const settingsHint = el('div', 'Uses the current view and settings. Change them in the orrery header first.',
             { color: P.sub, fontSize: '11px', marginBottom: '8px' });
@@ -3626,15 +4727,26 @@ const SystemViewer = (() => {
             discs:    _hitBodies.filter(b => (b.kind === 'world' || b.kind === 'moon') &&
                                              b.bodyR !== undefined && b.innerR === undefined)
                                 .map(b => ({ name: b.body.name || '', type: b.body.type || '',
-                                             cx: b.cx, cy: b.cy, r: b.bodyR,
+                                             cx: b.cx, cy: b.cy, r: b.bodyR, z: b.z,
+                                             crosses: _crossBodies.has(b.body),
                                              rocky: _isTerrestrial(b.body) })),
+            objects:  _hitBodies.filter(b => b.kind === 'object')
+                                .map(b => ({ name: b.body.name || '', host: b.host.name, cx: b.cx, cy: b.cy, z: b.z, r: b.bodyR })),
             // For utilities/orrery_overlap_check.js: star discs and belt lines.
+            faceRenders: _faceRenders, sky: !!_sky,
+            tilt:     _tilt, spin: _spin, offX: _viewOffX, offY: _viewOffY,
+            drawOrder: _hitBodies.filter(b => b.z !== undefined).map(b => ({ kind: b.kind, z: b.z })),
             stars:    _hitBodies.filter(b => b.kind === 'star')
-                                .map(b => ({ name: b.body.name || '', cx: b.cx, cy: b.cy,
+                                .map(b => ({ name: b.body.name || '', cx: b.cx, cy: b.cy, z: b.z,
                                              r: _starBodyRadius(b.body) })),
             belts:    _hitBodies.filter(b => b.kind === 'belt' || (b.kind === 'world' && b.innerR !== undefined))
                                 .map(b => ({ name: b.body.name || '', cx: b.cx, cy: b.cy, r: b.r - 7 })),
             bodyFit:  _bodyFit,
+            // For utilities/orrery_ellipse_check.js: each orbit as drawn.
+            orbits:   _drawnOrbits,
+            // For utilities/orrery_objects_check.js: the orbits a click can snap to.
+            placing:  _placing && _orbitPicks.map(o => ({ name: o.world.name || '', cx: o.cx, cy: o.cy, r: o.r, e: o.e, peri: o.peri })),
+            paused:   _paused,
         };
     }
 
@@ -3678,6 +4790,9 @@ const SystemViewer = (() => {
         // Follows the White Background setting, as the exported world images
         // and system sheets do.
         const light   = !!window.printMode;
+        // The new look (Sean, 2026-12-24), except in a players' export below Full UWP:
+        // a world's face shows its water, ice and air.
+        const shaded  = !opts.level || !!(EC2 && window.DisclosureModel && window.DisclosureModel.atLeast(opts.level, 'g'));
         const canvas  = document.createElement('canvas');
         canvas.width  = width;
         canvas.height = height;
@@ -3696,6 +4811,12 @@ const SystemViewer = (() => {
             viewOffY:     0,
             lightMode:    light,
             linearScale:  false,
+            simpleOrbits: _simpleOrbits,
+            shaded,
+            lookHex:      opts.hexId || null,
+            // Placed objects, only when asked for: a Referee export (Sean, 2026-12-27). They can be
+            // secrets, so a players' export at any level has none.
+            objects:      opts.objects && !opts.level ? objectsByWorld(normalised, state) : null,
             orbitOpacity: 0.3,    // light orbit rings add context without clutter
             hideMoons:    false,
             hideHZ:       false,
@@ -3706,12 +4827,13 @@ const SystemViewer = (() => {
         });
 
         // Light mode draws no star field, so the PNG would otherwise be dark ink
-        // on transparency - unreadable on a dark page. The dark snapshot stays
-        // transparent, as it always has been.
-        if (light) {
+        // on transparency - unreadable on a dark page. The new look's sky and star
+        // glow need their black behind them, or they smear on a light page. Only
+        // the plain dark snapshot stays transparent, as it always has been.
+        if (light || shaded) {
             ctx.save();
             ctx.globalCompositeOperation = 'destination-over';
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = light ? '#ffffff' : '#000000';
             ctx.fillRect(0, 0, width, height);
             ctx.restore();
         }
@@ -3733,8 +4855,8 @@ const SystemViewer = (() => {
     // it would state an invented distance as fact. Callers that must not invent
     // are expected to check `orbitId != null` themselves first (loose, because
     // legacy saves omit the key entirely -- see project_manifest.md).
-    return { open, close, isOpen, refresh, handleWheel, normalizeSystem, renderSnapshot,
-             renderGif, orbitToAU: _orbitToAU, breadcrumb, debugDisc, debugDistances };
+    return { open, close, isOpen, refresh, handleWheel, normalizeSystem, renderSnapshot, objectsByWorld,
+             renderGif, orbitToAU: _orbitToAU, breadcrumb, debugDisc, debugFace, debugDistances };
 
 })();
 

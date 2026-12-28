@@ -134,6 +134,14 @@ const ObsidianExporter = (() => {
                  ? window.DisclosureModel.atLeast(lvl, required)
                  : false);
 
+    // Free text the user typed, inside a Markdown table cell: a '|' or '[[' in it
+    // would otherwise break the row or make a link.
+    const _mdCell = v => String(v).replace(/\s+/g, ' ').replace(/[\\`*_[\]<>|#~$%=^]/g, '\\$&');
+
+    // Objects placed on orbits: a Referee export only (see orbitObjectBlocks).
+    const _objectsOn = (normalized, state) =>
+        _playerMode ? new Map() : SystemViewer.objectsByWorld(normalized, state);
+
     // Referee notes NEVER appear in a players' export, at any level (HX-5:
     // there is no player-facing notes field either, so nothing replaces them).
     function _notesFor(state) {
@@ -293,6 +301,11 @@ const ObsidianExporter = (() => {
             ...(worldRows.length > 0 ? worldRows : ['| — | — | — |']),
         );
 
+        const objectsOn = _objectsOn(normalized, state);
+        lines.push(..._mdRender(ExportCore.orbitObjectBlocks(worlds.flatMap((w, i) =>
+            (objectsOn.get(w) || []).map(rec => ({ rec,
+                host: `[[${_sanitize(systemName)} - ${_sanitize(_worldDisplayName(w, i, _LV))} (${hexCode})]]` }))), _mdCell)));
+
         lines.push(..._mdRender(_notesFor(state)));
 
         return lines.join('\n');
@@ -380,7 +393,7 @@ const ObsidianExporter = (() => {
         return lines.join('\n');
     }
 
-    function _buildWorldFile(world, worldIdx, hexId, hexCode, sectorName, systemName, stars, starIdx, imageFilename, state, rawWorld, subsectorLink, sheetFiles) {
+    function _buildWorldFile(world, worldIdx, hexId, hexCode, sectorName, systemName, stars, starIdx, imageFilename, state, rawWorld, subsectorLink, sheetFiles, objects) {
         const _LV = _levelFor(hexId);
         const worldName  = _worldDisplayName(world, worldIdx, _LV);
         const systemLink  = `[[${_sanitize(systemName)} (${hexCode})]]`;
@@ -464,6 +477,8 @@ const ObsidianExporter = (() => {
             lines.push(..._mdRender(_F(ExportCore.socioBlocks(state, rawWorld), 'socio', _LV)));
             lines.push(..._mdRender(_notesFor(state)));
         }
+
+        lines.push(..._mdRender(ExportCore.orbitObjectBlocks((objects || []).map(rec => ({ rec })), _mdCell)));
 
         const moons = world.moons || [];
         if (moons.length > 0) {
@@ -647,6 +662,7 @@ const ObsidianExporter = (() => {
 
             const stars  = normalized.stars  || [];
             const worlds = normalized.worlds || [];
+            const objectsOn = _objectsOn(normalized, state);
 
             // Optional system images for the hub page, gated at (d): the
             // SYSTEM SHEET, the ORRERY or both, as chosen in the dialog.
@@ -660,7 +676,7 @@ const ObsidianExporter = (() => {
             if (sysImageMode !== 'none' && _show(_oLV, 'd')) {
                 const imgs = await ExportCore.renderSystemImages(state, hexId, {
                     mode: sysImageMode, sheetAllowed: _show(_oLV, 'g'), level: _oLV,
-                    systemName, hexCode });
+                    systemName, hexCode, objects: !_playerMode });
                 for (const im of imgs) {
                     sysImageFilenames.push(im.filename);
                     files.push({ name: prefix + 'images/' + im.filename, data: im.data });
@@ -724,7 +740,7 @@ const ObsidianExporter = (() => {
                     }
                 }
 
-                const worldMd = _buildWorldFile(world, wi, hexId, hexCode, sectorName, systemName, stars, starIdx, imageFilename, state, rawWorld, subsectorLink, sheetFiles);
+                const worldMd = _buildWorldFile(world, wi, hexId, hexCode, sectorName, systemName, stars, starIdx, imageFilename, state, rawWorld, subsectorLink, sheetFiles, objectsOn.get(world));
                 files.push({ name: prefix + _bodyFilename(systemName, worldName, hexCode, 'md'), data: enc.encode(worldMd) });
 
                 // Moons

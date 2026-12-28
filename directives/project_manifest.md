@@ -30,11 +30,12 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.23.0** (dated 2026-12-23, not yet committed; banner "New: Interplanetary Distances"): the orrery Distances window,
-changelog item 1, uncommitted (§0.0.D open item 15). Version strings match everywhere. Before it, v0.22.0
+**Version:** **v0.24.0** (released, dated 2026-12-24; banner "Orrery shows elliptical orbits"): elliptical orbits,
+changelog item 1 (§0.0.D open item 16), the tilted orrery, item 2 (open item 18), real faces, item 3 (open item 17), and inclined and retrograde worlds, item 4 (open item 19), hand-set star inclination, item 5 (open item 20), the Simple orbits switch, item 6 (open item 21), objects on orbits, item 7 (open item 22), and the trade code reminder in World Details, item 8 (§0.0). Version strings match everywhere. Before it, **v0.23.0** (released, dated 2026-12-23; banner "New: Interplanetary Distances"): the orrery Distances window
+(§0.0.D open item 15), v0.22.0
 (2026-12-18) and **v0.21.1** (dated 2026-12-13; banner "Updated World
 Images"). Changelog and
-README `### [v0.21.1] - 2026-12-13`, items 1–41, identical. **All v0.21.1 work is uncommitted**
+README `### [v0.21.1] - 2026-12-13`, items 1–41, identical. All three are released
 (Sean commits by hand; ask him what is committed). **System Editor test plan (Sections A–F) is
 100% complete** (`directives/system_editor_test_plan.md`, §0.0 below).
 **v0.21.0 "Updated World Images"** (dated 2026-12-07, **released and committed**): the World Look
@@ -60,20 +61,39 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-12-18)
+## 0.0 COLD START — read this first (updated 2026-12-27)
+
+**v0.24.0 is released** (dated 2026-12-24): elliptical orbits, the tilted view and the worlds' real
+faces in the orrery, and inclined and retrograde worlds, are built, checked and in the changelog and hand-set star inclination and the Simple orbits switch too (§0.0.D open items 16 to 21).
+**Objects on orbits were added to it on 2026-12-27 (item 22, changelog item 7), and the same day put into Referee exports, never
+players' ones. All four parts of the export check PASSED again after both.** **`v0220_export_check.js` PASSED on
+v0.24.0 (2026-12-24):** HTML (GM) and Obsidian (players') exports of Solo 6 subsector A, byte-identical at all three window
+sizes, with sheets only and with orrery images (24). It used to export sheets only, so it never covered orrery images: pass
+`both`. Run `sheet html`, `sheet obs`, `both html` and `both obs` at the same time (under 3 minutes for all four). Still ask Sean first.
+**v0.24.0 is uncommitted** as of 2026-12-27 (Sean commits by hand; ask Sean what is committed, never run git). The commit must
+include the new files `js/orbit_objects.js`, `utilities/orbit_objects_export_check.js` and
+`utilities/trade_code_warning_check.js`, and the new `utilities/orrery_*_check.js`.
+
+**NEXT STEP FOR A FRESH CHAT: nothing is under way.** v0.24.0 is dated and
+checked; Sean has still to commit it. Candidates for the next version, none
+scheduled (OPEN ITEMS in §0.0.D): 12 (MgT2E anomalous worlds to the WBH; two questions for Sean
+first), 13 (T5 moons sharing an orbit letter, orrery only), 14 (CT/T5 `↻` in Edit System), and later
+World Hex Editor phases (regional maps follow the edits, a standalone T5 hex export, the Navigator port).
+
+**v0.23.0 is released** (the orrery Distances window, item 15). `v0220_export_check` was not run on it
+(Sean chose to skip it, 2026-12-23).
 
 **v0.21.1 is released and committed** (changelog dated 2026-12-13): System Editor fixes and the
 orrery zoom fixes, items 1–41. Its rulings are in §0.0.D "v0.21.1" and still bind.
 
-**v0.22.0 is dated 2026-12-18 and ready for Sean to commit. NONE of it is committed** (Sean commits;
-never run git). It holds the T5 World Hex Editor ("Edit Terrain (T5 Grid)"; spec and rulings D1–D10
+**v0.22.0 is released** (dated 2026-12-18). It holds the T5 World Hex Editor ("Edit Terrain (T5 Grid)"; spec and rulings D1–D10
 in `directives/world_hex_editor_spec.md`), the Jump Map (`js/jump_map.js`), the linear orrery fix and
 the browser zoom fix: `changelog.md` / `README.md` "[v0.22.0] - 2026-12-18" items 1–4 (identical
-copies). (The version strings have since moved on to v0.23.0.)
+copies).
 
 **Where v0.22.0 stands (2026-12-18):**
 * The v0.22.0 test plan (`directives/v0220_test_plan.md`) has been run and **every finding is fixed
-  or ruled on** (rulings in §0.0.D "T5 WORLD HEX EDITOR"). Fixes to this uncommitted work get **no
+  or ruled on** (rulings in §0.0.D "T5 WORLD HEX EDITOR"). Fixes to work not yet released get **no
   changelog entries** (Sean, 2026-12-15).
 * **Checks:** `utilities/v0220_*_check.js` (how to run: "v0.22.0 checks" in §0.0.D). On 2026-12-18
   `v0220_export_check.js` PASSED (HTML and Obsidian exports byte-identical at 800×600, 200% zoom and
@@ -83,15 +103,15 @@ copies). (The version strings have since moved on to v0.23.0.)
   a T5 symbol per hex, click Update World Image, get a new world; say "change", not "paint"); "Does the
   app track me?" moved to the end as question 24 (code comments, `worker/`, and the v0.20-era changelog
   entry and its README copy now say "question 24").
-* **Solo Six preset replaced (Sean, 2026-12-15):** `sectors/solo_6.json` + `js/solo_6_data.js` are now
-  v0.22.0. The v0.18.3 old save is `sectors/solo_6_2026_11_15.json`; never use `solo_6.json` as an old save.
-
-**NEXT STEP FOR A FRESH CHAT: ask Sean what's next.** v0.23.0 (the
-orrery Distances window, item 15) is dated 2026-12-23: item 15 is
-built and uncommitted; `v0220_export_check` was not run on it (Sean chose to skip it, 2026-12-23). Candidates, none
-scheduled (OPEN ITEMS in §0.0.D): 12 (MgT2E anomalous worlds to the WBH; two questions for Sean
-first), 13 (T5 moons sharing an orbit letter, orrery only), 14 (CT/T5 `↻` in Edit System), and later
-World Hex Editor phases (regional maps follow the edits, a standalone T5 hex export, the Navigator port).
+* **Solo Six preset replaced again (Sean, 2026-12-27):** `sectors/solo_6.json` + `js/solo_6_data.js` are now
+  Sean's v0.24.0 La Libertad update (only 18-J-0926 and 18-J-1226 differ from the v0.22.0 preset of 2026-12-15). It holds two
+  objects on orbits (Spiderweb, Vargholm). **La Libertad's trade codes were corrected in the preset (Sean, 2026-12-27):** Ba and Lt
+  removed, Lo added, so `D000316-9` is now `As Lo Va`. His downloaded `traveller_map_la_libertad.json` still has the old codes, so
+  don't rebuild the preset from it. The old codes stayed because World Details
+  saves the Trade Codes box as it is and never recalculates it. **Ruling (Sean, 2026-12-27): keep that, with a warning only,**
+  no recalculating: `_syncTradeCodeWarning` in `js/hex_editor.js`, changelog item 8, shown when digits change and the codes
+  don't. Check: `node utilities/trade_code_warning_check.js` (seconds). To replace the
+  preset: copy the save over `sectors/solo_6.json`, then run `utilities/convert_solo6.ps1`. The v0.18.3 old save is `sectors/solo_6_2026_11_15.json`; never use `solo_6.json` as an old save.
 
 **v4 world images are frozen** now that v0.21.0 has shipped: anything that changes how a world
 image looks touches a renderer input or the terrain field, so read §0.0.A and `terrain_spec.md`
@@ -135,11 +155,11 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.22.0 dated 2026-12-18, uncommitted; v0.21.1 released (updated 2026-12-18). START HERE.
+### 0.0.D HANDOFF — v0.24.0 in progress (items 16 to 18 built, not yet released); v0.23.0 and earlier released (updated 2026-12-24). START HERE.
 
-#### v0.22.0 (2026-12-18, uncommitted) and v0.21.1 (released 2026-12-13) — the v0.22.0 bullets come first
+#### v0.22.0 (released 2026-12-18) and v0.21.1 (released 2026-12-13) — the v0.22.0 bullets come first
 
-* **T5 WORLD HEX EDITOR — PHASE 1 BUILT & VERIFIED (2026-12-14, WH1–WH6 complete, uncommitted; v0.22.0 changelog item 1):**
+* **T5 WORLD HEX EDITOR — PHASE 1 BUILT & VERIFIED (2026-12-14, WH1–WH6 complete; v0.22.0 changelog item 1):**
   * **Full spec & rulings (D1–D10):** `directives/world_hex_editor_spec.md` (and Open Item 11 below).
   * **New modules:** `js/world_hex_grid.js` (20-triangle pole-aligned `GP(N,0)` grid, `N = clamp(Size, 1, 16)`,
     `O(1)` lookup, seam deduplication, 2D net polygons), `js/terrain_edits.js` (11 settled T5 symbols,
@@ -209,7 +229,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
     no longer snaps every body back to 1x; zooming back out to the base zoom (or any view reset)
     clears it. Bodies stay grown after a pan until zoomed out. Results in the test plan D.2.3-D.2.5.
   * **The v0.22.0 test plan's findings are all fixed or ruled on.**
-  * **v0.22.0 checks (copied into the repo 2026-12-15, uncommitted):** `utilities/v0220_*_check.js`,
+  * **v0.22.0 checks (copied into the repo 2026-12-15):** `utilities/v0220_*_check.js`,
     run from the repo root with `node utilities/v0220_<name>_check.js`; each file's header names the
     test-plan rows it covers. Shared pieces: `v0220_harness.js` (Playwright, own HTTP server, no
     `python -m http.server` needed; images and `results.jsonl` go to `%TEMP%\v0220_checks`, never the
@@ -221,7 +241,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
     `v0220_hex_editor_check.js` B.2.7 fixed 2026-12-18 (the test misread the hover line: one space
     instead of two around "·", and a stale line from B.2.5); every row now PASSes, B.2.8 included.
   * **Solo Six preset replaced (Sean, 2026-12-15):** `sectors/solo_6.json` and `js/solo_6_data.js` (via
-    `utilities/convert_solo6.ps1`) are now Sean's v0.22.0 Kidderminster update. The old v0.18.3 save is kept as
+    `utilities/convert_solo6.ps1`) became Sean's v0.22.0 Kidderminster update (replaced again 2026-12-27, see §0.0). The old v0.18.3 save is kept as
     `sectors/solo_6_2026_11_15.json`; every check in `utilities/` that loaded `solo_6.json` now loads that copy (not the
     one-shot `repair_solo6_*`/`restore_solo6_pressure` scripts). Older results in this document that name
     `solo_6.json` were measured on the v0.18.3 data.
@@ -732,7 +752,7 @@ only, no code copied**.
   sheets), `sites --hex ID` (derived sites 1–5). `--fv N` forces a version; `--out` writes
   JSON; **`--expect-zero` is E4's gate**; `--self-test` (no browser, 5 checks, shown to fail
   with the climb detection off). `module.exports.measureField` for reuse in E3/E4.
-* **`sectors/solo_6.json` has no places**, so Navigator's exact Tutin plate can't be
+* **`sectors/solo_6.json` had no places** when this was written (Kidderminster has some now; Tutin still has none), so Navigator's exact Tutin plate can't be
   reproduced; `sites` on Tutin (18-J-1624) is the stand-in. ~1.6–3.5 s per sheet.
 * **Baseline (2026-12-07):**
 
@@ -1147,6 +1167,9 @@ gate for any terrain change. What exists now:
     old per-moon DM, and the round-down switched off, one at a time.
 
 #### ORRERY: BODIES NEVER OVERLAP (Sean, 2026-12-08) — BUILT 2026-12-08, changelog v0.21.0 item 10
+
+**Narrowed 2026-12-24:** the rule is about bodies drawn too big for their spacing. Worlds whose orbits
+really cross may pass over each other (§0.0.D open item 16), and so may any bodies in the tilted view (item 18).
 
 * **Report:** Rybalka (Sector 18, Subsector G, 1720), MgT2E bottom-up, M3 V: gas giants, rocky
   worlds and the mainworld drawn on top of each other and on the star. *"We should never have
@@ -2086,7 +2109,7 @@ for canonical OTU systems as ordinary **T5** systems.
       * **Special world types palette (Sean, 2026-12-14):** all 11 symbols are always available
         on every world type (consistent with D1; `Ocean`/`Ocean Depth` use exotic sea colours on
         exotic worlds and standard blue ocean stops when painted onto dry/rock/ice worlds).
-    * **Phase 1 BUILT & VERIFIED (2026-12-14; WH1–WH6 complete, uncommitted):**
+    * **Phase 1 BUILT & VERIFIED (2026-12-14; WH1–WH6 complete):**
       `js/world_hex_grid.js` (20-triangle pole-aligned `GP(N,0)` grid, `O(1)` lookup, 2D net),
       `js/terrain_edits.js` (11-symbol catalogue, `state.terrainEdits[bodyName]` storage,
       World → T5 classifier, T5 → World domain-warped guidance engine), `js/world_hex_editor.js`
@@ -2121,8 +2144,7 @@ for canonical OTU systems as ordinary **T5** systems.
     `orbits[].contents` / `capturedPlanets[]` / `star.nestedSystem` and T5's
     `stars[].orbits[].contents` / `mainworldUWP` shapes, preserving hand-set `_manualFields` on the
     target and restoring every other body unchanged.
-15. [x] **Orrery Distances window. BUILT 2026-12-23 (Sean: "Build it"), v0.23.0 changelog item 1,
-    uncommitted.** The **Distances** button or **D** in the orrery opens a window: one
+15. [x] **Orrery Distances window. BUILT 2026-12-23 (Sean: "Build it"), v0.23.0 changelog item 1.** The **Distances** button or **D** in the orrery opens a window: one
     "From" world, live Mkm to every other world at the orrery's date.
     * **Ruling (Sean, 2026-12-22): how close a path may pass to a star is user configurable, 1 to
       100 star diameters, default 10** (from the star's centre, like the 100D limit). Kept in
@@ -2140,6 +2162,156 @@ for canonical OTU systems as ordinary **T5** systems.
       under Distances in `faq.md` (Sean asked, 2026-12-23). Keep both in step if a unit changes.
     * **Checks:** `node utilities/star_path_check.js`, `node utilities/orrery_distances_check.js`
       (about a minute each).
+16. [x] **Orrery elliptical orbits. BUILT 2026-12-24 (Sean: "Yes, add ellipses"), v0.24.0 changelog item 1.**
+    MgT2E and AoW worlds and companion stars; CT, T5, RTT and saves with no eccentricity keep circles.
+    * **As built (`js/system_viewer.js`):** `_eccOf` (belts always 0, capped at 0.95), `_orbitAngle`
+      (Kepler timing), `_ellipseF` and `_orbitPath`. The Distances window uses the true eccentricity.
+    * **Direction is display only.** No edition records it. `_periAngle` points every orbit round one
+      star the same way, left or right. Pointing each its own way was tried: neighbours blocked each
+      other and the log view had to round them nearly to circles.
+    * **Ruling (Sean, 2026-12-24): let orbits cross.** His "bodies never overlap" rule (2026-12-08) was
+      about bodies drawn too big for their spacing, not about stretched orbits crossing.
+    * **Log view:** a world whose recorded orbit really crosses another's (`_findCrossers`; the more
+      stretched of the pair, eccentricity 0.1 or more, never a companion star) skips the no-overlap
+      pass. `_placeCrossers` puts its nearest and farthest points where their true distances fall among
+      the other orbits, so drawn orbits cross exactly when the real ones do. Everything else is still
+      kept clear by `_pushRings`, direction by direction; `cap` rounds an orbit only if nothing else
+      fits. Solved once per view (`_layoutFit`). Linear is exact.
+    * MgT2E `retrograde` and `inclination` (anomalous worlds only): built the same day, item 19.
+    * **Check:** `node utilities/orrery_ellipse_check.js` (about a minute; shown to fail with the
+      clearance and the timing switched off). Then `orrery_overlap_check --max 40` (exempts crossing worlds) and `orrery_distances_check`.
+17. [x] **Orrery polish: real faces, shading, better stars. BUILT 2026-12-24, v0.24.0 changelog item 3.**
+    **Ruling (Sean, 2026-12-24, from mockups): "B, real faces"** — each rocky world and moon wears its own globe
+    picture, lit by its star (A was today's flat colors, lit). Display only.
+    * **As built (`js/system_viewer.js`, "Shaded looks"):** `_faceFor` keeps one evenly lit picture per body
+      (`ApproachViewer.renderEvenDisc`; giants `_giantFace`, in `SystemSheet.gasGiantColors`), made at most one
+      rocky face a frame (`_faceBudget`; no limit while a GIF records) and again only when the disc outgrows it.
+      `_drawShadedDisc` lays a night side over it by where the star is, in 3D when tilted; small discs are shaded
+      gently and brightened, or they vanish. `_drawBeltRocks` draws only the stretch on screen and adds rocks as
+      you zoom. `_drawBrightStar`, `_drawSky` (haze painted strong then laid down once, or it stripes).
+    * **Ruling (Sean, 2026-12-24, "Yes, new look"): exported orrery images take it too**, except in a players'
+      export below Full UWP (g), which stays plain (180 images at (d)–(f) byte-identical to before): a face shows
+      water, ice and air. `renderSnapshot` decides (`shaded`), and `lookHex` gives each system its own faces
+      and sky. The dark image now has a black background, since the sky smears on a light page; the plain one
+      stays transparent. About 0.15 s and 170 KB an image (was 0.01 s and 116 KB).
+      A run of 438 systems in one go takes about 85 s and memory stays level.
+    * **"Target crashed" in `orrery_handoff_check.js` was most likely a time limit, not the app:** it appeared only
+      in runs cut off at about two minutes. With no limit and all 250 images it passed 30/30. The check now
+      compares 40 images (`SNAPSHOTS`), because each takes longer to draw.
+    * **Measured:** 3 to 5 ms a frame. A busy 6-second 800 px GIF grew from 428 KB to 579 KB.
+    * **Changed check:** `orrery_handoff_check.js` now expects a shaded small disc where it expected a flat one.
+    * **Check:** `node utilities/orrery_faces_check.js` (about a minute; shown to fail with the light reversed, the
+      budget raised, the colors changed, the export shaded and the GIF budget limited).
+    * Any new module variable `_drawOrrery` reads goes in both `_captureRenderState` and `_installRenderState`.
+      Don't touch `planet_renderer.js`'s frozen looks (v1–v4).
+    * **Blender (installed with an MCP server, looked at 2026-12-24): not for the app's graphics.** It makes
+      finished pictures on Sean's PC, while worlds are drawn in the user's browser from the seed. It is only
+      useful for fixed artwork such as a README banner. The splash photo needs no replacement.
+18. [x] **Tilted orrery. BUILT 2026-12-24 (Sean: "Build the tilt"), v0.24.0 changelog item 2.** Right-drag, or the
+    **Tilt** slider and **Flat** button. Display only, never saved; every orrery opens flat.
+    * **As built (`js/system_viewer.js`):** `_tilt` (0 to 180 degrees) and `_spin`, no perspective, so zoom,
+      pan and follow work unchanged and the orbit layout is the flat one. `_project` places bodies,
+      `_inPlane` lays lines onto the plane, `_setView` turns about the middle of the screen. Tilted, bodies
+      are queued (`_drawBody`) and drawn far to near; lines and rings are redrawn over the lower half of a
+      star or planet they pass in front of (`_clipFrontHalf`); hovering and clicking pick the front body.
+    * **Flat is untouched:** 40 systems in all five editions, live view and exported image, identical pixel
+      for pixel to the version before. Exported images are always flat; the GIF matches the screen.
+    * **Ruling (Sean, 2026-12-24): tilted bodies may overlap** as they pass in front of each other ("Yes,
+      that's fine"). The no-overlap rule still holds in the flat view.
+    * An MgT2E "Inclined" world's lean, here and in the Distances window: built, item 19.
+    * **Tilt goes through edge-on to straight below (Sean asked, 2026-12-24;** it stopped at 75 before). 90 is
+      edge-on, 180 straight below. `_setView` steps over exactly 90 (`_EDGE_ON`, 0.3 degrees), because the code
+      divides by the plane's height on screen, and holds a view panned off the plane steady there (`most`).
+      Past 90 the nearer half of a line is the upper one (`_planeFacing`). Worlds and labels do pile up near 90.
+    * **Check:** `node utilities/orrery_tilt_check.js` (under a minute; shown to fail with the depth order,
+      the front-body picking, the turning point, the export state, the nearer half from below and the
+      hold through edge-on each broken).
+19. [x] **Inclined and retrograde worlds. BUILT 2026-12-24, v0.24.0 changelog item 4.** MgT2E anomalous worlds only
+    (no other edition records either).
+    * **Ruling (Sean, 2026-12-24, "Yes, build it"): the app may pick which way an inclined orbit leans.** The rules
+      give only the angle. `_worldLean` hashes the line it leans about (hex and world index, like the starting
+      angle); its distances always show `~`, and the window names the world and says the direction is the app's.
+    * **As built (`js/system_viewer.js`):** `_leanPoint` is shared by the drawing and Distances. Belts stay flat.
+      `retrograde` reverses `_worldAngle`. Hover shows both. `StarPath.shortest3` (`js/star_path.js`) finds the way
+      round a star in 3D: exact with one star in the way, up to about 1% long with several.
+    * **From straight above the orbit is still laid flat** (engineering choice: the no-overlap layout and "judge the
+      real shape in the flat view" depend on it). `_drawnLean` brings the lean in over the first 20 degrees of tilt;
+      from there it is exact. Exported images don't show a lean, but a retrograde world stands elsewhere in them.
+    * **Edit System dropped both fields** when a changed world was saved; `mgt2e_editor_adapter.js` `write()` keeps them.
+    * **Inclination box (Sean, 2026-12-24, "Yes, add it"):** System Details (`js/hex_editor.js`), beside Ecc, on every
+      MgT2E world but belts; held to 0-90, marked hand-set. An untouched world stores nothing (the box shows 0).
+      Added because they are rare: 22 to 24 of about 640 systems (Sector 18, three runs, bottom-up and top-down).
+    * **Not done:** retrograde can't be set by hand, exports don't list inclination, and a moon's recorded `retrograde` (MgT2E) is still drawn going forwards.
+    * **Check:** `node utilities/orrery_lean_check.js` (about a minute; shown to fail with the lean, its fade-in,
+      the distance height, the direction of travel and the editor fix each broken). `star_path_check.js` covers
+      `shortest3`. `orrery_tilt_check` and `orrery_distances_check` skip leaning worlds.
+20. [x] **Hand-set star inclination. BUILT 2026-12-24, v0.24.0 changelog item 5.** MgT2E secondary and companion stars.
+    * **Ruling (Sean, 2026-12-24, "Yes, hand-set"):** never rolled. `rules/` has no inclination for stars in any edition.
+    * **As built:** optional `star.inclination` (absent = 0), set in System Details beside Ecc, held to 0-90, marked
+      hand-set; the primary has no box. `_starLean` in `js/system_viewer.js` picks the direction (hash of hex and star
+      index) as `_worldLean` does, and shares its fade-in and flat view.
+    * **Engineering choice:** a leaning star carries its worlds and companion up and down, but their own orbits stay
+      level with the main plane; every inclination is measured from that plane.
+    * **Distances:** star heights are used; `~` between worlds only when one of the two goes round the leaning star.
+    * **Check:** `orrery_lean_check.js`, "stars:" line. `v0220_export_check.js` was re-run after this
+      (all four parts, sheet and both, HTML and Obsidian) and PASSED.
+21. [x] **Simple orbits switch. BUILT 2026-12-24 (Sean: "Yes, build it"), v0.24.0 changelog item 6.** A checkbox in
+    the orrery's top bar: every orbit a plain circle in one plane, for GMs who want the simpler picture.
+    * **As agreed:** off by default; remembered in localStorage `traveller_orrery_simple_orbits`, never in the map
+      file; GIFs and exported orrery images follow it; Distances keeps the real orbits and says so in its notes.
+    * **As built (`js/system_viewer.js`):** everything `_drawOrrery` draws takes its eccentricity from `_shownEcc`
+      (0 while on); `_eccOf` is the recorded one. `_drawnLean` returns null while on. Rings and body sizes come out
+      exactly as for a system that records no eccentricity. Bodies keep their true direction from their star
+      (Kepler angle), so they agree with Distances but don't stand quite where v0.23.0 had them. Retrograde
+      motion, tilt and faces are unaffected. Linear draws circles too but, as always, may overlap.
+    * **Check:** `node utilities/orrery_simple_check.js` (about a minute; shown to fail with the circles, the
+      layout refresh, the lean, the export and the remembering each broken). `v0220_export_check.js`
+      was re-run after this (all four parts, switch off) and PASSED.
+      With the switch ON it PASSED too: `node utilities/v0220_export_check.js both html simple`, and `obs`
+      (new option; run both at the same time, about 3 minutes). It gives every second world of subsector A an
+      eccentricity in memory, because the save records few; 14 of 24 orrery images changed and nothing else.
+
+22. [x] **Attached objects in the orrery. BUILT 2026-12-27 (Sean: "Yes, build it"), v0.24.0 changelog item 7.** An object the user names
+    (asteroid, satellite, station) placed on an existing world's or belt's orbit, keeping that orbit's pace.
+    * **Ruling (Sean, 2026-12-27): no L1 or L2.** Positions are L4, L5, L3 or any angle from the host.
+    * **Ruling (Sean, 2026-12-27): when the host is deleted, or the system is regenerated without it, its objects are
+      deleted with it,** as painted terrain is. Undo brings them back.
+    * **Ruling (Sean, 2026-12-27): it goes in v0.24.0 (changelog item 7),** not a new version, and is committed with it.
+    * **Agreed scope:** shown in the orrery, its tooltips and Distances; not in exports in the first version (since added, next ruling).
+    * **Ruling (Sean, 2026-12-27): exports are Referee only.** A players' export leaves objects out at every level: names
+      and notes can be secrets and there is no GM-only flag. Giving players some would need that flag and a level from Sean.
+    * **Design:** saved on the hex state, tied to the host body's NAME, never added to the system's `worlds`: an
+      extra world gets its own starting angle (`_worldAngle` hashes the list index) and its own ring (`_pushRings`).
+    * **As built:** `js/orbit_objects.js` holds the records (`state.orbitObjects["<host name>"]`, an optional field; a
+      file without it has no objects) and the Objects window. `js/system_viewer.js` draws and measures them from the
+      host's own orbit: `_worldAngle` takes `ahead`, counted in time, so an object stays on the line of an ellipse.
+      Only the first world of a name can be a host. Belts offer only an angle.
+    * **Deleting and renaming:** `TerrainEdits.pruneOrphans()` prunes painting and objects by one rule. Renames in Edit
+      System and in System Details move objects (`renameHosts`, `bodyRenamed`). Edits are carried into undo snapshots,
+      as painting is. The window makes no changes while Edit System is open, which restores or replaces the hex.
+    * **Exports (built 2026-12-27):** a Referee HTML or Obsidian export draws them on the orrery image (`renderSnapshot`'s
+      `objects` option, ignored when a `level` is given) and lists them on the system page and each host's page
+      (`ExportCore.orbitObjectBlocks`), whatever system images are chosen. Both use `SystemViewer.objectsByWorld`. Not on
+      the System Sheet. **Show objects** doesn't affect exports; GIFs match the screen, and it hides them there and in Distances.
+      Check: `node utilities/orbit_objects_export_check.js html` and `obs` (run both at once, about a minute). Shown to
+      fail with the players' text gate, the players' image gate and the Obsidian escaping each broken. Without objects,
+      exports matched the previous code byte for byte. `v0220_export_check.js` was
+      re-run after this (all four parts, 2026-12-27) and PASSED. RTT: drawn, not measured (its AU is invented).
+    * **Place on map (Sean, 2026-12-28: "Snap to orbit"), part of changelog item 7.** A click snaps to an orbit and is saved
+      as an ordinary `angle`; open space was considered and not chosen, and no saved field was added.
+      `_startPlacing` in `js/system_viewer.js`: orbits within 12 px, the form's own host wins a tie, refused on top of the
+      host's disc, view flat and clock stopped until done (then put back), and it only fills in the form. `_aheadAt` is the
+      inverse of `_worldAngle`. Angles are kept to 4 decimals (0.1° of time can be 10° of direction on a very stretched
+      orbit) and shown to 2, and a negative one now reads "° behind". The preview is drawn by the live loop, never by
+      `_drawOrrery`, so no GIF or export holds it. Checks: `orrery_objects_check.js click` and `mouse`, shown to fail with the
+      ellipse, the retrograde direction, the snap distance, the host refusal and the put-back view each broken.
+      `v0220_export_check.js` was not re-run after this.
+    * **Not done:** L1/L2 (ruled out), and generated Trojans, which still stand at an unrelated angle
+      on a ring of their own (part of item 12).
+    * **Check:** `node utilities/orrery_objects_check.js place`, `click`, `mouse` and `life` (each about a minute; run them at once). Shown to
+      fail with the angle, tooltip escaping, export, pruning, rename and undo carry each broken. The distances, lean,
+      tilt, handoff, old-saves, rename-paint and prune-paint checks pass. `v0220_export_check.js` was
+      re-run after this (all four parts, 2026-12-27) and PASSED; its map holds no objects.
 
 #### v0.18.3 — RULINGS AND AS-BUILT (Sean, 2026-11-14)
 

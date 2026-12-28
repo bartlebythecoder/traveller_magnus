@@ -92,6 +92,7 @@
     <script src="js/input_init.js" defer></script>
     <script src="js/gif_encoder.js" defer></script>
     <script src="js/star_path.js" defer></script>
+    <script src="js/orbit_objects.js" defer></script>
     <script src="js/system_viewer.js" defer></script>
     <script src="js/mgt2e_editor_adapter.js" defer></script>
     <script src="js/ct_editor_adapter.js" defer></script>
@@ -998,9 +999,9 @@
     <div id="splash-screen">
         <div class="splash-content">
             <h1>Bartleby the Coder's:<br><span class="highlight">As Above<br> So Below</span></h1>
-            <div class="splash-banner">New: Interplanetary Distances</div>
+            <div class="splash-banner">Orrery shows elliptical orbits</div>
             <p class="splash-subtitle">High-Fidelity Star System Generator</p>
-            <div class="splash-version">v0.23.0</div>
+            <div class="splash-version">v0.24.0</div>
 
             <div id="splash-shortcuts">
                 <h3>Controls & Shortcuts</h3>
@@ -1024,6 +1025,7 @@
                     <div class="shortcut-item"><strong>G Key</strong><span>Open Region Manager</span></div>
                     <div class="shortcut-item"><strong>D Key</strong><span>Open Player Disclosure</span></div>
                     <div class="shortcut-item"><strong>D Key (orrery)</strong><span>Show / Hide Distances</span></div>
+                    <div class="shortcut-item"><strong>Right-Drag (orrery)</strong><span>Tilt / Spin the View</span></div>
                     <div class="shortcut-item"><strong>L Key</strong><span>Show / Hide Map Legend</span></div>
                     <div class="shortcut-item"><strong>Escape</strong><span>Cancel / Close All</span></div>
                     <div class="shortcut-item"><strong>Ctrl + Delete</strong><span>Clear Canvas</span></div>
@@ -1774,7 +1776,7 @@
         </div>
         <div
             style="text-align: center; border-bottom: 1px solid rgba(69, 162, 158, 0.3); padding-bottom: 10px; margin-bottom: 20px;">
-            <p style="margin: 5px 0; color: #c5c6c7; font-size: 14px;">Version: <span id="app-version">v0.23.0</span>
+            <p style="margin: 5px 0; color: #c5c6c7; font-size: 14px;">Version: <span id="app-version">v0.24.0</span>
             </p>
             <!-- The published FAQ: GitHub Pages renders faq.md as faq.html. A relative
                  link would 404 on a local server, which serves only the raw .md. -->
@@ -1819,6 +1821,7 @@
                     <strong>G Key</strong><span>Open Region Manager</span>
                     <strong>D Key</strong><span>Open Player Disclosure</span>
                     <strong>D Key (orrery)</strong><span>Show / Hide Distances</span>
+                    <strong>Right-Drag (orrery)</strong><span>Tilt / Spin the View</span>
                     <strong>L Key</strong><span>Show / Hide Map Legend</span>
                 </div>
             </div>
@@ -2561,6 +2564,9 @@
             <div class="editor-full-row">
                 <label>Trade Codes (Space Separated):</label>
                 <input type="text" id="edit-trade-codes">
+            </div>
+            <div id="edit-trade-codes-warning" role="status" style="display:none; margin:4px 0 8px; color:#f0b45a; font-size:12px; line-height:1.4;">
+                You changed the UWP. Trade codes don't change automatically, so check them and edit them here if needed.
             </div>
 
             <!-- NAVIGATION CONTROLS (Phase 3 Integration) -->

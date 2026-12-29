@@ -163,6 +163,50 @@ const TerrainField = (() => {
             ctx.maskWeight, ctx.warpStrength, ctx.fieldVersion, ctx.plates, ctx.seeds.cont);
     }
 
+    // ── Painted worlds (T5 World Hex Editor Phase 2) ─────────────────────────
+    //
+    // ctx.edits is TerrainEdits' own render context, set by
+    // TerrainFrame.sheetSetup() only for a body with painting. Every use below
+    // is skipped without it, so an unpainted world is byte-identical on every
+    // field version. The painted height comes from TerrainEdits.guideAt(), the
+    // same function the world image is drawn from.
+    //
+    // DRY WORLDS. A painted sea on a world whose own sea level is lower (or
+    // absent) stands at the edit context's sea level, as on the world image,
+    // not the planet's. Raising the planet's would flood unpainted lowland, so
+    // water there is decided per point (`wet`) and the ground beside it is
+    // banked up to the waterline, or the sea would end in a cliff of water.
+    const _P = { h: 0, wet: false, dry: 0, g: null };
+    function paintedAt(ctx, seaLevel, wx, wy, wz, h0) {
+        const E = ctx.edits;
+        const g = TerrainEdits.guideAt(E, wx, wy, wz, h0, fbm3D, ctx.grid);
+        if (!g) return null;
+        _P.g = g; _P.h = g.hN; _P.dry = 0;
+        _P.wet = !E.hasNativeWater && TerrainEdits.isWaterAt(E, g);
+        if (!E.hasNativeWater && E.seaLevel > seaLevel + 1e-6) {
+            const wf = (g.waterFrac + g.islandFrac) * g.editBlend;
+            const s  = x => { x = x < 0 ? 0 : (x > 1 ? 1 : x); return x * x * (3 - 2 * x); };
+            _P.dry = s(wf / 0.25);
+            if (_P.h < E.seaLevel) {
+                const gap = E.seaLevel - _P.h;
+                if (_P.wet)      _P.h = E.seaLevel - gap * s((wf - 0.25) / 0.30);
+                else if (wf > 0 && g.iceFrac * g.editBlend < 0.5) _P.h += gap * _P.dry;
+            }
+        }
+        return _P;
+    }
+
+    // The planetary height a whole-world view should use: percentile rank with
+    // any painting applied. Painted sea on a dry world is returned BELOW the
+    // planet's own sea level, so callers that test `h < seaLevel` see water.
+    function surfaceHeight(ctx, seaLevel, wx, wy, wz) {
+        const h0 = remapHeight(baseHeight(ctx, wx, wy, wz), ctx.cdf);
+        if (!ctx.edits) return h0;
+        const p = paintedAt(ctx, seaLevel, wx, wy, wz, h0);
+        if (!p) return h0;
+        return (p.wet && p.dry > 0) ? Math.min(0.999, p.h / ctx.edits.seaLevel) * seaLevel : p.h;
+    }
+
     // Empirical CDF over the WHOLE SPHERE. A regional render must always use
     // this global CDF — rebuilding it from local samples would re-normalise sea
     // level per region, so a mountain window would invent its own sea.
@@ -1380,6 +1424,13 @@ const TerrainField = (() => {
         // meaningless exactly where the snow line matters most.
         const latGrid = new Float32Array(W * H);
 
+        // Painting (null on every unpainted world, and dropped again below if
+        // this window holds none). One record per pixel of what shade() needs.
+        const edits = ctx.edits || null;
+        const paintSea = typeof opts.seaLevel === 'number' ? opts.seaLevel : 0;
+        const PN = 11;      // blend, woods, desert, ice, clear, mtn+rough, peak, nonIce, crater, volcano, lava
+        let paint = null;
+
         for (let py = 0; py < H; py++) {
             const dy = halfH * (1 - 2 * (py + 0.5) / H);   // + = north
 
@@ -1413,6 +1464,30 @@ const TerrainField = (() => {
                 const i   = py * W + px;
                 baseH[i]  = remapHeight(raw, ctx.cdf);
                 detail[i] = d;
+                if (edits) {
+                    const p = paintedAt(ctx, paintSea, wx, wy, wz, baseH[i]);
+                    if (p) {
+                        if (!paint) paint = {
+                            stride: PN, frac: new Float32Array(W * H * PN),
+                            rugged: new Float32Array(W * H).fill(1),
+                            land: new Float32Array(W * H), dry: new Float32Array(W * H),
+                            wet: new Uint8Array(W * H),
+                            seaM: planetReliefM * edits.seaLevel, native: edits.hasNativeWater,
+                        };
+                        const g = p.g, b = g.editBlend, k = i * PN, F = paint.frac;
+                        baseH[i] = p.h;
+                        F[k]     = b;                F[k + 1] = b * g.woodsFrac;
+                        F[k + 2] = b * g.desertFrac; F[k + 3] = b * g.iceFrac;
+                        F[k + 4] = b * g.clearFrac;  F[k + 5] = b * g.mtnFrac;
+                        F[k + 6] = b * g.peakFrac;   F[k + 7] = b * g.nonIceFrac;
+                        F[k + 8] = b * g.craterMod;  F[k + 9] = b * g.volcanoBlend;
+                        F[k + 10] = b * g.volcanoLava;
+                        paint.rugged[i] = 1 + (g.rugged - 1) * b;
+                        paint.land[i]   = b * (1 - g.waterFrac - g.islandFrac);
+                        paint.dry[i]    = p.dry;
+                        paint.wet[i]    = p.wet ? 1 : 0;
+                    }
+                }
             }
             if (opts.onProgress && (py & 63) === 0) opts.onProgress(py / H * 0.55);
         }
@@ -1449,9 +1524,35 @@ const TerrainField = (() => {
         const floorM = Math.min(
             opts.coastFloorM !== undefined ? opts.coastFloorM : 250, localReliefM);
 
+        // Painted ground: the symbol scales the local relief (a sheet fits well
+        // inside one hex, so without it a Mountain hex is only a high plateau),
+        // and ground painted as land is kept clear of the waterline, or the
+        // detail drowns its low coasts (worst on Hydrographics A, where painted
+        // land has little height to spare).
+        const paintedRelief = (baseM, d, seaM, reliefM, land) => {
+            const signed = (baseM - seaM) / taperM;
+            const t = Math.min(1, Math.abs(signed));
+            const amp = Math.min(floorM, reliefM) + (reliefM - Math.min(floorM, reliefM)) * (t * t * (3 - 2 * t));
+            let w = Math.max(-1, Math.min(1, signed));
+            if (signed > 0 && land > 0.60) {
+                const k = Math.min(1, (land - 0.60) / 0.25);
+                w += (1 - w) * k * k * (3 - 2 * k);
+            }
+            return amp * (d + 0.5 * w);
+        };
+
         for (let i = 0; i < elev.length; i++) {
             const baseM = planetReliefM * baseH[i];
             const d = (detail[i] - dStats.mean) / dStats.span;
+
+            if (paint && useTaper && paint.frac[i * PN] > 0) {
+                const rm = localReliefM * paint.rugged[i], q = paint.dry[i];
+                let o = paintedRelief(baseM, d, seaLevelM, rm, paint.land[i]);
+                if (q > 0) o += (paintedRelief(baseM, d, paint.seaM, rm, paint.land[i]) - o) * q;
+                elev[i] = baseM + o;
+                if (q > 0.9 && !paint.wet[i] && elev[i] < paint.seaM) elev[i] = paint.seaM;
+                continue;
+            }
 
             if (!useTaper) { elev[i] = baseM + localReliefM * d; continue; }
 
@@ -1524,6 +1625,19 @@ const TerrainField = (() => {
             });
         }
 
+        // A dry world's painted sea is held as a lake at its own level: the
+        // renderer and the river tracer already give a lake its own waterline.
+        let lakeLevel = hydro ? hydro.lakeLevel : null;
+        if (paint) {
+            for (let i = 0; i < elev.length; i++) {
+                if (!paint.wet[i]) continue;
+                if (elev[i] < paint.seaM) {
+                    if (!lakeLevel) lakeLevel = new Float32Array(W * H);
+                    lakeLevel[i] = paint.seaM;
+                } else paint.wet[i] = 0;
+            }
+        }
+
         let eMin = Infinity, eMax = -Infinity;
         for (let i = 0; i < elev.length; i++) {
             if (elev[i] < eMin) eMin = elev[i];
@@ -1536,7 +1650,9 @@ const TerrainField = (() => {
             // Per-pixel lake surface elevation in metres, 0 where there is no
             // lake. The renderer and the river tracer both need it: a lake is
             // water, but at its OWN level rather than the planetary datum.
-            lakeLevel: hydro ? hydro.lakeLevel : null,
+            lakeLevel: lakeLevel,
+            // What was painted here, for shade(); null on unpainted ground.
+            paint: paint,
             flowDown: hydro ? hydro.down : null,
             maxFlow: hydro ? hydro.maxFlow : 0,
             // Version 4: closed basins made outlets (null below version 4).
@@ -1790,15 +1906,16 @@ const TerrainField = (() => {
     // ── Whole-world locator preview ──────────────────────────────────────────
     // Equirectangular, base field only — this is exactly what the whole-world
     // map sees, so overlaying the region box on it is a direct continuity test.
-    function buildGlobalPreview(ctx, W, H) {
+    // `seaLevel` is needed only for a painted world (surfaceHeight).
+    function buildGlobalPreview(ctx, W, H, seaLevel) {
         const out = new Float32Array(W * H);
         for (let py = 0; py < H; py++) {
             const lat = Math.PI / 2 - ((py + 0.5) / H) * Math.PI;
             const cosLat = Math.cos(lat), sinLat = Math.sin(lat);
             for (let px = 0; px < W; px++) {
                 const lon = ((px + 0.5) / W) * 2 * Math.PI - Math.PI;
-                const raw = baseHeight(ctx, cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon));
-                out[py * W + px] = remapHeight(raw, ctx.cdf);
+                out[py * W + px] = surfaceHeight(ctx, seaLevel || 0,
+                    cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon));
             }
         }
         return { height: out, W, H };
@@ -1807,7 +1924,7 @@ const TerrainField = (() => {
     return {
         buildContext, buildRegional, buildGlobalPreview, findSites, siteFilter, projector,
         seedsFor, erode, vnoise3, ridgedDetail, smoothDetail,
-        continentHeight, baseHeight, remapHeight,
+        continentHeight, baseHeight, remapHeight, surfaceHeight, fbm3D,
     };
 })();
 

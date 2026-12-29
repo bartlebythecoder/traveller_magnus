@@ -62,6 +62,12 @@ const PlanetRenderer = (() => {
             typeof TerrainEdits.prepareRenderContext === 'function')
             ? TerrainEdits.prepareRenderContext(worldData.terrainEdits, worldData, palette)
             : null;
+        // Painted land on a full-ocean world: its own palette is all sea, so
+        // borrow the land of the same world at Hydrographics 9.
+        if (_activeEditCtx && _activeEditCtx.full && _parseStat(worldData.hydrographics) === 10) {
+            _activeEditCtx.landPalette = _buildPalette(
+                Object.assign({}, worldData, { hydrographics: 9 }), palette.oceanRng);
+        }
     }
 
     // ── 3-D value noise ───────────────────────────────────────────────────────
@@ -778,7 +784,7 @@ const PlanetRenderer = (() => {
         // _tzRGB. No polar caps (Sean, 2026-11-09), and no ocean glint: the
         // lit side is the Baked side, where there is no water to shine.
         const _tz = _tzSplit(worldData);
-        return { seaLevel, stops, polarColor, polarAngle: _tz ? Math.PI : polarAngle, polarFade,
+        return { seaLevel, stops, oceanRng, polarColor, polarAngle: _tz ? Math.PI : polarAngle, polarFade,
                  cloudColor, hasSpecular: _tz ? false : hasSpecular, limbColor, limbStrength,
                  isAirless: isRock || (isIce && !_airIce),
                  tz: _tz ? { split: _tz } : null };

@@ -323,9 +323,8 @@ const TerrainNames = (() => {
             area[y] = R * R * dLon * dLat * Math.max(0, cosLat);
             for (let x = 0; x < GW; x++) {
                 const lon = (x + 0.5) * dLon - Math.PI;
-                h[y * GW + x] = TerrainField.remapHeight(
-                    TerrainField.baseHeight(ctx,
-                        cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon)), ctx.cdf);
+                h[y * GW + x] = TerrainField.surfaceHeight(ctx, seaLevel,
+                    cosLat * Math.cos(lon), sinLat, cosLat * Math.sin(lon));
             }
         }
 

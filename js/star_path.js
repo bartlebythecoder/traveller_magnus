@@ -134,7 +134,64 @@ const StarPath = (() => {
         return { dist: Math.max(straight, nodes[1].best), straight, via };
     }
 
-    return { shortest };
+    /**
+     * The same between two points in space, round spheres (`z` defaults to 0).
+     * Every path tried lies in a flat plane through both points, where each sphere
+     * is a circle, so it is always clear. With one sphere in the way the plane
+     * through its centre gives the true shortest. When several get in the way the
+     * planes are searched, which can come out slightly long, never short.
+     */
+    function shortest3(a, b, spheres) {
+        const V = p => [p.x, p.y, p.z || 0];
+        const sub = (p, q) => p.map((v, i) => v - q[i]);
+        const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+        const A = V(a), B = V(b), AB = sub(B, A), len = Math.hypot(...AB);
+        if (!(len > 0)) return { dist: 0, straight: 0, via: [] };
+        const e1 = AB.map(v => v / len);
+
+        // Two directions at right angles to the line and to each other
+        const least = e1.map(Math.abs).indexOf(Math.min(...e1.map(Math.abs)));
+        const axis = [0, 1, 2].map(i => (i === least ? 1 : 0) - e1[least] * e1[i]);
+        const e2 = axis.map(v => v / Math.hypot(...axis));
+        const e3 = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+
+        const balls = (spheres || []).map(c => {
+            const C = V(c), rel = sub(C, A);
+            return { along: dot(rel, e1), u: dot(rel, e2), v: dot(rel, e3),
+                     r: Math.min(c.r, Math.hypot(...rel), Math.hypot(...sub(C, B))) };
+        });
+        const inWay = balls.filter(s => {
+            const t = Math.max(0, Math.min(len, s.along));
+            return Math.hypot(s.along - t, s.u, s.v) < s.r * (1 - 1e-9);
+        });
+        if (!inWay.length) return { dist: len, straight: len, via: [] };
+
+        const solve = turn => {
+            const c = Math.cos(turn), s = Math.sin(turn);
+            return shortest({ x: 0, y: 0 }, { x: len, y: 0 }, balls.map(k => {
+                const off = k.v * c - k.u * s;
+                return { x: k.along, y: k.u * c + k.v * s, r: Math.sqrt(Math.max(0, k.r * k.r - off * off)) };
+            }));
+        };
+        let best = { dist: null, straight: len, via: [] }, bestTurn = 0;
+        const attempt = turn => {
+            const p = solve(turn);
+            if (p.dist != null && (best.dist == null || p.dist < best.dist)) { best = p; bestTurn = turn; }
+        };
+        inWay.forEach(s => attempt(Math.atan2(s.v, s.u)));
+        if (inWay.length === 1 && best.via.length === 1) return best;   // touches nothing else: the true shortest
+
+        const N = 24;
+        for (let i = 0; i < N; i++) attempt(Math.PI * i / N);
+        for (let step = Math.PI / N / 2; step > 1e-4; step /= 2) {
+            const t = bestTurn;
+            attempt(t - step);
+            attempt(t + step);
+        }
+        return best;
+    }
+
+    return { shortest, shortest3 };
 })();
 
 if (typeof window !== 'undefined') window.StarPath = StarPath;

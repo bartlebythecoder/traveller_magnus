@@ -36,7 +36,7 @@ run(async H => {
       if (d.stars.length === 1) {
         await new Promise(r => requestAnimationFrame(r));
         const g = SystemViewer.debugDisc(), now = SystemViewer.debugDistances();
-        now.worlds.filter(w => !w.isBelt).forEach(w => {
+        now.worlds.filter(w => !w.isBelt && !w.lean).forEach(w => {
           const same = g.discs.filter(x => x.name === w.name && x.type !== 'Moon');
           if (same.length !== 1 || now.worlds.filter(x => x.name === w.name).length !== 1) return;
           const dx = same[0].cx - g.canvasW / 2, dy = same[0].cy - g.canvasH / 2;

@@ -39,7 +39,7 @@ rulings are settled. Don't re-derive them or reopen them.
    value means. When a change touches saving, loading or anything a save holds, load real
    older saves to prove it, such as `sectors/solo_6_2026_05_31.json` (v0.13.3) and
    `sectors/solo_6_2026_11_15.json` (v0.18.3). (`sectors/solo_6.json` is the bundled Solo Six
-   preset, v0.22.0 since 2026-12-15; don't use it as an old save.)
+   preset, v0.24.0 since 2026-12-27; don't use it as an old save.)
    **Removing a feature doesn't remove its saved data.** When a feature is retired (for
    example terrain pins, in favour of places), an older file holding its data must still load
    without errors. Never delete that data, on load or when the file is saved again: either

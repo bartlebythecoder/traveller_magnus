@@ -270,6 +270,10 @@
                     orbitalRadius: _mgt2eBodyAu(b),
                     parentStarIdx,
                     travelZone:    SE().normTz(b.travelZone),
+                    // An "Inclined" or "Retrograde" world keeps its unusual orbit (only written
+                    // when it has one): the orrery draws it and measures distances from it.
+                    ...(b._raw && b._raw.inclination > 0 && { inclination: b._raw.inclination }),
+                    ...(b._raw && b._raw.retrograde && { retrograde: true }),
                     _extSocioFrozen: _mgt2eExtSocioSeedFor(b._raw),
                     // Carried forward verbatim from the last generation, the same way moons
                     // are (below) — without this, mgt2e_world_engine.js's `w.rings = w.rings ||

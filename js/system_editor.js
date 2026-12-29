@@ -3245,6 +3245,17 @@ const SystemEditor = (() => {
         try { if (window.dbManager && typeof window.dbManager.saveHexes === 'function') window.dbManager.saveHexes([hexId]); } catch (e) { /* best effort */ }
     }
 
+    // Objects on orbits (js/orbit_objects.js) follow a renamed host the same way.
+    function _moveOrbitObjectsOnRename(hexId) {
+        if (!_originalCopy || !_workingCopy || !window.OrbitObjects) return;
+        const renames = new Map();
+        (_originalCopy.bodies || []).forEach(b => {
+            const now = (_workingCopy.bodies || []).find(x => x && b && x._id === b._id);
+            if (now && b.name && now.name && now.name.trim() && now.name !== b.name) renames.set(b.name, now.name);
+        });
+        OrbitObjects.renameHosts(hexId, hexStates.get(hexId), renames);
+    }
+
     function _fillAndSave() {
         if (!_workingCopy) return;
         const hexId = _workingCopy.hexId;
@@ -3265,7 +3276,8 @@ const SystemEditor = (() => {
         const result = _generateAndCommit('Fill & Save');
         if (!result) return;
         _moveTerrainEditsOnRename(hexId);
-        if (window.TerrainEdits) TerrainEdits.pruneOrphans({ existenceOnly: true });   // worlds deleted: drop their painting
+        _moveOrbitObjectsOnRename(hexId);
+        if (window.TerrainEdits) TerrainEdits.pruneOrphans({ existenceOnly: true });   // worlds deleted: drop their painting and objects
 
         // AoW age-conflict gate (design decision 2, see directives/project_manifest.md OW-9):
         // aow_seed_bridge.js's reconcileSystemAge sets sys.ageConflict when manually-chosen

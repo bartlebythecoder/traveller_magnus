@@ -12,6 +12,8 @@
 //   * no two world/moon discs overlap,
 //   * no disc overlaps a star's disc, and no two stars' discs overlap,
 //   * no disc sits on a belt's line.
+// Worlds whose recorded orbits really cross another's (discs marked `crosses`) may pass
+// over other worlds and belts, never a star (Sean, 2026-12-24); how often is reported.
 // Maps: Sector 18 generated MgT2E bottom-up (seed TravellerMagnus) and the
 // solo_6_2026_11_15.json save (several editions). Also no page or console errors.
 //
@@ -39,6 +41,7 @@ const SWEEP_SRC = `async (opts) => {
     const measure = () => {
         const d = SystemViewer.debugDisc();
         const bad = [];
+        let met = 0;
         const discs = d.discs;
         for (let i = 0; i < d.stars.length; i++) for (let j = i + 1; j < d.stars.length; j++) {
             const s = d.stars[i], t = d.stars[j];
@@ -48,14 +51,16 @@ const SWEEP_SRC = `async (opts) => {
             const a = discs[i];
             for (const s of d.stars)
                 if (Math.hypot(a.cx - s.cx, a.cy - s.cy) < a.r + s.r - opts.tol) bad.push(a.name + ' on star ' + s.name);
-            for (const b of d.belts)
+            if (!a.crosses) for (const b of d.belts)
                 if (Math.abs(Math.hypot(a.cx - b.cx, a.cy - b.cy) - b.r) < a.r - opts.tol) bad.push(a.name + ' on belt ' + b.name);
             for (let j = i + 1; j < discs.length; j++) {
                 const c = discs[j];
-                if (Math.hypot(a.cx - c.cx, a.cy - c.cy) < a.r + c.r - opts.tol) bad.push(a.name + ' / ' + c.name);
+                if (Math.hypot(a.cx - c.cx, a.cy - c.cy) < a.r + c.r - opts.tol) {
+                    if (a.crosses || c.crosses) met++; else bad.push(a.name + ' / ' + c.name);
+                }
             }
         }
-        return { bad, n: discs.length, fit: d.bodyFit, zoom: d.zoom };
+        return { bad, met, n: discs.length, fit: d.bodyFit, zoom: d.zoom };
     };
     const out = [];
     let n = 0;
@@ -150,6 +155,7 @@ async function newPage(browser, errors) {
         if (!ok) fail = true;
         console.log(`${ok ? 'PASS' : 'FAIL'}  ${r.map}: ${r.recs.length} systems, ${views} views, ` +
                     `${badRecs.length} with overlaps; bodies shrunk to fit in ${shrunk} (smallest ${minFit.toFixed(2)})`);
+        console.log(`        views where crossing worlds met another: ${r.recs.reduce((s, x) => s + x.views.filter(v => v.met).length, 0)}`);
         badRecs.slice(0, 8).forEach(x => {
             const v = x.views.find(v => v.bad.length);
             console.log(`        ${x.hex} ${x.name} @${v.at} zoom ${v.zoom.toFixed(2)}: ${v.bad.length} — ${v.bad.slice(0, 4).join('; ')}`);

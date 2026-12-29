@@ -255,6 +255,13 @@ The exporters reach it through one definition in `js/export_core.js`:
 | `renderRegionalSheet(worldData, hexId, bodyName, pin, seedFallback)` | 1297 | Render to PNG bytes |
 | `sheetLabel(pin)` | 1350 | The caption |
 
+* **Painted worlds (T5 World Hex Editor, 2026-12-28).** `sheetSetup()` sets `ctx.edits` only on a body
+  with painting; everything that reads it is skipped without it, so unpainted worlds stay
+  byte-identical on every version. The painted height has **one definition**,
+  `TerrainEdits.guideAt()`, used by the world image (`evaluateAt()`) and the regional field
+  (`paintedAt()`, `surfaceHeight()`). Anything that wants the planet's height as the user sees it
+  calls `TerrainField.surfaceHeight()`, not `remapHeight(baseHeight())`, which ignores painting.
+  As-built notes: `world_hex_editor_spec.md` §7.1.
 * **`renderRegionalSheet()` returns `null` rather than throwing** when the terrain stack is
   absent, so an export **degrades instead of failing**.
 * **Only PINNED sites are exported.** Volume is bounded by deliberate human choice and costs
@@ -527,6 +534,7 @@ All three open **directly in a browser. No server.**
 | **`utilities/verify_field_v1.html`** | **ANY change to the terrain field** | 30/30 against `verify_field_v1_baseline.js` |
 | **`utilities/lake_calibration.html`** | Changing `LAKE_K0`, `LAKE_K_DECADE`, the pit-fill or the flow accumulation | Hydrographics 7 inside the **2% ± 0.6** band Earth sets, **and** cover falls monotonically as the world dries |
 | **`utilities/test_regional_terrain.html`** | Any regional-sheet change | Standalone harness — visual |
+| **`node utilities/regional_edits_check.js`** (Playwright, about 45 s, not a page) | Any change to the painting, the regional field or its shading | 34 passed: painted regional maps agree with the world image |
 
 **A FAIL on `verify_field_v1` means version 1 has been disturbed and every existing sector's
 world images will look different after an upgrade.**

@@ -99,6 +99,30 @@ function canOpenHexEditor(stateObj) {
         (stateObj.ctData || stateObj.mgt2eData || stateObj.t5Data || stateObj.rttData));
 }
 
+// Trade codes are the user's to edit: World Details never recalculates them, it only says so when
+// the UWP digits change and the codes don't (Sean, 2026-12-27). The starport affects no code.
+const _TRADE_CODE_DIGITS = ['size', 'atm', 'hydro', 'pop', 'gov', 'law', 'tl'];
+let _tradeCodeBase = null;   // { digits, codes } as opened, or as last saved with nothing to warn about
+
+function _tradeCodeFields() {
+    return {
+        digits: _TRADE_CODE_DIGITS.map(f => parseInt(document.getElementById('edit-' + f).value, 10) || 0).join(),
+        codes: document.getElementById('edit-trade-codes').value.split(/[\s,]+/).filter(Boolean).join(' ')
+    };
+}
+
+function _syncTradeCodeWarning() {
+    const now = _tradeCodeFields();
+    const warn = !!_tradeCodeBase && now.digits !== _tradeCodeBase.digits && now.codes === _tradeCodeBase.codes;
+    document.getElementById('edit-trade-codes-warning').style.display = warn ? 'block' : 'none';
+    return warn;
+}
+
+function _resetTradeCodeWarning() {
+    _tradeCodeBase = _tradeCodeFields();
+    _syncTradeCodeWarning();
+}
+
 function openHexEditor(hexId, e = null) {
     const stateObj = hexStates.get(hexId);
     if (!canOpenHexEditor(stateObj)) {
@@ -185,6 +209,7 @@ function openHexEditor(hexId, e = null) {
     document.getElementById('edit-gas').checked = data.gasGiant || false;
 
     document.getElementById('edit-trade-codes').value = data.tradeCodes ? data.tradeCodes.join(' ') : '';
+    _resetTradeCodeWarning();
     document.getElementById('edit-travel-zone').value = data.travelZone || 'Green';
     const allegVal = data.allegiance || stateObj.allegiance || '----';
     document.getElementById('edit-allegiance').value = (allegVal === '----') ? '' : allegVal;
@@ -634,6 +659,8 @@ function populateEditorAccordions(stateObj) {
                         html += `<span>Orbit ID: <strong>${star.orbitId.toFixed(2)}</strong></span>`;
                     }
                     html += `<span>Ecc: ${_mgtStarNum(star, 'eccentricity', starIdx, 0, 1)}</span>`;
+                    // Never rolled (the rules have no such thing for stars): 0 until set by hand
+                    html += `<span title="How far this star's orbit leans out of the main plane, 0 to 90 degrees. Its worlds move up and down with it. Tilt the orrery to see it.">Inclination (°): ${_mgtStarNum(star.inclination != null ? star : Object.assign({}, star, { inclination: 0 }), 'inclination', starIdx, 0, 90)}</span>`;
                     if (star.mao !== undefined) {
                         html += `<span>MAO: ${_mgtStarLocked(star, 'mao')}</span>`;
                     }
@@ -695,6 +722,10 @@ function populateEditorAccordions(stateObj) {
                     html += `<span>Type: <strong>${w.orbitType || 'S-Type'}</strong></span>`;
                     html += `<span>Distance (AU): <strong>${(w.au || 0).toFixed(3)}</strong></span>`;
                     html += `<span>Ecc: ${_mgtNum(w, 'eccentricity', realWidx, 0, 1)}</span>`;
+                    // How far the orbit leans out of the plane of the others (orrery, Distances).
+                    // Most worlds record none: 0. Belts are drawn in the plane, so they get no box.
+                    if (w.type !== 'Planetoid Belt' && !(isMainworldEntry && w.size === 0))
+                        html += `<span title="How far this orbit leans out of the plane of the others, 0 to 90 degrees. Tilt the orrery to see it.">Inclination (°): ${_mgtNum(w.inclination != null ? w : Object.assign({}, w, { inclination: 0 }), 'inclination', realWidx, 0, 90)}</span>`;
 
                     if (w.periodYears !== undefined) {
                         let periodStr = w.periodYears < 1.0
@@ -2076,6 +2107,7 @@ window.handleT5ZoneChange = function (el) {
 
     const tcInput = document.getElementById('edit-trade-codes');
     if (tcInput) tcInput.value = codes.join(' ');
+    if (_tradeCodeBase) _tradeCodeBase.codes = _tradeCodeFields().codes;   // the zone's own code, not a check of the rest
 
     populateEditorAccordions(stateObj);
     requestAnimationFrame(draw);
@@ -2768,6 +2800,8 @@ function setupNotesResizePersistence() {
 function setupHexEditor() {
     document.getElementById('btn-editor-cancel').addEventListener('click', closeHexEditor);
     document.getElementById('btn-editor-save').addEventListener('click', saveHexEditorChanges);
+    [..._TRADE_CODE_DIGITS, 'trade-codes'].forEach(f =>
+        document.getElementById('edit-' + f).addEventListener('input', _syncTradeCodeWarning));
     setupNotesResizePersistence();
 
     // Image button delegation — buttons are injected into accordion HTML at render time
@@ -3323,6 +3357,10 @@ function _propagateSystemName(stateObj, oldName, newName) {
     }
 
     hexStates.set(editingHexId, stateObj);
+    if (window.OrbitObjects) {   // objects on a renamed world's orbit follow it
+        const hosts = OrbitObjects.list(stateObj).map(o => o.host);
+        OrbitObjects.renameHosts(editingHexId, stateObj, new Map(hosts.map(h => [h, renameFn(h)])));
+    }
     populateEditorAccordions(stateObj);
 }
 
@@ -3639,8 +3677,11 @@ function saveHexEditorChanges() {
     populateEditorAccordions(stateObj);
 
     // Provide visual feedback that save occurred
+    const codesUnchecked = _syncTradeCodeWarning();   // stays up after the save until the codes are edited
+    if (!codesUnchecked) _resetTradeCodeWarning();
     if (typeof showToast === 'function') {
-        showToast("Changes saved successfully.", 2500);
+        if (codesUnchecked) showToast("Changes saved. Trade codes were not changed.", 5000);
+        else showToast("Changes saved successfully.", 2500);
     }
 
     if (name && oldSystemName && name !== oldSystemName) {
@@ -3703,6 +3744,7 @@ function saveHexEditorChanges() {
             // Name — empty value resets to auto-generated default (don't store)
             if (field === 'name') {
                 const trimmed = el.value.trim();
+                const oldName = body.name;
                 if (trimmed) {
                     body.name = trimmed;
                     markManual(body, 'name');
@@ -3715,6 +3757,7 @@ function saveHexEditorChanges() {
                     el.classList.remove('is-manual');
                 }
                 hexStates.set(editingHexId, stateObj);
+                if (window.OrbitObjects) OrbitObjects.bodyRenamed(editingHexId, stateObj, oldName, body.name);
                 return;
             }
 
@@ -3841,6 +3884,7 @@ function saveHexEditorChanges() {
         // ── Name ─────────────────────────────────────────────────────────────
         if (field === 'name') {
             const trimmed = el.value.trim();
+            const oldName = body.name;
             if (trimmed) {
                 body.name = trimmed;
                 markManual(body, 'name');
@@ -3853,6 +3897,7 @@ function saveHexEditorChanges() {
                 el.classList.remove('is-manual');
             }
             hexStates.set(editingHexId, stateObj);
+            if (window.OrbitObjects) OrbitObjects.bodyRenamed(editingHexId, stateObj, oldName, body.name);
             return;
         }
 
@@ -3959,6 +4004,7 @@ function saveHexEditorChanges() {
         // ── Name ──────────────────────────────────────────────────────────────
         if (field === 'name') {
             const trimmed = el.value.trim();
+            const oldName = body.name;
             if (trimmed) {
                 body.name = trimmed;
                 markManual(body, 'name');
@@ -3971,6 +4017,7 @@ function saveHexEditorChanges() {
                 el.classList.remove('is-manual');
             }
             hexStates.set(editingHexId, stateObj);
+            if (window.OrbitObjects) OrbitObjects.bodyRenamed(editingHexId, stateObj, oldName, body.name);
             return;
         }
 
@@ -4067,6 +4114,11 @@ function saveHexEditorChanges() {
             const _starNumFields = ['mass','lum','orbitId','eccentricity','mao'];
             if (field === 'name') {
                 star.name = el.value.trim() || star.name;
+            } else if (field === 'inclination') {   // held to 0-90°, as for a world below
+                const val = parseFloat(el.value);
+                if (isNaN(val)) { el.value = star.inclination || 0; return; }
+                star.inclination = Math.max(0, Math.min(90, val));
+                el.value = star.inclination;
             } else if (_starNumFields.includes(field)) {
                 const val = parseFloat(el.value);
                 if (isNaN(val)) return;
@@ -4098,6 +4150,7 @@ function saveHexEditorChanges() {
         // ── Name ──────────────────────────────────────────────────────────────
         if (field === 'name') {
             const trimmed = el.value.trim();
+            const oldName = body.name;
             if (trimmed) {
                 body.name = trimmed;
                 markManual(body, 'name');
@@ -4110,6 +4163,7 @@ function saveHexEditorChanges() {
                 el.classList.remove('is-manual');
             }
             hexStates.set(editingHexId, stateObj);
+            if (window.OrbitObjects) OrbitObjects.bodyRenamed(editingHexId, stateObj, oldName, body.name);
             return;
         }
 
@@ -4182,6 +4236,18 @@ function saveHexEditorChanges() {
             return;
         }
 
+        // ── Inclination — held to 0-90°; anything else typed puts the old value back ──
+        if (field === 'inclination') {
+            const val = parseFloat(el.value);
+            if (isNaN(val)) { el.value = body.inclination || 0; return; }
+            body.inclination = Math.max(0, Math.min(90, val));
+            el.value = body.inclination;
+            markManual(body, field);
+            hexStates.set(editingHexId, stateObj);
+            el.classList.add('is-manual');
+            return;
+        }
+
         // ── Numeric fields (°C inputs stored as Kelvin) ───────────────────────
         const _mgtNumericFields = [
             'au','eccentricity','density','gravity','mass','diamTerra',
@@ -4235,6 +4301,7 @@ function saveHexEditorChanges() {
         // ── Name ──────────────────────────────────────────────────────────────
         if (field === 'name') {
             const trimmed = el.value.trim();
+            const oldName = body.name;
             if (trimmed) {
                 body.name = trimmed;
                 markManual(body, 'name');
@@ -4247,6 +4314,7 @@ function saveHexEditorChanges() {
                 el.classList.remove('is-manual');
             }
             hexStates.set(editingHexId, stateObj);
+            if (window.OrbitObjects) OrbitObjects.bodyRenamed(editingHexId, stateObj, oldName, body.name);
             return;
         }
 

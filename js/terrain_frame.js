@@ -542,8 +542,18 @@ const TerrainFrame = (() => {
         const warpStrength = typeof window.planetCoastlineComplexity === 'number'
             ? window.planetCoastlineComplexity : 0.45;
 
+        const ctx = TerrainField.buildContext(masterSeedStr, seed, maskWeight, warpStrength);
+        // T5 hex painting (Phase 2). The palette comes from the world image's
+        // own code, so both agree on where the sea stands. Left off entirely
+        // on a body with none, which keeps it byte-identical.
+        if (worldData.terrainEdits && window.TerrainEdits && window.PlanetRenderer) {
+            const edits = TerrainEdits.prepareRenderContext(worldData.terrainEdits, worldData,
+                PlanetRenderer.buildFieldSampler(worldData, seed).palette);
+            if (edits) ctx.edits = edits;
+        }
+
         return {
-            ctx: TerrainField.buildContext(masterSeedStr, seed, maskWeight, warpStrength),
+            ctx: ctx,
             worldType: TerrainRender.worldTypeOf(worldData),
             atmCode: TerrainRender.parseStat(worldData.atmosphere),
             hydro: hydro,

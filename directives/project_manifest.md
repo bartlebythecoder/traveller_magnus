@@ -30,8 +30,8 @@ in this document, not a neutral act.
 **So: an item still written down here is an item still live.**
 
 ---
-**Version:** **v0.24.0** (released, dated 2026-12-24; banner "Orrery shows elliptical orbits"): elliptical orbits,
-changelog item 1 (§0.0.D open item 16), the tilted orrery, item 2 (open item 18), real faces, item 3 (open item 17), and inclined and retrograde worlds, item 4 (open item 19), hand-set star inclination, item 5 (open item 20), the Simple orbits switch, item 6 (open item 21), objects on orbits, item 7 (open item 22), and the trade code reminder in World Details, item 8 (§0.0). Version strings match everywhere. Before it, **v0.23.0** (released, dated 2026-12-23; banner "New: Interplanetary Distances"): the orrery Distances window
+**Version:** **v0.24.0** (released, dated 2026-12-29; banner "Orrery shows elliptical orbits"): elliptical orbits,
+changelog item 1 (§0.0.D open item 16), the tilted orrery, item 2 (open item 18), real faces, item 3 (open item 17), and inclined and retrograde worlds, item 4 (open item 19), hand-set star inclination, item 5 (open item 20), the Simple orbits switch, item 6 (open item 21), objects on orbits, item 7 (open item 22), the trade code reminder in World Details, item 8 (§0.0), and regional maps that follow the T5 painting, items 9 and 10 (§0.0). Version strings match everywhere. Before it, **v0.23.0** (released, dated 2026-12-23; banner "New: Interplanetary Distances"): the orrery Distances window
 (§0.0.D open item 15), v0.22.0
 (2026-12-18) and **v0.21.1** (dated 2026-12-13; banner "Updated World
 Images"). Changelog and
@@ -61,24 +61,25 @@ v0.17.0 / v0.17.0.1 (08-03 / 08-04) exports.
 
 ---
 
-## 0.0 COLD START — read this first (updated 2026-12-27)
+## 0.0 COLD START — read this first (updated 2026-12-29)
 
-**v0.24.0 is released** (dated 2026-12-24): elliptical orbits, the tilted view and the worlds' real
+**v0.24.0 is released** (dated 2026-12-29; first dated 2026-12-24): elliptical orbits, the tilted view and the worlds' real
 faces in the orrery, and inclined and retrograde worlds, are built, checked and in the changelog and hand-set star inclination and the Simple orbits switch too (§0.0.D open items 16 to 21).
 **Objects on orbits were added to it on 2026-12-27 (item 22, changelog item 7), and the same day put into Referee exports, never
 players' ones. All four parts of the export check PASSED again after both.** **`v0220_export_check.js` PASSED on
 v0.24.0 (2026-12-24):** HTML (GM) and Obsidian (players') exports of Solo 6 subsector A, byte-identical at all three window
 sizes, with sheets only and with orrery images (24). It used to export sheets only, so it never covered orrery images: pass
 `both`. Run `sheet html`, `sheet obs`, `both html` and `both obs` at the same time (under 3 minutes for all four). Still ask Sean first.
-**v0.24.0 is uncommitted** as of 2026-12-27 (Sean commits by hand; ask Sean what is committed, never run git). The commit must
-include the new files `js/orbit_objects.js`, `utilities/orbit_objects_export_check.js` and
-`utilities/trade_code_warning_check.js`, and the new `utilities/orrery_*_check.js`.
 
-**NEXT STEP FOR A FRESH CHAT: nothing is under way.** v0.24.0 is dated and
-checked; Sean has still to commit it. Candidates for the next version, none
-scheduled (OPEN ITEMS in §0.0.D): 12 (MgT2E anomalous worlds to the WBH; two questions for Sean
+**Regional maps that follow the T5 painting (BUILT 2026-12-28, full version chosen by Sean) are part of v0.24.0: changelog items
+9 and 10. Ruling (Sean, 2026-12-29): last entries of v0.24.0, not a new version; its date moved from 2026-12-24 to
+2026-12-29.** As-built notes, rulings and the check: `directives/world_hex_editor_spec.md` §7.1; check script
+`utilities/regional_edits_check.js`. `regional_baseline` was run: nothing changed on unpainted worlds (field version 2),
+and its out-of-date hashes were re-recorded with Sean's OK (why: "The baseline map" in §0.0.D, v0.19.0.2).
+
+**NEXT STEP FOR A FRESH CHAT:** nothing is left to build for v0.24.0. Candidates, none scheduled (OPEN ITEMS in §0.0.D): 12 (MgT2E anomalous worlds to the WBH; two questions for Sean
 first), 13 (T5 moons sharing an orbit letter, orrery only), 14 (CT/T5 `↻` in Edit System), and later
-World Hex Editor phases (regional maps follow the edits, a standalone T5 hex export, the Navigator port).
+World Hex Editor phases (a standalone T5 hex export, the Navigator port).
 
 **v0.23.0 is released** (the orrery Distances window, item 15). `v0220_export_check` was not run on it
 (Sean chose to skip it, 2026-12-23).
@@ -103,7 +104,16 @@ copies).
   a T5 symbol per hex, click Update World Image, get a new world; say "change", not "paint"); "Does the
   app track me?" moved to the end as question 24 (code comments, `worker/`, and the v0.20-era changelog
   entry and its README copy now say "question 24").
-* **Solo Six preset replaced again (Sean, 2026-12-27):** `sectors/solo_6.json` + `js/solo_6_data.js` are now
+* **`help_orrery.md` (new, Sean, 2026-12-29):** the orrery's full help, moved out of `faq.md` question 9, which now holds only the
+  basics and links to it. Document new orrery, globe, System Sheet and GIF features there. FAQ question numbers are unchanged; its
+  contents list is grouped under headings, with the numbers in the link text.
+* **Solo Six preset replaced again (Sean, 2026-12-29):** `sectors/solo_6.json` + `js/solo_6_data.js` are now a copy of
+  `sectors/traveller_map_2026_12_28.json` (v0.24.0, same seed). Only five hexes differ from the 2026-12-27 preset below: objects on
+  orbits in 18-J-0926 and 18-J-1324, places in 18-J-1425 and 18-J-1428, T5 terrain edits in 18-J-1428 (Romentino) and
+  18-J-1626 (Csabai). It keeps La Libertad's corrected trade codes. Loaded with the preset button in the app, no errors.
+  **Keep `traveller_map_2026_12_28.json` (Sean, 2026-12-29)** as the v0.24.0 old save for later load tests: it holds objects on
+  orbits, places and T5 terrain edits, and stays put when `solo_6.json` is next replaced.
+* **The 2026-12-27 preset (Sean):** it was
   Sean's v0.24.0 La Libertad update (only 18-J-0926 and 18-J-1226 differ from the v0.22.0 preset of 2026-12-15). It holds two
   objects on orbits (Spiderweb, Vargholm). **La Libertad's trade codes were corrected in the preset (Sean, 2026-12-27):** Ba and Lt
   removed, Lo added, so `D000316-9` is now `As Lo Va`. His downloaded `traveller_map_la_libertad.json` still has the old codes, so
@@ -155,7 +165,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
    himself. **Do not record commit hashes or the commit position in this document.** If you
    need to know what is committed, ask him.
 
-### 0.0.D HANDOFF — v0.24.0 in progress (items 16 to 18 built, not yet released); v0.23.0 and earlier released (updated 2026-12-24). START HERE.
+### 0.0.D HANDOFF — v0.24.0 and earlier released, with regional maps that follow the T5 painting in v0.24.0 (next steps in §0.0; updated 2026-12-29). START HERE.
 
 #### v0.22.0 (released 2026-12-18) and v0.21.1 (released 2026-12-13) — the v0.22.0 bullets come first
 
@@ -178,7 +188,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
     (16/16), `node utilities/world_hex_editor_check.js` (14/14, incl. `verify_field_v1.html` 30/30,
     v0.13.3 & v0.18.3 old saves, JSON round-trip, D1 Hydro-0 ocean + D7 >90% untouched, fail-proof verified:
     `_setActiveEdits` off → 4 FAIL). **Next:** Sean has follow-up tweaks/changes ready in a fresh chat;
-    future phases: standalone `T5 Hex` projection/export, Phase 2 regional maps, Phase 3 Navigator C# port.
+    future phases: standalone `T5 Hex` projection/export, Phase 3 Navigator C# port (Phase 2, regional maps, built 2026-12-28).
   * **v0.22.0 test plan (`directives/v0220_test_plan.md`, run 2026-12-15) and fixes from it (no
     changelog items: fixes to uncommitted work, Sean 2026-12-15):** map shortcuts do nothing while the
     World Hex Editor or Jump Map is open (`keyboard_shortcuts.js`; Ctrl+Z had undone map changes, R/B/G/F/L
@@ -241,7 +251,7 @@ with measured numbers, give ONE recommendation, ask with the question tool, buil
     `v0220_hex_editor_check.js` B.2.7 fixed 2026-12-18 (the test misread the hover line: one space
     instead of two around "·", and a stale line from B.2.5); every row now PASSes, B.2.8 included.
   * **Solo Six preset replaced (Sean, 2026-12-15):** `sectors/solo_6.json` and `js/solo_6_data.js` (via
-    `utilities/convert_solo6.ps1`) became Sean's v0.22.0 Kidderminster update (replaced again 2026-12-27, see §0.0). The old v0.18.3 save is kept as
+    `utilities/convert_solo6.ps1`) became Sean's v0.22.0 Kidderminster update (replaced again 2026-12-27 and 2026-12-29, see §0.0). The old v0.18.3 save is kept as
     `sectors/solo_6_2026_11_15.json`; every check in `utilities/` that loaded `solo_6.json` now loads that copy (not the
     one-shot `repair_solo6_*`/`restore_solo6_pressure` scripts). Older results in this document that name
     `solo_6.json` were measured on the v0.18.3 data.
@@ -1864,6 +1874,11 @@ uses an integer CDF rank, the regional field interpolates) **stays as it is**: v
   inputs captured from the real UI). Options: `--compare <hashes>` (exit 1 on any difference),
   `--field-version N`, `--only globes`. Socorro and Alibunar A-II (hydro A) have no sites at
   all, because the whole world is below sea level.
+  **Hashes re-recorded 2026-12-28 (Sean's OK).** The old ones, from v0.19.0.2, showed 283 differences, all deliberate:
+  the 2026-12-12 rulings (MgT2E water from the UWP digit, ice caps from Kelvin) changed the inputs of 30 of the 36 bodies,
+  and the sheet's label "Centre" became "Center", which changed all 6 pinned PNGs. Proved by putting each back: with the
+  old inputs all 36 bodies matched the old hashes, and with the old spelling all 6 PNGs did. If a later change to inputs
+  or labels is deliberate, prove it the same way before re-recording.
 * **One continent-height function:** `TerrainTectonics.continentHeight(...)`, called by both
   `planet_renderer._continentHeightV2` and `terrain_field.continentHeight`.
   `terrain_field.smoothSeedFor()` gives the old `warpSeed ^ 0x9e37` on v2 and `contSeed | 0` on
@@ -2122,8 +2137,8 @@ for canonical OTU systems as ordinary **T5** systems.
       `node utilities/world_hex_classify_check.js` (16/16),
       `node utilities/world_hex_editor_check.js` (14/14, incl. `verify_field_v1.html` 30/30,
       v0.13.3 & v0.18.3 old saves, fail-proof verified: `_setActiveEdits` off → 4 FAIL).
-      Full spec: `directives/world_hex_editor_spec.md`. Still future: standalone `T5 Hex`
-      projection/export, Phase 2 (regional maps), Phase 3 (Navigator C# port).
+      Full spec: `directives/world_hex_editor_spec.md`. Phase 2 (regional maps) built
+      2026-12-28. Still future: standalone `T5 Hex` projection/export, Phase 3 (Navigator C# port).
 12. [ ] **MgT2E anomalous worlds to the WBH (after v0.21.0; Sean, 2026-12-11).** Every Step 7
     anomalous world shares an existing slot's orbit, orbits the primary and is P-Type; the WBH
     rolls a fresh Orbit#, picks a random star or pair, and makes it P-Type only around a pair.
@@ -2159,7 +2174,7 @@ for canonical OTU systems as ordinary **T5** systems.
     * AoW star size reaches the viewer as `radiusAU`, not `diam`, so the System Sheet doesn't change.
     * On the map, D still opens Player Disclosure; the orrery catches the key first.
     * **Units are explained in the window** (`#sv-dist-units`: Mkm, centre to centre, 1 AU in Mkm) and
-      under Distances in `faq.md` (Sean asked, 2026-12-23). Keep both in step if a unit changes.
+      under Distances in `help_orrery.md` (in `faq.md` until 2026-12-29; Sean asked, 2026-12-23). Keep both in step if a unit changes.
     * **Checks:** `node utilities/star_path_check.js`, `node utilities/orrery_distances_check.js`
       (about a minute each).
 16. [x] **Orrery elliptical orbits. BUILT 2026-12-24 (Sean: "Yes, add ellipses"), v0.24.0 changelog item 1.**

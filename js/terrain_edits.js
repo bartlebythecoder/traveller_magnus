@@ -23,58 +23,59 @@ const TerrainEdits = (() => {
         {
             key: 'ocean_depth', code: 71, label: 'Ocean Depth', group: 'Water',
             fill: '#143878', stroke: '#8bc4ff',
-            // Guidance profile (used in WH4)
-            isWater: true, relHeight: 0.18, detailAmp: 0.04,
+            // Guidance profile (used in WH4). `rugged` scales a regional map's own
+            // local relief (Phase 2); the world image never reads it.
+            isWater: true, relHeight: 0.18, detailAmp: 0.04, rugged: 1,
         },
         {
             key: 'ocean', code: 31, label: 'Ocean', group: 'Water',
             fill: '#2c6fb8', stroke: '#cde8ff',
-            isWater: true, relHeight: 0.68, detailAmp: 0.05,
+            isWater: true, relHeight: 0.68, detailAmp: 0.05, rugged: 1,
         },
         {
             key: 'islands', code: 32, label: 'Islands', group: 'Water',
             fill: '#4da3c4', stroke: '#fff3d1',
-            isWater: false, isIslands: true, relHeight: 0.0, detailAmp: 0.18,
+            isWater: false, isIslands: true, relHeight: 0.0, detailAmp: 0.18, rugged: 1,
         },
         {
             key: 'clear', code: 11, label: 'Clear', group: 'Land',
             fill: '#c2b280', stroke: '#3a3220',
-            isWater: false, relHeight: 0.18, detailAmp: 0.06,
+            isWater: false, relHeight: 0.18, detailAmp: 0.06, rugged: 0.45,
         },
         {
             key: 'woods', code: 14, label: 'Woods', group: 'Land',
             fill: '#5c8a47', stroke: '#192b12',
-            isWater: false, biome: 'woods', relHeight: 0.24, detailAmp: 0.07,
+            isWater: false, biome: 'woods', relHeight: 0.24, detailAmp: 0.07, rugged: 0.6,
         },
         {
             key: 'rough', code: 13, label: 'Rough', group: 'Land',
             fill: '#9c8663', stroke: '#2c2317',
-            isWater: false, relHeight: 0.54, detailAmp: 0.12,
+            isWater: false, relHeight: 0.54, detailAmp: 0.12, rugged: 1.25,
         },
         {
             key: 'mountain', code: 21, label: 'Mountain', group: 'Land',
             fill: '#7d7876', stroke: '#f0f4fa',
-            isWater: false, relHeight: 0.88, detailAmp: 0.14,
+            isWater: false, relHeight: 0.88, detailAmp: 0.14, rugged: 1.7,
         },
         {
             key: 'desert', code: 22, label: 'Desert', group: 'Climate',
             fill: '#d6ae62', stroke: '#5a4014',
-            isWater: false, biome: 'desert', relHeight: 0.25, detailAmp: 0.06,
+            isWater: false, biome: 'desert', relHeight: 0.25, detailAmp: 0.06, rugged: 0.55,
         },
         {
             key: 'icecap', code: 36, label: 'Icecap', group: 'Climate',
             fill: '#d6e3f5', stroke: '#355070',
-            isWater: false, biome: 'icecap', relHeight: 0.30, detailAmp: 0.05,
+            isWater: false, biome: 'icecap', relHeight: 0.30, detailAmp: 0.05, rugged: 0.5,
         },
         {
             key: 'crater', code: 74, label: 'Crater', group: 'Special',
             fill: '#6c6866', stroke: '#e8e2dc',
-            isWater: false, biome: 'crater', relHeight: 0.35, detailAmp: 0.08,
+            isWater: false, biome: 'crater', relHeight: 0.35, detailAmp: 0.08, rugged: 0.9,
         },
         {
             key: 'volcano', code: 81, label: 'Volcano', group: 'Special',
             fill: '#4a2620', stroke: '#ff7b29',
-            isWater: false, biome: 'volcano', relHeight: 0.86, detailAmp: 0.10,
+            isWater: false, biome: 'volcano', relHeight: 0.86, detailAmp: 0.10, rugged: 1.2,
         },
     ];
 
@@ -610,12 +611,24 @@ const TerrainEdits = (() => {
         const hasNativeWater = palette.hasSpecular || (atm >= 10 && atm <= 12 && hydro > 0 && hydro < 15);
         const seaLevel = hasNativeWater ? palette.seaLevel : Math.max(palette.seaLevel, 0.42);
 
+        // Hydrographics A (and Fluid Oceans F): sea level is 1.0, the top of the
+        // height scale, so there is no room above it for painted land. Give it
+        // the headroom a Hydrographics 9 world has, above 1.0, with the detail
+        // halved so lowland does not dip back under. Every other world keeps
+        // exactly the numbers it always had.
+        const full = seaLevel > 0.95;
+
         return {
             grid,
             cellSym,
             near2,
             seaLevel,
             hasNativeWater,
+            full,
+            landSpan:    full ? 0.10 : Math.max(0.05, 1 - seaLevel),
+            hMax:        full ? seaLevel + 0.10 : 0.999,
+            landDetail:  full ? 0.5 : 1,
+            landPalette: null,   // set by PlanetRenderer on a full-ocean world
             warpFreq:    Math.max(3.5, grid.N * 0.85),
             detailFreq:  Math.max(6.0, grid.N * 1.45),
             warpRadius:  grid.cellAngularRadius * 0.42,
@@ -624,9 +637,13 @@ const TerrainEdits = (() => {
         };
     }
 
-    // Evaluate smooth edited height + surface/biome RGB at unit-sphere point (wx, wy, wz).
-    // Returns null if untouched (pixel falls through to original PlanetRenderer output).
-    function evaluateAt(editCtx, wx, wy, wz, h0, lat, palette, fbm3D, heightGrid, baseColorFn) {
+    // The painted HEIGHT, and how much of each painted surface applies, at
+    // unit-sphere point (wx, wy, wz). The ONE definition: evaluateAt() colours
+    // the world image from it and TerrainField builds regional maps from it, so
+    // the two cannot disagree. Returns null if untouched. The object returned is
+    // reused by the next call: read it before calling again.
+    const _G = {};
+    function guideAt(editCtx, wx, wy, wz, h0, fbm3D, heightGrid) {
         const grid = editCtx.grid;
         const rawC = grid.lookup(wx, wy, wz);
         if (!editCtx.near2[rawC]) return null;
@@ -647,12 +664,13 @@ const TerrainEdits = (() => {
         const cellSym = editCtx.cellSym;
         const bRad = editCtx.blendRadius;
         const sea  = editCtx.seaLevel;
-        const landSpan = Math.max(0.05, 1 - sea);
+        const landSpan = editCtx.landSpan;
+        const landDet  = editCtx.landDetail;
 
         let wTotal = 0, wEdit = 0;
         let hTargetSum = 0, dAmpSum = 0;
         let wWater = 0, wIslands = 0, wClear = 0, wWoods = 0, wDesert = 0, wIce = 0;
-        let wMtnRough = 0, wNonIce = 0;
+        let wMtnRough = 0, wNonIce = 0, wMtn = 0, ruggedSum = 0;
         let craterMod = 0, craterHMod = 0;
         let volcanoBlend = 0, volcanoHMod = 0, volcanoLava = 0;
 
@@ -693,6 +711,7 @@ const TerrainEdits = (() => {
                 if (sym.key === 'desert') wDesert += w;
                 if (sym.key === 'clear')  wClear  += w;
                 if (sym.key === 'mountain' || sym.key === 'rough') wMtnRough += w;
+                if (sym.key === 'mountain') wMtn += w;
 
                 // Unwarped radial features for Crater & Volcano so rings & cones look crisp
                 if (sym.key === 'crater') {
@@ -731,7 +750,8 @@ const TerrainEdits = (() => {
             }
 
             hTargetSum += w * th;
-            dAmpSum    += w * sym.detailAmp;
+            dAmpSum    += w * (sym.isWater || sym.isIslands ? sym.detailAmp : sym.detailAmp * landDet);
+            ruggedSum  += w * sym.rugged;
         }
 
         if (wEdit <= 1e-4 || wTotal <= 1e-6) return null;
@@ -755,20 +775,51 @@ const TerrainEdits = (() => {
             detOffset += islDet * 0.34 * islandFrac;
         }
 
-        const hGuided = Math.max(0.001, Math.min(0.999, hBase + detOffset + craterHMod + volcanoHMod));
-        const hFinal  = h0 + (hGuided - h0) * editBlend;
+        const hGuided = Math.max(0.001, Math.min(editCtx.hMax,
+            hBase + detOffset + (craterHMod + volcanoHMod) * landDet));
+
+        _G.hN         = h0 + (hGuided - h0) * editBlend;
+        _G.editBlend  = editBlend;
+        _G.waterFrac  = wWater * invWEdit;
+        _G.islandFrac = islandFrac;
+        _G.woodsFrac  = wWoods * invWEdit;
+        _G.desertFrac = wDesert * invWEdit;
+        _G.iceFrac    = wIce * invWEdit;
+        _G.clearFrac  = wClear * invWEdit;
+        _G.nonIceFrac = wNonIce * invWEdit;
+        _G.mtnFrac    = mtnFrac;                  // Mountain + Rough
+        _G.peakFrac   = wMtn * invWEdit;          // Mountain alone
+        _G.rugged     = ruggedSum * invWEdit;     // regional maps only
+        _G.craterMod    = craterMod;
+        _G.volcanoBlend = volcanoBlend;
+        _G.volcanoLava  = volcanoLava;
+        return _G;
+    }
+
+    // Is a painted point open water? Shared by both map scales.
+    function _isWaterAt(editCtx, g) {
+        return (g.hN < editCtx.seaLevel) && (g.iceFrac * g.editBlend < 0.5) &&
+            (editCtx.hasNativeWater || (g.waterFrac + g.islandFrac) * g.editBlend > 0.25);
+    }
+
+    // Evaluate smooth edited height + surface/biome RGB at unit-sphere point (wx, wy, wz).
+    // Returns null if untouched (pixel falls through to original PlanetRenderer output).
+    function evaluateAt(editCtx, wx, wy, wz, h0, lat, palette, fbm3D, heightGrid, baseColorFn) {
+        const g = guideAt(editCtx, wx, wy, wz, h0, fbm3D, heightGrid);
+        if (!g) return null;
+        const sea = editCtx.seaLevel, landSpan = editCtx.landSpan;
+        const { editBlend, waterFrac, islandFrac, woodsFrac, desertFrac, iceFrac,
+                clearFrac, nonIceFrac, mtnFrac, craterMod, volcanoBlend, volcanoLava } = g;
+        const hFinal = g.hN;
 
         // 4. Surface & biome colouring (D1 & D10: painted features always render visibly).
-        const waterFrac  = wWater * invWEdit;
-        const woodsFrac  = wWoods * invWEdit;
-        const desertFrac = wDesert * invWEdit;
-        const iceFrac    = wIce * invWEdit;
-        const clearFrac  = wClear * invWEdit;
-        const nonIceFrac = wNonIce * invWEdit;
-
         // Base colour from the world's own palette (suppressing automatic polar cap
-        // where user explicitly painted non-ice terrain).
-        let rgb = baseColorFn(hFinal, lat, palette, wx, wz, editBlend * nonIceFrac);
+        // where user explicitly painted non-ice terrain). A full-ocean world's own
+        // palette has no land in it, so land there takes the Hydrographics 9 one.
+        const lp = (editCtx.landPalette && hFinal >= sea) ? editCtx.landPalette : null;
+        let rgb = lp
+            ? baseColorFn(lp.seaLevel + (hFinal - sea), lat, lp, wx, wz, editBlend * nonIceFrac)
+            : baseColorFn(hFinal, lat, palette, wx, wz, editBlend * nonIceFrac);
 
         // If user painted water/islands on a dry/rock/ice/molten world (no native ocean),
         // render rich blue water below seaLevel so D1 ("painted water beats Hydro 0") works!
@@ -817,8 +868,7 @@ const TerrainEdits = (() => {
             ];
         }
 
-        const isWater = (hFinal < sea) && (iceFrac * editBlend < 0.5) &&
-            (editCtx.hasNativeWater || (waterFrac + islandFrac) * editBlend > 0.25);
+        const isWater = _isWaterAt(editCtx, g);
 
         return {
             hN: hFinal,
@@ -846,6 +896,8 @@ const TerrainEdits = (() => {
         classifyWorld,
         resolveGridSymbols,
         prepareRenderContext,
+        guideAt,
+        isWaterAt: _isWaterAt,
         evaluateAt,
     };
 

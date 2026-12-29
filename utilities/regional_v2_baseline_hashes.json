@@ -2,7 +2,7 @@
  "meta": {
   "seed": "RegionalBaseline",
   "fv": 2,
-  "app": "v0.19.0.2",
+  "app": "v0.24.0",
   "continental": 0.55,
   "coast": 0.45,
   "bodies": 1288,
@@ -11,8 +11,8 @@
  "bodies": {
   "1-A-0102 Weber": {
    "type": "standard",
-   "globe": "33ede418f2a86e8f:732032",
-   "mercator": "f799d3a94f9b6bb1:1280000",
+   "globe": "e63b669b36871531:732032",
+   "mercator": "d674ce980a08b7a9:1280000",
    "seaLevel": 0.5,
    "cdf": "208ecd3fb71454b7:8192",
    "sites": [
@@ -69,8 +69,8 @@
   },
   "1-A-0105 Denjoy": {
    "type": "standard",
-   "globe": "48e1d11ed4a99810:732032",
-   "mercator": "d56fafdb704b7c4d:1280000",
+   "globe": "dd298bd3deda342c:732032",
+   "mercator": "c09e961e48df64b6:1280000",
    "seaLevel": 0.7,
    "cdf": "955d3410bcf402fd:8192",
    "sites": [
@@ -111,7 +111,7 @@
      "elev": "d74c190bd958ce16:2457600",
      "lake": "a577a20524fb7b52:2457600",
      "flow": "6023c7d08cbd958c:2457600",
-     "plate": "813d8ae1da24d9f4:2457600",
+     "plate": "2e6a0d885ab8ac68:2457600",
      "lakeCells": 14996,
      "maxFlow": 230453
     },
@@ -127,17 +127,11 @@
   },
   "1-A-0207 Rhinebeck A-IV-a": {
    "type": "exotic_wet",
-   "globe": "a50d5ff1620e4eda:732032",
-   "mercator": "30bf9a33efd280a9:1280000",
-   "seaLevel": 0.79,
+   "globe": "2877f6a341886d57:732032",
+   "mercator": "d7c84363098d672f:1280000",
+   "seaLevel": 0.8,
    "cdf": "5b34e0ebb1841b1d:8192",
    "sites": [
-    {
-     "lat": 22.23048363596073,
-     "lon": 2.7639053647142915,
-     "h": 0.8099599094659234,
-     "relief": 0.5041231181075018
-    },
     {
      "lat": -34.7734733717689,
      "lon": 169.21566216084477,
@@ -149,6 +143,12 @@
      "lon": 23.25306462929903,
      "h": 0.9887924080822056,
      "relief": 0.33826765334031006
+    },
+    {
+     "lat": 14.221235068676116,
+     "lon": -1.2811405927872914,
+     "h": 0.87212034907227,
+     "relief": 0.37308286488564557
     },
     {
      "lat": 45.53403396002306,
@@ -166,20 +166,20 @@
    "locator": "83100aa7eb5c5dbf:352800",
    "sheets": [
     {
-     "elev": "86d5ed1fc305983e:2457600",
-     "lake": "fe3106332a8393c9:2457600",
-     "flow": "f110c18852452daa:2457600",
-     "plate": "9b46249a97d0ff0b:2457600",
-     "lakeCells": 8262,
-     "maxFlow": 77765
+     "elev": "0f58024d97495580:2457600",
+     "lake": "be7ff462f49fae7a:2457600",
+     "flow": "cc1ff7ca5eb6840a:2457600",
+     "plate": "3ea94aba13a7d6c0:2457600",
+     "lakeCells": 34992,
+     "maxFlow": 180652
     },
     {
-     "elev": "bea67a08a2f26dce:2457600",
-     "lake": "5c98e77c45d12a0a:2457600",
-     "flow": "cc1ff7ca5eb6840a:2457600",
-     "plate": "9166bae70c44ecf6:2457600",
-     "lakeCells": 31707,
-     "maxFlow": 180652
+     "elev": "27d3874fd81ba76a:2457600",
+     "lake": "69e954e957333b0d:2457600",
+     "flow": "edecc6bfd14be3ce:2457600",
+     "plate": "b83cab855356ef6b:2457600",
+     "lakeCells": 24257,
+     "maxFlow": 194029
     }
    ]
   },
@@ -243,9 +243,9 @@
   },
   "1-A-0406 Henrietta A-VI": {
    "type": "exotic_wet",
-   "globe": "1bde28437b2107de:732032",
-   "mercator": "c969f7b375fb4458:1280000",
-   "seaLevel": 0.6900000000000001,
+   "globe": "c025050b5445ee60:732032",
+   "mercator": "164822e6fa91f32b:1280000",
+   "seaLevel": 0.7,
    "cdf": "c6796321eb32ca00:8192",
    "sites": [
     {
@@ -273,36 +273,36 @@
      "relief": 0.4184395510094434
     },
     {
-     "lat": -47.02629917065377,
-     "lon": 12.33676205169657,
-     "h": 0.7138085547771353,
-     "relief": 0.4323722613507969
+     "lat": 14.971190995947847,
+     "lon": 91.36637635791847,
+     "h": 0.7885052942162388,
+     "relief": 0.3937769227857414
     }
    ],
    "locator": "85e11f6ce7904f25:352800",
    "sheets": [
     {
-     "elev": "efc3fdebebd8d553:2457600",
-     "lake": "a8751d910635f7c5:2457600",
-     "flow": "5ee5a2e1b61bc937:2457600",
-     "plate": "8db315b1b6050b93:2457600",
-     "lakeCells": 3785,
-     "maxFlow": 68967
+     "elev": "fb6450d72afc7429:2457600",
+     "lake": "819aa8aec7ca2633:2457600",
+     "flow": "c2657af4589ab50b:2457600",
+     "plate": "d88884d07e12f687:2457600",
+     "lakeCells": 2367,
+     "maxFlow": 47805
     },
     {
-     "elev": "e9f9fdf29ad60af3:2457600",
-     "lake": "60f02a9112533ddd:2457600",
-     "flow": "8f72a536905ae78a:2457600",
-     "plate": "83f867d2397ecfed:2457600",
-     "lakeCells": 9334,
-     "maxFlow": 152482
+     "elev": "d1bab54dda0fe7ec:2457600",
+     "lake": "6be053f6183f17f4:2457600",
+     "flow": "a66e9a560c75fd69:2457600",
+     "plate": "c16737163d4b0e80:2457600",
+     "lakeCells": 9708,
+     "maxFlow": 145711
     }
    ]
   },
   "1-A-0410 Athene": {
    "type": "standard",
-   "globe": "49b23b308cc5f44a:732032",
-   "mercator": "2b7ba4a2b57d5981:1280000",
+   "globe": "6d738c39d5789c74:732032",
+   "mercator": "42aa5086aaedcf5d:1280000",
    "seaLevel": 0.8,
    "cdf": "16141412822076b5:8192",
    "sites": [
@@ -351,7 +351,7 @@
      "elev": "433da2f0412eb438:2457600",
      "lake": "20873b058751eab0:2457600",
      "flow": "8b260566e9ca7b59:2457600",
-     "plate": "29410610f2fa0b1a:2457600",
+     "plate": "f3ea94e27671f16b:2457600",
      "lakeCells": 8441,
      "maxFlow": 45680
     }
@@ -359,9 +359,9 @@
   },
   "1-A-0707 Szeidl XIII-c": {
    "type": "exotic_wet",
-   "globe": "eaf00fc0cce9dfc2:732032",
-   "mercator": "ef5297abbf1e6e41:1280000",
-   "seaLevel": 0.8099999999999999,
+   "globe": "798f14e153ecabd4:732032",
+   "mercator": "be983432b6000527:1280000",
+   "seaLevel": 0.8,
    "cdf": "8a4b5d487f415d99:8192",
    "sites": [
     {
@@ -383,51 +383,45 @@
      "relief": 0.28418699657853075
     },
     {
+     "lat": -11.712445944314487,
+     "lon": -24.0063462682714,
+     "h": 0.8206625726764862,
+     "relief": 0.3267300456654493
+    },
+    {
      "lat": -43.13083805083894,
      "lon": -167.1042263455851,
      "h": 0.8472337262593829,
      "relief": 0.3063690925911994
-    },
-    {
-     "lat": -1.4325437375665024,
-     "lon": -29.43334490815619,
-     "h": 0.9756873214799612,
-     "relief": 0.2576609041299994
     }
    ],
    "locator": "2e622bf526ad8678:352800",
    "sheets": [
     {
-     "elev": "d06c6dc5c6dac2b6:2457600",
-     "lake": "d98575c16825239e:2457600",
-     "flow": "33368e6ee55267fa:2457600",
-     "plate": "136d46dfce0e7756:2457600",
-     "lakeCells": 44299,
-     "maxFlow": 260169
+     "elev": "3c108f56545e2430:2457600",
+     "lake": "0849336130913cd3:2457600",
+     "flow": "532b6548af0af448:2457600",
+     "plate": "d6d5b256530eddb1:2457600",
+     "lakeCells": 43559,
+     "maxFlow": 260085
     },
     {
-     "elev": "26f8de3d650e79b5:2457600",
-     "lake": "7cd26a3664e1e20b:2457600",
+     "elev": "e8d6464365d320d8:2457600",
+     "lake": "ab34ee0d6b592960:2457600",
      "flow": "b6cff4141dc846bb:2457600",
-     "plate": "3ebe1b53fa46afeb:2457600",
-     "lakeCells": 33953,
+     "plate": "a958e62aa34ef25c:2457600",
+     "lakeCells": 30994,
      "maxFlow": 164603
     }
    ]
   },
   "1-A-0709 Mediouna XI": {
    "type": "exotic_wet",
-   "globe": "05da76b22ec9b3e2:732032",
-   "mercator": "9f5a0630249f6054:1280000",
-   "seaLevel": 0.6599999999999999,
+   "globe": "735ed942828818bc:732032",
+   "mercator": "e6ac165bb5e0e3bd:1280000",
+   "seaLevel": 0.7,
    "cdf": "e6e848b0a63487fd:8192",
    "sites": [
-    {
-     "lat": -60.57505469426332,
-     "lon": 73.21407559382902,
-     "h": 0.683880516706223,
-     "relief": 0.4743401589996757
-    },
     {
      "lat": 17.838398424827858,
      "lon": -88.0746120393632,
@@ -451,33 +445,39 @@
      "lon": 26.971875812125408,
      "h": 0.80224519395354,
      "relief": 0.3438679414262602
+    },
+    {
+     "lat": -1.929322490696477,
+     "lon": -17.034277558652786,
+     "h": 0.7745993719831274,
+     "relief": 0.316028305814399
     }
    ],
    "locator": "765b327ff2d395fd:352800",
    "sheets": [
     {
-     "elev": "d0039f1993e7e244:2457600",
-     "lake": "1632846d2837efac:2457600",
-     "flow": "ada2d64726cc4281:2457600",
-     "plate": "565545679a46a86b:2457600",
-     "lakeCells": 8718,
-     "maxFlow": 184710
+     "elev": "a349376d0c504837:2457600",
+     "lake": "d982409dbc049dcd:2457600",
+     "flow": "7b6ea75026d3159f:2457600",
+     "plate": "38a71b3e20574ee3:2457600",
+     "lakeCells": 11292,
+     "maxFlow": 251825
     },
     {
-     "elev": "77fbb2719998e337:2457600",
-     "lake": "9405e52a3e1c60ce:2457600",
-     "flow": "7b6ea75026d3159f:2457600",
-     "plate": "4cc7f751cdf82650:2457600",
-     "lakeCells": 7471,
-     "maxFlow": 251825
+     "elev": "96033c151859977d:2457600",
+     "lake": "61c3376700efad0e:2457600",
+     "flow": "a59907597144a690:2457600",
+     "plate": "385b66a36dbf385b:2457600",
+     "lakeCells": 16210,
+     "maxFlow": 253123
     }
    ]
   },
   "1-A-0802 Josev VI": {
    "type": "standard",
-   "globe": "a83573f19e3dac82:732032",
-   "mercator": "6a0d0f051ef668f3:1280000",
-   "seaLevel": 0.74,
+   "globe": "69dd68d4bb265696:732032",
+   "mercator": "47521ed1455aaa0b:1280000",
+   "seaLevel": 0.7,
    "cdf": "97f1b452f814bcdf:8192",
    "sites": [
     {
@@ -499,42 +499,42 @@
      "relief": 0.32922213161518055
     },
     {
-     "lat": 6.834393263931814,
-     "lon": 152.2436898999988,
-     "h": 0.8571584118282308,
-     "relief": 0.2207521304197756
+     "lat": 10.272696215505407,
+     "lon": 150.43469035337054,
+     "h": 0.7542185544476763,
+     "relief": 0.28147701695259697
     },
     {
-     "lat": 35.850100927372175,
-     "lon": -72.32147507349772,
-     "h": 0.7853365452095368,
-     "relief": 0.22774481438245242
+     "lat": 48.101869228577605,
+     "lon": -105.47363116449331,
+     "h": 0.7206587518047372,
+     "relief": 0.2670657142734799
     }
    ],
    "locator": "e605aff5127f5762:352800",
    "sheets": [
     {
-     "elev": "39513d4f882560af:2457600",
-     "lake": "dd99d80cf9b7d5e1:2457600",
-     "flow": "05c543cd0a704278:2457600",
-     "plate": "116f1e2af96a7e6b:2457600",
-     "lakeCells": 17573,
-     "maxFlow": 147234
+     "elev": "4ef71f8a46be0229:2457600",
+     "lake": "fea53fffcbd48acd:2457600",
+     "flow": "f3474bc42fd6bee2:2457600",
+     "plate": "d4368c6f3b9432de:2457600",
+     "lakeCells": 18073,
+     "maxFlow": 206048
     },
     {
-     "elev": "262f7d36ccd7090e:2457600",
-     "lake": "466c2600ee517063:2457600",
-     "flow": "ab5f6395861cd731:2457600",
-     "plate": "b7bc4c10d0d3edfe:2457600",
-     "lakeCells": 6436,
-     "maxFlow": 102002
+     "elev": "629df620c6807007:2457600",
+     "lake": "5f8646ae21bad51b:2457600",
+     "flow": "b23524742b915259:2457600",
+     "plate": "d1313da683c024f4:2457600",
+     "lakeCells": 8979,
+     "maxFlow": 127236
     }
    ]
   },
   "1-B-0910 Tannokayo": {
    "type": "standard",
-   "globe": "51638cf66b824aea:732032",
-   "mercator": "c7a890e2e33ae2bd:1280000",
+   "globe": "4d7b08fbeb715620:732032",
+   "mercator": "de6eaef4f96a7ba6:1280000",
    "seaLevel": 0.5,
    "cdf": "45b7df188c09e428:8192",
    "sites": [
@@ -591,8 +591,8 @@
   },
   "1-B-1009 Tinley Park": {
    "type": "exotic_wet",
-   "globe": "ad02f144e0d33849:732032",
-   "mercator": "03b78e8b64ba6b16:1280000",
+   "globe": "9205d82401740e5f:732032",
+   "mercator": "fbe69052b85e6d95:1280000",
    "seaLevel": 0.7,
    "cdf": "55a10e555f859f8c:8192",
    "sites": [
@@ -633,7 +633,7 @@
      "elev": "915f98ddefb42bfa:2457600",
      "lake": "c0ce0bdb419e16f6:2457600",
      "flow": "451c7bb5331fe80a:2457600",
-     "plate": "300c993a0b1057cb:2457600",
+     "plate": "77afb9fac512b37f:2457600",
      "lakeCells": 15649,
      "maxFlow": 203267
     },
@@ -649,8 +649,8 @@
   },
   "1-B-1101 Igdir": {
    "type": "standard",
-   "globe": "05cdf4482203b0c1:732032",
-   "mercator": "a2aa0f11ba459852:1280000",
+   "globe": "462840648f4657c1:732032",
+   "mercator": "3963df6fc9f90908:1280000",
    "seaLevel": 0.6,
    "cdf": "0abb201100dbe07f:8192",
    "sites": [
@@ -707,9 +707,9 @@
   },
   "1-B-1101 Igdir B-I-a": {
    "type": "exotic_wet",
-   "globe": "252d2f8658a0d348:732032",
-   "mercator": "b10cf14ba3eca774:1280000",
-   "seaLevel": 0.5900000000000001,
+   "globe": "8698be08850cd911:732032",
+   "mercator": "677d3e4573cf311a:1280000",
+   "seaLevel": 0.6,
    "cdf": "d240867c08717277:8192",
    "sites": [
     {
@@ -746,27 +746,27 @@
    "locator": "d5aaccb2e03513e7:352800",
    "sheets": [
     {
-     "elev": "1b9ad03376612d92:2457600",
-     "lake": "fc71ba086f123d50:2457600",
-     "flow": "6654f4bd153fab01:2457600",
-     "plate": "33371bfc17b004b5:2457600",
-     "lakeCells": 2466,
-     "maxFlow": 176537
+     "elev": "d74c7df26cc0d5f1:2457600",
+     "lake": "4f80e79541d9f712:2457600",
+     "flow": "26b9943907f1f15e:2457600",
+     "plate": "5305ca75ecbb5729:2457600",
+     "lakeCells": 3240,
+     "maxFlow": 178212
     },
     {
-     "elev": "65b18aa80ead40bd:2457600",
-     "lake": "83a2e13d44f97255:2457600",
-     "flow": "c198d6185e25ad4e:2457600",
-     "plate": "434ec57996433cc3:2457600",
-     "lakeCells": 2584,
-     "maxFlow": 224634
+     "elev": "f2899128219e86e4:2457600",
+     "lake": "eb0c80587112a5ed:2457600",
+     "flow": "b511961792f9e3e8:2457600",
+     "plate": "bea9890d4f407db0:2457600",
+     "lakeCells": 2808,
+     "maxFlow": 224395
     }
    ]
   },
   "1-B-1102 Alibunar A-II": {
    "type": "ice",
-   "globe": "f64746c5f2768ee4:732032",
-   "mercator": "d9b00a80cf5eda55:1280000",
+   "globe": "a284e2aee12c2f5c:732032",
+   "mercator": "5023b66244c1ef6b:1280000",
    "seaLevel": 1,
    "cdf": "f1ee57f8c84835dc:8192",
    "sites": [],
@@ -775,9 +775,9 @@
   },
   "1-B-1106 Brook Park IX-c": {
    "type": "exotic_wet",
-   "globe": "0a7325c6b48892d1:732032",
-   "mercator": "8c4b5c906571600f:1280000",
-   "seaLevel": 0.65,
+   "globe": "00a286cd8da92a21:732032",
+   "mercator": "581c763f43a76f26:1280000",
+   "seaLevel": 0.6,
    "cdf": "c3a96bf7b7a2831d:8192",
    "sites": [
     {
@@ -787,16 +787,16 @@
      "relief": 0.6495203611436324
     },
     {
+     "lat": 15.922289131225359,
+     "lon": 151.5527135588072,
+     "h": 0.6238033569745428,
+     "relief": 0.741037971397011
+    },
+    {
      "lat": 72.1134757494566,
      "lon": 179.44098839727516,
      "h": 0.8948045185323563,
      "relief": 0.6139441302729135
-    },
-    {
-     "lat": 17.27750495214586,
-     "lon": 146.81669126011403,
-     "h": 0.7167324548836325,
-     "relief": 0.5395776848344331
     },
     {
      "lat": -16.240311347306434,
@@ -814,27 +814,27 @@
    "locator": "adef9b92fa1b0e2d:352800",
    "sheets": [
     {
-     "elev": "8a1c5876bdd013f6:2457600",
-     "lake": "ac11501ef5edf6ef:2457600",
+     "elev": "00880e8b95ee388c:2457600",
+     "lake": "29472420c3f003f7:2457600",
      "flow": "59a614acc59b0c43:2457600",
-     "plate": "bad336184f637c3b:2457600",
-     "lakeCells": 8501,
+     "plate": "4068c4458e02a4a2:2457600",
+     "lakeCells": 5307,
      "maxFlow": 186843
     },
     {
-     "elev": "887355b974ed48c2:2457600",
-     "lake": "3bca27caa9fc9895:2457600",
-     "flow": "7b1aa4d751381630:2457600",
-     "plate": "eac4d52d77c8b957:2457600",
-     "lakeCells": 9058,
-     "maxFlow": 368471
+     "elev": "6abac64d866587c9:2457600",
+     "lake": "703d6d4c29d95f35:2457600",
+     "flow": "654d65ff64a8b438:2457600",
+     "plate": "6d226d022243d01b:2457600",
+     "lakeCells": 1821,
+     "maxFlow": 70978
     }
    ]
   },
   "1-B-1202 Grenville": {
    "type": "exotic_wet",
-   "globe": "0a42430cfe202a40:732032",
-   "mercator": "71a897032568b3cb:1280000",
+   "globe": "3bb75adf6b196e43:732032",
+   "mercator": "8919648b799d8d0b:1280000",
    "seaLevel": 0.9,
    "cdf": "82017a1c40be9cb1:8192",
    "sites": [
@@ -883,7 +883,7 @@
      "elev": "53dae4aa882f6387:2457600",
      "lake": "851f58473ee1d9e4:2457600",
      "flow": "aeb388bf70e01f45:2457600",
-     "plate": "aa65207222e3b6c2:2457600",
+     "plate": "c449aefbfe1d4a38:2457600",
      "lakeCells": 65137,
      "maxFlow": 249556
     }
@@ -891,8 +891,8 @@
   },
   "1-B-1207 Chongzuo": {
    "type": "exotic_wet",
-   "globe": "0ae51fa418bdca8e:732032",
-   "mercator": "ac36f9de6fdfabc0:1280000",
+   "globe": "76ab797636b09dc1:732032",
+   "mercator": "56dccdbf87e9f3c3:1280000",
    "seaLevel": 0.9,
    "cdf": "42742298e678e8cb:8192",
    "sites": [
@@ -949,8 +949,8 @@
   },
   "1-B-1302 Socorro": {
    "type": "standard",
-   "globe": "49502f73daad520f:732032",
-   "mercator": "694712749c341173:1280000",
+   "globe": "8fe25941892bbf8f:732032",
+   "mercator": "4ffd1bbe87de166a:1280000",
    "seaLevel": 1,
    "cdf": "22d732b28d0c57bc:8192",
    "sites": [],
@@ -959,8 +959,8 @@
   },
   "1-B-1403 Petunia A-IV": {
    "type": "exotic_wet",
-   "globe": "66dee0f96b4efc80:732032",
-   "mercator": "4b785b79f08c3a4f:1280000",
+   "globe": "ba790453c7baf3d5:732032",
+   "mercator": "ce446324b6c44ba6:1280000",
    "seaLevel": 0.6,
    "cdf": "bc98fe932a9594b5:8192",
    "sites": [
@@ -1001,7 +1001,7 @@
      "elev": "9232448788bba8c0:2457600",
      "lake": "9b1ce06041ba2118:2457600",
      "flow": "d2a73dd4bdc7f0b9:2457600",
-     "plate": "f864ef168b7b6f27:2457600",
+     "plate": "f0eb2aecc72912ae:2457600",
      "lakeCells": 2795,
      "maxFlow": 118646
     },
@@ -1017,9 +1017,9 @@
   },
   "1-B-1408 Mina VI": {
    "type": "standard",
-   "globe": "72c2ffd9bbcef474:732032",
-   "mercator": "7c128c844d390c78:1280000",
-   "seaLevel": 0.9199999999999999,
+   "globe": "ea1b05cd18b1ddd7:732032",
+   "mercator": "4ded36c2bdf470fc:1280000",
+   "seaLevel": 0.9,
    "cdf": "e768e6a2f26da153:8192",
    "sites": [
     {
@@ -1035,49 +1035,49 @@
      "relief": 0.22990645934257603
     },
     {
-     "lat": 21.407582703856207,
-     "lon": 132.60862436395632,
-     "h": 0.9785188761447736,
-     "relief": 0.19826760326943782
+     "lat": 9.458508645763498,
+     "lon": 142.77164530256033,
+     "h": 0.9250199202558903,
+     "relief": 0.21942850868001174
     },
     {
-     "lat": 37.27682997698368,
-     "lon": 92.91144642762626,
-     "h": 0.9631769288389065,
-     "relief": 0.16852137848527182
+     "lat": -8.067135263212306,
+     "lon": -58.276525564716685,
+     "h": 0.9280922168895128,
+     "relief": 0.19116441309323018
     },
     {
-     "lat": -13.670231243944807,
-     "lon": -59.39454877020545,
-     "h": 0.9421221924721298,
-     "relief": 0.16918533583671924
+     "lat": 39.766968161634665,
+     "lon": -94.19258702043959,
+     "h": 0.9329682015600732,
+     "relief": 0.18815538350600103
     }
    ],
    "locator": "3ee85809554cb1ef:352800",
    "sheets": [
     {
-     "elev": "aaa014be9d21aa85:2457600",
-     "lake": "ba5c361a60edd292:2457600",
-     "flow": "ccab70c25176b7e9:2457600",
-     "plate": "c14ce1fb53d4685c:2457600",
-     "lakeCells": 14240,
-     "maxFlow": 46560
+     "elev": "01b5c7d6d28c843a:2457600",
+     "lake": "11ef8afb89b5781b:2457600",
+     "flow": "715fd8360bf004f4:2457600",
+     "plate": "60aa54213591f78b:2457600",
+     "lakeCells": 28263,
+     "maxFlow": 88713
     },
     {
-     "elev": "08675383caa9211d:2457600",
-     "lake": "9982325ca3a55c4d:2457600",
-     "flow": "c05ea22e208eb930:2457600",
-     "plate": "4ab147911266a2c7:2457600",
-     "lakeCells": 42574,
-     "maxFlow": 102861
+     "elev": "4097cbe541bc0e7f:2457600",
+     "lake": "7b2fd9fda9f5edd1:2457600",
+     "flow": "7955a5d4d7b275e4:2457600",
+     "plate": "a472b0e5c4ba1178:2457600",
+     "lakeCells": 42908,
+     "maxFlow": 102696
     }
    ]
   },
   "1-A-0102 Weber III": {
    "type": "exotic_wet",
-   "globe": "b9cfdf5d32f52ec7:732032",
-   "mercator": "433541b2a2ed8d86:1280000",
-   "seaLevel": 0.37,
+   "globe": "63944ae944cfe871:732032",
+   "mercator": "07628a20bd84eb0c:1280000",
+   "seaLevel": 0.4,
    "cdf": "a6d5a2bad239cbc6:8192",
    "sites": [
     {
@@ -1099,43 +1099,43 @@
      "relief": 0.5117313975742946
     },
     {
-     "lat": -48.159098928610796,
-     "lon": 142.18148105096463,
-     "h": 0.4092759213903199,
-     "relief": 0.5206644445846887
-    },
-    {
      "lat": 60.96617377726463,
      "lon": 68.54035859288405,
      "h": 0.5537268278038798,
      "relief": 0.4596773542612934
+    },
+    {
+     "lat": 29.056159830046493,
+     "lon": -178.48608257919565,
+     "h": 0.5542022083301544,
+     "relief": 0.4417453100844459
     }
    ],
    "locator": "d0cb22b7780bf305:352800",
    "sheets": [
     {
-     "elev": "6a419897403140b3:2457600",
-     "lake": "3c96ad98560d04cc:2457600",
+     "elev": "f5b8861ba15c24f9:2457600",
+     "lake": "74285e73887502c2:2457600",
      "flow": "a03eacd4f56e13a0:2457600",
-     "plate": "c5812ed235ac5848:2457600",
-     "lakeCells": 706,
+     "plate": "c42ffe3a5e7d04af:2457600",
+     "lakeCells": 972,
      "maxFlow": 296500
     },
     {
-     "elev": "13a6ddeee2f1df83:2457600",
-     "lake": "d6d3cf53816196d0:2457600",
-     "flow": "66130a323f4c8318:2457600",
-     "plate": "bce15c12e1efaaf3:2457600",
-     "lakeCells": 355,
-     "maxFlow": 162268
+     "elev": "6de69e913262a269:2457600",
+     "lake": "127c014eb947ee70:2457600",
+     "flow": "dbc0a19d19b46583:2457600",
+     "plate": "2b6fbf259ddae9ad:2457600",
+     "lakeCells": 531,
+     "maxFlow": 161969
     }
    ]
   },
   "1-A-0102 Weber V": {
    "type": "exotic_wet",
-   "globe": "0426bea238c2887b:732032",
-   "mercator": "21f643494905bc5d:1280000",
-   "seaLevel": 0.13,
+   "globe": "90f492847145d65d:732032",
+   "mercator": "89cd7039cf276eb6:1280000",
+   "seaLevel": 0.1,
    "cdf": "53d1f95d458014bc:8192",
    "sites": [
     {
@@ -1172,18 +1172,18 @@
    "locator": "f08f5215ae27364b:352800",
    "sheets": [
     {
-     "elev": "280fdcafbacf1ffc:2457600",
+     "elev": "c6991be37aa7b888:2457600",
      "lake": "e83a9dc5fe4b9d1f:2457600",
-     "flow": "afd93959d236367b:2457600",
-     "plate": "e4544cb632839b7d:2457600",
+     "flow": "00a9a56cc049e696:2457600",
+     "plate": "73876030900bdcd1:2457600",
      "lakeCells": 0,
-     "maxFlow": 232074
+     "maxFlow": 237073
     },
     {
      "elev": "cf50ec2bba7ed3e2:2457600",
      "lake": "e83a9dc5fe4b9d1f:2457600",
      "flow": "7a2b7dbe9193ba8d:2457600",
-     "plate": "2a31ed2eb5393fe9:2457600",
+     "plate": "f5d70d575655029a:2457600",
      "lakeCells": 0,
      "maxFlow": 129564
     }
@@ -1191,9 +1191,9 @@
   },
   "1-A-0102 Weber VII": {
    "type": "standard",
-   "globe": "42c8c11fbfb7d00a:732032",
-   "mercator": "55662d602b1fe5e6:1280000",
-   "seaLevel": 0.13999999999999999,
+   "globe": "3f98ed8d8c82838e:732032",
+   "mercator": "9a3b6f54ebedf208:1280000",
+   "seaLevel": 0.1,
    "cdf": "1ec121bc75786983:8192",
    "sites": [
     {
@@ -1233,7 +1233,7 @@
      "elev": "4516da3426534c16:2457600",
      "lake": "e83a9dc5fe4b9d1f:2457600",
      "flow": "ea3e20b2f05ad0fb:2457600",
-     "plate": "a094aacf640af5a6:2457600",
+     "plate": "8539c16b3e865379:2457600",
      "lakeCells": 0,
      "maxFlow": 183890
     },
@@ -1241,7 +1241,7 @@
      "elev": "9ab1ba224c6f93fa:2457600",
      "lake": "e83a9dc5fe4b9d1f:2457600",
      "flow": "fc6e6f661608b496:2457600",
-     "plate": "04421fef92475ca3:2457600",
+     "plate": "c21c40ca4d1ede2c:2457600",
      "lakeCells": 0,
      "maxFlow": 143452
     }
@@ -1249,8 +1249,8 @@
   },
   "1-A-0102 Weber IX": {
    "type": "standard",
-   "globe": "aa2537103e773ea8:732032",
-   "mercator": "b7ee4eef170b8434:1280000",
+   "globe": "9e7e39efb2aa8de2:732032",
+   "mercator": "83511cc9e71d486d:1280000",
    "seaLevel": 0.6,
    "cdf": "078aaedae61b259b:8192",
    "sites": [
@@ -1423,8 +1423,8 @@
   },
   "1-A-0103 Rutland A-IV-a": {
    "type": "rock",
-   "globe": "8dfa5433070102a1:732032",
-   "mercator": "41fc323642865d8f:1280000",
+   "globe": "c1c91e01ac7c219c:732032",
+   "mercator": "38808b967d939ffa:1280000",
    "seaLevel": 0.05,
    "cdf": "9d0c98ef464b9e47:8192",
    "sites": [
@@ -1465,7 +1465,7 @@
      "elev": "082e83951496f16d:2457600",
      "lake": null,
      "flow": null,
-     "plate": "eaca025c867ade7a:2457600",
+     "plate": "ee5365acb33a2651:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     },
@@ -1473,7 +1473,7 @@
      "elev": "9ef1f3c260ac0fde:2457600",
      "lake": null,
      "flow": null,
-     "plate": "6f7f42369d0cc8c9:2457600",
+     "plate": "1fde87596b8bcfdd:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     }
@@ -1539,8 +1539,8 @@
   },
   "1-A-0103 Rutland A-V": {
    "type": "rock",
-   "globe": "e2f5228a7a8e0e6d:732032",
-   "mercator": "888b1db14aa1fd29:1280000",
+   "globe": "f9b9d37aeb391ff2:732032",
+   "mercator": "c9a83e620d0e3b7c:1280000",
    "seaLevel": 0.05,
    "cdf": "2a82ad673678ec66:8192",
    "sites": [
@@ -1581,7 +1581,7 @@
      "elev": "89f52a3bc15c4ec4:2457600",
      "lake": null,
      "flow": null,
-     "plate": "87ac894dc0fc9b8e:2457600",
+     "plate": "f1126e474d68611b:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     },
@@ -1589,7 +1589,7 @@
      "elev": "faaae661d41b59da:2457600",
      "lake": null,
      "flow": null,
-     "plate": "a71e31e0666322be:2457600",
+     "plate": "8f72bd5243495ed3:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     }
@@ -1597,8 +1597,8 @@
   },
   "1-A-0105 Denjoy II": {
    "type": "exotic_dry",
-   "globe": "2eecbfcfdc64aa64:732032",
-   "mercator": "d34586ad14dbadf7:1280000",
+   "globe": "af2825ecf9b2ac3f:732032",
+   "mercator": "225432fd1c55db74:1280000",
    "seaLevel": 0.05,
    "cdf": "df94eab7df32d0cb:8192",
    "sites": [
@@ -1639,7 +1639,7 @@
      "elev": "6673ee6f60ae6611:2457600",
      "lake": null,
      "flow": null,
-     "plate": "f0d148496b24b3dc:2457600",
+     "plate": "e2344acfb2de0be4:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     },
@@ -1647,7 +1647,7 @@
      "elev": "5345f925d59c1cc2:2457600",
      "lake": null,
      "flow": null,
-     "plate": "6f55650f45359dee:2457600",
+     "plate": "076bc6672d5fe825:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     }
@@ -1713,8 +1713,8 @@
   },
   "1-A-0105 Denjoy IV": {
    "type": "exotic_dry",
-   "globe": "8a52ceda074cf983:732032",
-   "mercator": "7682f2865cf8d63e:1280000",
+   "globe": "0d2d7c2f836ac436:732032",
+   "mercator": "e7b2210e27ab2feb:1280000",
    "seaLevel": 0.05,
    "cdf": "3feada6ef057a3b2:8192",
    "sites": [
@@ -1755,7 +1755,7 @@
      "elev": "3cee6c7386e2b7e2:2457600",
      "lake": null,
      "flow": null,
-     "plate": "045596a0e9c7d27f:2457600",
+     "plate": "4922ba50c76e8aa2:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     },
@@ -1763,7 +1763,7 @@
      "elev": "cf6e94eb7da7f2e7:2457600",
      "lake": null,
      "flow": null,
-     "plate": "2a905f01ba57803f:2457600",
+     "plate": "49f75fcea9a372d8:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     }
@@ -1771,8 +1771,8 @@
   },
   "1-A-0108 New Brighton A-VI": {
    "type": "ice",
-   "globe": "06f1a0d7fdd36b55:732032",
-   "mercator": "5787f431af10c960:1280000",
+   "globe": "d285f80d7cffbd94:732032",
+   "mercator": "364238a3302c3d4b:1280000",
    "seaLevel": 1,
    "cdf": "9b7a26f52f68708b:8192",
    "sites": [],
@@ -1781,8 +1781,8 @@
   },
   "1-A-0108 New Brighton A-VI-a": {
    "type": "molten",
-   "globe": "6613ac938f181513:732032",
-   "mercator": "ea8904dccb36cad8:1280000",
+   "globe": "d7b3cda02ea64ca7:732032",
+   "mercator": "ea676935252d32f0:1280000",
    "seaLevel": 0.05,
    "cdf": "db13995be6f6e21d:8192",
    "sites": [
@@ -1823,7 +1823,7 @@
      "elev": "58fb6b737b14d743:2457600",
      "lake": null,
      "flow": null,
-     "plate": "47bccc3e394bc4ba:2457600",
+     "plate": "cd00b867ee50268e:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     },
@@ -1831,7 +1831,7 @@
      "elev": "1830d83f90a36fb0:2457600",
      "lake": null,
      "flow": null,
-     "plate": "daf93e51aacbbd49:2457600",
+     "plate": "a004675f0c865a90:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     }
@@ -1839,8 +1839,8 @@
   },
   "1-A-0205 Willenhall A-VII-g": {
    "type": "cold_desert",
-   "globe": "f04490feffb2e77b:732032",
-   "mercator": "d4020d309a7f6c8a:1280000",
+   "globe": "8b9a2126c24171a3:732032",
+   "mercator": "c82ad2fa8fa73107:1280000",
    "seaLevel": 0.05,
    "cdf": "e8fd1f42962c2b55:8192",
    "sites": [
@@ -1881,7 +1881,7 @@
      "elev": "a67d37445da61bfd:2457600",
      "lake": null,
      "flow": null,
-     "plate": "f7c30d1e0249e9e4:2457600",
+     "plate": "74b413072ffeb3da:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     },
@@ -1889,7 +1889,7 @@
      "elev": "5d97ed37012be932:2457600",
      "lake": null,
      "flow": null,
-     "plate": "f76c1f0e3cbf35e6:2457600",
+     "plate": "eb81f611f8f5ef54:2457600",
      "lakeCells": 0,
      "maxFlow": 0
     }
@@ -1959,37 +1959,37 @@
    "lat": -70.4472,
    "lon": 119.8833,
    "label": "Denjoy 1",
-   "png": "b9e461466777be35:1361850"
+   "png": "c7e1dd29dc32b647:1361912"
   },
   "1-A-0105 Denjoy #3": {
    "lat": 10,
    "lon": 20,
    "label": "Denjoy Coast",
-   "png": "1acc6cf0adce1931:1303351"
+   "png": "6550d60d4c555dd5:1303361"
   },
   "1-A-0305 Nyuzen #2": {
    "lat": -35,
    "lon": 140,
    "label": "Nyuzen South",
-   "png": "051d1d6d93ebe6fb:190311"
+   "png": "e86138a361f4ce98:190214"
   },
   "1-A-0802 Josev VI #0": {
    "lat": 31.3546,
    "lon": 131.9176,
    "label": "Josev VI 1",
-   "png": "aa9595b307ee0200:1354055"
+   "png": "e2ba5bd83b1a59b6:1354107"
   },
   "1-B-1101 Igdir B-I-a #1": {
    "lat": -20.1818,
    "lon": -153.1601,
    "label": "Igdir B-I-a 2",
-   "png": "5098431d3adedac6:1251266"
+   "png": "3ff4cf0ad19981f9:1251360"
   },
   "1-B-1102 Alibunar A-II #0": {
    "lat": 55,
    "lon": -30,
    "label": "Alibunar Shelf",
-   "png": "8467ae468867deb1:355683"
+   "png": "5c660c4863381586:355708"
   }
  },
  "errors": []

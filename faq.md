@@ -3,6 +3,7 @@
 **As Above, So Below** · General Reference
 
 For a deep dive on routes specifically, see the [Route Manager Help Manual](help_routes.md).
+For the animated system view, see the [Orrery Help Manual](help_orrery.md).
 
 ---
 
@@ -34,32 +35,61 @@ whatever seed is in Settings, so keep the seed you made it with.
 
 ## Contents
 
-- [Before you start: keep your Generation Seed](#before-you-start-keep-your-generation-seed)
+### Getting started
 
-1. [How do I create systems one at a time?](#1-how-do-i-create-systems-one-at-a-time)
-2. [How do I create an entire sector at once?](#2-how-do-i-create-an-entire-sector-at-once)
-3. [What rulesets are included?](#3-what-rulesets-are-included)
-4. [Can I download OTU systems?](#4-can-i-download-otu-systems)
-5. [Can I save my work and load it later?](#5-can-i-save-my-work-and-load-it-later)
-6. [Can I share my sectors?](#6-can-i-share-my-sectors)
-7. [Can I save and share individual systems?](#7-can-i-save-and-share-individual-systems)
-8. [How do I edit mainworld information?](#8-how-do-i-edit-mainworld-information)
-9. [How do I see system maps and details?](#9-how-do-i-see-system-maps-and-details)
-10. [How do I add or remove worlds?](#10-how-do-i-add-or-remove-worlds)
-11. [How do I draw routes manually?](#11-how-do-i-draw-routes-manually)
-12. [How do I create automated routes?](#12-how-do-i-create-automated-routes)
-13. [How do I get world images?](#13-how-do-i-get-world-images)
-14. [How do I get regional surface maps?](#14-how-do-i-get-regional-surface-maps)
-15. [How do I add starports, cities and other places to a world?](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
-16. [How do I draw borders and regions?](#16-how-do-i-draw-borders-and-regions)
-17. [How do I filter and colour the map?](#17-how-do-i-filter-and-colour-the-map)
-18. [How do I make a players' version?](#18-how-do-i-make-a-players-version)
-19. [How do I change how the map looks?](#19-how-do-i-change-how-the-map-looks)
-20. [What happens to my trade codes when I expand a system?](#20-what-happens-to-my-trade-codes-when-i-expand-a-system)
-21. [Where can I send feedback?](#21-where-can-i-send-feedback)
-22. [How do I make a jump map?](#22-how-do-i-make-a-jump-map)
-23. [Can I change a world map?](#23-can-i-change-a-world-map)
-24. [Does the app track me?](#24-does-the-app-track-me)
+- [Before you start: keep your Generation Seed](#before-you-start-keep-your-generation-seed)
+- [1. How do I create systems one at a time?](#1-how-do-i-create-systems-one-at-a-time)
+- [2. How do I create an entire sector at once?](#2-how-do-i-create-an-entire-sector-at-once)
+- [3. What rulesets are included?](#3-what-rulesets-are-included)
+- [4. Can I download OTU systems?](#4-can-i-download-otu-systems)
+
+### Saving and sharing
+
+- [5. Can I save my work and load it later?](#5-can-i-save-my-work-and-load-it-later)
+- [6. Can I share my sectors?](#6-can-i-share-my-sectors)
+- [7. Can I save and share individual systems?](#7-can-i-save-and-share-individual-systems)
+- [18. How do I make a players' version?](#18-how-do-i-make-a-players-version)
+
+### Systems and worlds
+
+- [8. How do I edit mainworld information?](#8-how-do-i-edit-mainworld-information)
+- [9. How do I see system maps and details?](#9-how-do-i-see-system-maps-and-details)
+  - [Tilting and spinning the orrery](help_orrery.md#tilting-and-spinning-the-view)
+  - [Adding your own objects to the orrery](help_orrery.md#adding-your-own-objects)
+- [10. How do I add or remove worlds?](#10-how-do-i-add-or-remove-worlds)
+- [20. What happens to my trade codes when I expand a system?](#20-what-happens-to-my-trade-codes-when-i-expand-a-system)
+  - [Making an Earth-like world](#how-do-i-make-an-earth-like-world)
+
+### World images and surface maps
+
+- [13. How do I get world images?](#13-how-do-i-get-world-images)
+- [14. How do I get regional surface maps?](#14-how-do-i-get-regional-surface-maps)
+- [15. How do I add starports, cities and other places to a world?](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
+- [23. Can I change a world map?](#23-can-i-change-a-world-map)
+
+### Routes, borders and regions
+
+- [11. How do I draw routes manually?](#11-how-do-i-draw-routes-manually)
+- [12. How do I create automated routes?](#12-how-do-i-create-automated-routes)
+- [16. How do I draw borders and regions?](#16-how-do-i-draw-borders-and-regions)
+
+### The sector map
+
+- [17. How do I filter and color the map?](#17-how-do-i-filter-and-color-the-map)
+- [19. How do I change how the map looks?](#19-how-do-i-change-how-the-map-looks)
+- [22. How do I make a jump map?](#22-how-do-i-make-a-jump-map)
+
+### Help and about
+
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [21. Where can I send feedback?](#21-where-can-i-send-feedback)
+- [24. Does the app track me?](#24-does-the-app-track-me)
+
+### More help pages
+
+- [Orrery Help Manual](help_orrery.md): the animated system view, from its controls to GIFs
+- [Route Manager Help Manual](help_routes.md): every route type and setting, and troubleshooting
+- [Rivers and lakes](river_faq.md): how regional maps draw their rivers, and why
 
 ---
 
@@ -178,7 +208,7 @@ Five generation engines, each implementing its own edition's rules end to end:
 | **Mongoose Traveller 2nd Edition (MgT2E)** | Includes the *World Builder's Handbook* physical model. Top-down and bottom-up. |
 | **Traveller 5 (T5)** | Full T5 world and system generation, including the Ix / Ex / Cx extensions. Top-down only. Wiki-published OTU systems also load as T5 systems (see [question 4](#4-can-i-download-otu-systems)). |
 | **RTT WorldGen (RTT)** | Revised Traveller. Bottom-up only. |
-| **Architect of Worlds (AoW)** | Physical star-and-planet modelling, paired with the MgT2E *World Builder's Handbook* for the socioeconomic layer. Bottom-up only. |
+| **Architect of Worlds (AoW)** | Physical star-and-planet modeling, paired with the MgT2E *World Builder's Handbook* for the socioeconomic layer. Bottom-up only. |
 
 A few engine-specific options live in **Settings → Generation**: *Use Realistic Stellar Variant*
 and *Use Min TL* (MgT2E), and *Settlement Centuries*, *Tech Level*, and *Show Industry in UWP*
@@ -215,7 +245,7 @@ one lands in, and which data layers you want: **Sector Data**, **Route Data**, *
 and **Region Data**. Only the slots you import into are replaced; the rest of your map is left
 alone.
 
-### Import the Universe
+### Import the OTU Universe
 
 Marked experimental, and it means it. This resizes the canvas to 16×8 sectors (128 positions),
 **erases all existing hex data and routes**, and fetches up to 128 sectors with all four data
@@ -225,18 +255,20 @@ Downloaded sectors are cached for 24 hours, so a repeat import within that windo
 faster. There is an option to substitute the Terry Mixon version of Foreven. This cannot be
 undone.
 
-### Import a Neighbourhood
+### Import an OTU Neighbourhood
 
-Pick any one sector and get a 3×3 map: that sector in the middle (slot 5) and its eight
-neighbours around it. For example, Spinward Marches brings in Foreven, Deneb, Trojan Reach and
+Pick any one sector and get a 3×3 block: that sector in the middle and its eight
+neighbors around it. For example, Spinward Marches brings in Foreven, Deneb, Trojan Reach and
 the rest of its ring. The dialog shows a 3×3 preview of the sector names before anything is
 downloaded, and has the same **Sector / Route / Border / Region Data** choices as Import the
-Imperium, plus the Terry Mixon Foreven option.
+Imperium, plus Subsector Names and the Terry Mixon Foreven option.
 
-Like Import the Universe, this resizes the canvas (to 3×3) and **erases all existing hex data and
-routes**, and it cannot be undone. Xboat routes and borders that cross between the nine sectors
+The block goes in the middle of your canvas and **replaces what's in those nine sectors**, routes
+included. Every other sector is left alone. If your canvas is smaller than 3×3 sectors, it is
+resized to 3×3 instead and **everything on it is erased**. Either way it cannot be undone, so save
+your map first. Xboat routes and borders that cross between the nine sectors
 join up; routes that lead out of the 3×3 block are dropped. If you pick a sector on the outer edge
-of the 16×8 block that Import the Universe covers, neighbours that don't exist show as *(none)* in the preview and those slots are
+of the 16×8 block that Import the OTU Universe covers, neighbors that don't exist show as *(none)* in the preview and those slots are
 left blank. A first run takes about 20 seconds; within 24 hours a repeat is near-instant.
 
 ### Custom OTU Import
@@ -244,7 +276,7 @@ left blank. A first run takes about 20 seconds; within 24 hours a repeat is near
 Shows a map of every sector TravellerMap has world data for in the Official Traveller Universe
 (233 sectors) and along the Zhodani Core Route (167 more, a one-sector-wide line running far
 coreward — scroll up to see it): 400 in all, far more than the 16×8 block of Import the
-Universe, which is outlined on the map for orientation. Sectors TravellerMap knows only by name
+OTU Universe, which is outlined on the map for orientation. Sectors TravellerMap knows only by name
 are left off. Drag a rectangle over the sectors you want (hover a cell to see its name); drag to
 the top or bottom edge of the map and it scrolls, or click one corner, scroll, and Shift-click
 the other. **Select the Universe block**, **Select the Zhodani Core Route** and **Select
@@ -253,9 +285,9 @@ sectors in it have data, the estimated save-file size and how many sectors still
 downloading. The same **Sector / Route / Border / Region Data**, Subsector Names and Mixon
 Foreven options apply.
 
-Like Import the Universe, this resizes the canvas to your rectangle and **erases all existing
+Like Import the OTU Universe, this resizes the canvas to your rectangle and **erases all existing
 hex data and routes**, and it cannot be undone. Empty space inside the rectangle costs nothing;
-only sectors with data count. Above 128 sectors (Import the Universe's size) you are asked to
+only sectors with data count. Above 128 sectors (Import the OTU Universe's size) you are asked to
 confirm a list of risks first, and 400 sectors is the hard limit. Other fan settings (Orion OB1,
 the Faraway sectors) are not on the map. A first import of the whole map takes about a quarter
 of an hour, because live downloads are spaced out to be polite to TravellerMap.
@@ -312,7 +344,7 @@ the wiki doesn't give are left blank rather than rolled.
 > replace. **Ctrl + Z** undoes it, and running **LOAD WIKI-PUBLISHED SYSTEM…** on the hex again
 > puts the published system back.
 
-> **Import the Universe advice:** save the result to JSON immediately (see
+> **Import the OTU Universe advice:** save the result to JSON immediately (see
 > [question 5](#5-can-i-save-my-work-and-load-it-later)) so you never have to re-import. The map
 > is at its most sluggish zoomed all the way out and most responsive zoomed in. Expanding
 > systems across many sectors is memory-hungry — 8 GB of RAM handles the fully expanded Imperium;
@@ -334,7 +366,8 @@ switching machines loses it.
 ### Manual (JSON file)
 
 **Settings → Map Files → Save Map JSON** writes the entire map — every hex, all generated system
-detail, places and custom place categories, routes, borders, regions, filter rules, aesthetics,
+detail, places and custom place categories, [world maps you've changed](#23-can-i-change-a-world-map),
+[objects you've added to the orrery](help_orrery.md#adding-your-own-objects), routes, borders, regions, filter rules, aesthetics,
 the **Generation Seed**, and settings — to a file on your hard drive. **Load Map JSON** reads it
 back and puts the saved **Generation Seed** back in Settings, so names, world images, and places
 come out the same in any browser or machine. (Maps saved before v0.20.0 still open under whatever
@@ -381,14 +414,14 @@ Yes, in several formats depending on what the recipient needs.
   hydrographics 0), which is on by default. Worlds with [places](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
   also get one regional survey sheet per place.
 - **System Images**: the *System sheet* (default; see
-  [question 9](#9-how-do-i-see-system-maps-and-details)), the *Orrery*, *both*, or *None*
+  [The System Sheet](help_orrery.md#the-system-sheet)), the *Orrery*, *both*, or *None*
 - **Subsector details in subfolders** (Obsidian only; HTML always uses subfolders)
 
 The subsector map image is always included.
 
 For a complete, lossless handoff, send the Map JSON. For anything that needs to work outside
 this app, send the .tsv (plus the .xml if routes matter). For a picture of one world's
-neighbourhood with jump counts, make a [jump map](#22-how-do-i-make-a-jump-map).
+neighborhood with jump counts, make a [jump map](#22-how-do-i-make-a-jump-map).
 
 ---
 
@@ -401,7 +434,7 @@ Yes. Select **exactly one** hex and right-click — an **IMPORT / EXPORT SYSTEM*
   planets, belts, gas giants, moons, and all generated physical and socioeconomic data. Only
   offered when the hex actually contains a system.
 - **Import: ASAB System JSON** — reads one of those files into the selected hex. This is how you
-  move a favourite system between sectors, keep a library of set-piece systems, or share a single
+  move a favorite system between sectors, keep a library of set-piece systems, or share a single
   world with another user without shipping an entire sector.
 - **Import: Traveller World JSON** — imports a system from a
   [Traveller Worlds](https://travellerworlds.com) export file, translated into this app's data
@@ -472,165 +505,27 @@ containing everything the engine generated:
 ### The System Viewer — the orrery
 
 Zoom in with the scroll wheel. At maximum map zoom, **one more scroll-in over a populated hex**
-opens the **System Viewer**: a live, animated orrery of the whole system.
+opens the **System Viewer**: a live, animated orrery of the whole system. The
+[Orrery Help Manual](help_orrery.md) covers everything in it. The basics:
 
-Inside it:
-
-- **Scroll** to zoom the orbits in and out; scrolling in over a world follows it and draws it
-  bigger as you zoom
-- **Drag** to pan
-- **Hold the right mouse button and drag** to see the system in 3D: up or down tilts the view, left
-  or right spins it. The **Tilt** slider does the same without a right button: its middle is edge-on,
-  and past that you see the orbits from below. **Flat** goes back to the view from straight above. Tilted, worlds pass in front of and behind each other and their
-  star, and every circle looks like an ellipse, so use the flat view to judge an orbit's real shape.
-  All orbits are drawn in one plane, except inclined ones (below)
-- **Inclined and retrograde worlds** (MgT2E only, and uncommon): hover over a world to see its
-  inclination or that its orbit is retrograde. An inclined orbit leans out of the plane of the
-  others by that angle once you tilt the view; from straight above it is laid flat like the rest.
-  The rules don't say which way it leans, so the app picks a direction and keeps it. A retrograde
-  world travels round its star the opposite way to the others.
-  About 1 system in 28 has an inclined world. To see or set the angle yourself, **Ctrl + Click** the
-  hex, open the system's worlds and use the **Inclination (°)** box beside a world's **Ecc** (0 to 90;
-  belts have none), then tilt the orrery
-- **Inclined stars** (MgT2E only): generated stars always share one plane, because the rules have no
-  inclination for them, but you can set one yourself. The same **Inclination (°)** box is beside the
-  **Ecc** of every star except the primary. The star's worlds and companion move up and down with it,
-  while their own orbits stay level with the main plane unless you incline them too
-- **Each world wears its own face**: rocky worlds and moons show their globe picture, gas giants are
-  banded in the colors of the [System Sheet](#the-system-sheet), and each is lit on the side facing its star. The
-  pictures appear over the first moments after a system opens. Exported orrery images look the
-  same, except in a [players' export](#6-can-i-share-my-sectors) below **Full UWP**, where worlds stay plain dots so that
-  their oceans and climate aren't given away
-- **Hover** any body for a tooltip of its stats
-- **Zoom in close** on a rocky world or moon, or **click** it, to open its globe (see
-  [Zooming down to a world](#zooming-down-to-a-world) below)
-- **Year / Day** fields set the date; **Speed** controls the animation rate; **⏸** pauses it
-- **Linear (true scale)** switches from a readable logarithmic orbit layout to true proportional
-  distances
-- **Elliptical orbits**: MgT2E and Architect of Worlds systems record how stretched each orbit is
-  (its eccentricity, shown when you hover over a world), so their worlds and companion stars swing
-  nearer to and farther from their star. A very stretched orbit can cross other orbits, so its world
-  may now and then pass over another one. The normal view squeezes distances, so use
-  **Linear (true scale)** to see an orbit's exact shape. The rules don't say which way an orbit
-  points, so its direction is only for display
-- **Simple orbits** draws every orbit as a plain circle in one plane, so none cross: handy when
-  stretched or inclined orbits make a system hard to read or explain to players. It is remembered on
-  this computer until you untick it, and GIFs and exported orrery images follow it. Only the picture
-  changes: each world keeps its true direction from its star, and the hover details and **Distances**
-  still give the real orbit
-- **Orbit Lines**, **Hide Moons**, **Hide HZ**, and **Hide MW** declutter the display
-- **Distances** (or press **D**) lists how far each world is from the one you choose, in millions
-  of kilometers (Mkm), changing as the date moves. When a star is in the way it gives the shortest
-  path round it; you set how close a path may pass, from 1 to 100 star diameters (default 10). Not
-  available for RTT systems, which record no orbital distances
-  - Distances are in **Mkm** (millions of kilometers): 150 Mkm is 150,000,000 km. They run from the
-    center of one world to the center of the other, and a moon is counted at its planet
-  - An asteroid belt mainworld is measured from one point that orbits within the belt, so its
-    distances are approximate and marked **~**
-  - A world on an inclined orbit is measured where it really is, above or below the others. Its
-    distances are marked **~** too, because the direction it leans is the app's choice.
-    The same goes for worlds of different stars when one of those stars is inclined
-  - **AU** (astronomical unit) is the average distance from the Earth to the Sun, about 149.6 Mkm.
-    The details you see when you hover over a world give its distance from its star in AU
-  - **Star diameters** are the width of the star in the way, so 10 diameters is much farther out
-    from a large star than from a small one. They are counted from the star's center
-- **Objects** places your own asteroid, station, satellite, ship or other object on an orbit
-  - Pick the world whose orbit it shares and where it sits: **L4** (60° ahead), **L5** (60° behind),
-    **L3** (on the far side of the star) or any angle. On a belt you pick an angle round the belt. It
-    keeps pace with that world or belt, and **Distances** lists it, marked **◇** (not in RTT systems)
-  - **Place on map** lets you click the spot instead. The click snaps to the nearest orbit within reach
-    and fills in the world and the angle, then **Add** saves it. While you place, the view is flat and
-    the clock is stopped. Zoom in for a finer angle, or if the spot is on top of the world itself
-  - On a stretched orbit the angle is counted in time: an object at L4 follows the same path a sixth
-    of an orbit ahead of its world
-  - Objects are saved with your map. Rename the world and they stay with it; delete the world, or
-    regenerate the system into a different one, and its objects are deleted too (map Undo brings them back)
-  - A Referee export (HTML or Obsidian) draws objects on its orrery image and lists them, notes
-    included, on the system's and the world's pages. A Players' Version never includes them
-  - A GIF shows what is on screen, so untick **Show objects** first if it is for players
-- **Edit System** opens the System Editor on the system you're looking at
-  (MgT2E, CT, and T5 only)
+- **Scroll** to zoom and **drag** to pan. **Hold the right mouse button and drag** to
+  [tilt and spin the view](help_orrery.md#tilting-and-spinning-the-view)
+- **Hover** any body for its stats, or **click** a rocky world or moon to
+  [open its globe](help_orrery.md#zooming-down-to-a-world)
+- **Year / Day** set the date, **Speed** sets how fast it runs, and **⏸** pauses it
+- **Linear (true scale)** shows true distances, and **Simple orbits** draws every orbit as a
+  [plain circle](help_orrery.md#elliptical-and-inclined-orbits)
 - **Scroll out at full view**, press **Esc**, or click **✕** to return to the hex map
 
-The System Viewer's default opening date is configurable in **Settings → Visual Options →
-System Viewer**.
+The buttons along the top do more:
 
-### Zooming down to a world
-
-From the orrery you can keep zooming, past the system, down to a single world and then onto its
-surface:
-
-1. **Orrery → globe.** Scroll in over a world or moon: the orrery follows it as it orbits, brings
-   it to the middle of the screen and draws it, its moons and its rings bigger as you zoom. As a
-   rocky world or moon grows, its small picture fades into the full one, lit and facing you
-   as its globe will show it. Once it is big enough, its rotating globe opens from that spot and
-   glides into place. You can also just
-   click one. Drag to turn the globe. Dragging the orrery lets go of the world you were following.
-2. **Globe → surface.** Drag the globe to turn and tilt it (as far as either pole) and scroll to
-   bring it closer. A crosshair shows the latitude and longitude under the cursor, and a red box
-   around it shows the area the regional map will cover, with its width in km. **Click** a spot and
-   its [regional surface map](#14-how-do-i-get-regional-surface-maps) opens, centered there.
-   Scrolling in alone never opens it.
-3. **Places on the globe.** The world's [places](#15-how-do-i-add-starports-cities-and-other-places-to-a-world)
-   show on the globe with the same icons and names as on its regional sheet. Click one to open the
-   regional map centered on that place. Untick **Places** in the globe's header to see the world
-   without them (it is ticked each time the globe opens); the crosshair and red box stay, and a
-   click then lands on the ground you clicked. GM-only places stay hidden until you tick
-   **GM-only places** (it is unticked each time the globe opens, and greyed out while **Places** is
-   unticked), and a regional map opened from the globe while it is ticked shows them too.
-
-Going back up works the same way in reverse: close the regional map to return to the globe, and
-scroll out of the globe (or press **Esc**) to return to the orrery exactly as you left it. Gas
-giants and asteroid belts have no globe.
-
-### Where am I? The breadcrumb trail
-
-The orrery, the globe and a regional map opened from the globe all show a trail at the top left,
-such as **Solo 6 › Bannockburn › Stratton Saint Mar (0103) › Stratton Saint Mar › Surface**:
-sector, subsector, system, world and surface. Click any earlier step to zoom back out to it:
-
-- **World** returns to the globe
-- **System** returns to the orrery
-- **Subsector** or **Sector** closes everything and zooms the hex map to fit that subsector or
-  sector
-
-An unnamed sector or subsector shows as *Sector 18* or *Subsector A*.
-
-### The System Sheet
-
-Click **System Sheet** in the System Viewer's header for a one-page reference sheet for the
-system. A strip of rendered bodies runs across the top, data panels surround it, and a table of
-planets sits below. **Download PNG** saves it.
-
-Each star with bodies of its own gets its own sheet. When there's more than one, buttons above
-the sheet switch between them (**Home** is the primary star). You can also click a companion on
-the strip; it's marked with how many bodies it has.
-
-The System Sheet is also the default system image in **Export Wiki** (see
-[question 6](#6-can-i-share-my-sectors)), which can include the orrery instead or as well.
-
-### Recording the orrery as an animated GIF
-
-Click **GIF** in the System Viewer's header. The GIF records exactly what you're looking at: the
-current zoom, pan and tilt, speed, and display options (moons, HZ, log or linear scale). So set the
-view up first, then open the dialog. The dialog sums up those settings at the top as a reminder.
-
-- **Length** — a number of seconds (default 6, up to 60), or click **One orbit of *mainworld*** to
-  make the GIF exactly one orbit long so it loops seamlessly. For a moon mainworld, the loop
-  follows its parent planet around the star.
-- **Frame rate** — 10, 15, 20 or 25 fps (default 15)
-- **Size** — 480 up to 1280 pixels wide, limited to what fits your current window
-
-Below the options, a line shows the frame count, length, size and how many days each frame
-covers. The dialog warns you if you chose **One orbit** but that orbit takes longer than 60 seconds at
-your current speed (the GIF is cut off and won't loop cleanly; raise the speed), or if moons are
-shown and each frame jumps more than a day (fast moons will appear to hop; hide moons or slow
-down).
-
-**Record** shows a progress bar and then downloads the file as
-*SystemName_hex_orrery.gif*. **Cancel** stops a recording in progress. The same settings always
-produce the same GIF. GIFs are made in the app only; the wiki and HTML exports still use still
-images.
+- **Distances** (or **D**) lists [how far apart the worlds are](help_orrery.md#distances-between-worlds)
+- **Objects** adds [your own station, asteroid, ship or other object](help_orrery.md#adding-your-own-objects)
+  to an orbit
+- **System Sheet** opens a [one-page reference sheet](help_orrery.md#the-system-sheet) you can download
+- **GIF** [records the orrery](help_orrery.md#recording-the-orrery-as-an-animated-gif) as an animated GIF
+- **Edit System** opens the [System Editor](#10-how-do-i-add-or-remove-worlds) (MgT2E, CT, and T5
+  only)
 
 ---
 
@@ -658,7 +553,8 @@ On a star's row:
 | **+Comp** | A companion star to that star (not offered for CT systems, where companions only come from the generation roll) |
 | **+Secondary** | A secondary star (Close / Near / Far) |
 
-On a body's row, **+Moon** adds a satellite.
+On a body's row, **+Moon** adds a satellite and, in MgT2E systems, **+Ring** adds a ring. (In CT,
+add a moon and type **R** as its Size to make it a ring.) Belts have neither button.
 
 ### Removing
 
@@ -671,7 +567,8 @@ star.
 Expand any body to set its orbit number, size, atmosphere, hydrographics, and the rest. You can
 type **Seed UWP digits** to force particular values while letting the engine roll the others, set
 a gas giant's Large/Small class, drag moons to reorder them, and toggle which body is the
-**mainworld**. **↻** re-rolls a single body, leaving the rest of the system alone.
+**mainworld**. In MgT2E systems, **↻** re-rolls a single body, leaving the rest of the system alone
+(it isn't available for CT or T5 yet).
 
 ### Committing
 
@@ -690,14 +587,14 @@ a gas giant's Large/Small class, drag moons to reorder them, and toggle which bo
 
 Each of the nine route slots has a shortcut key, assigned **1** through **9** by default:
 
-| Slot | Default name | Default colour | Key |
+| Slot | Default name | Default color | Key |
 |---|---|---|---|
 | 1 | XBoat Route | Green | **1** |
 | 2 | Trading Route | Red | **2** |
 | 3 | Secondary Route | Yellow | **3** |
 | 4–9 | Route 4 … Route 9 | Orange, cyan, pink, purple, blue, lime | **4**–**9** |
 
-So holding **1** and dragging between two neighbouring hexes lays a green X-boat segment;
+So holding **1** and dragging between two neighboring hexes lays a green X-boat segment;
 holding **2** lays a red trade segment, and so on.
 
 **Doing the same thing again over an existing segment deletes it** — the drag toggles.
@@ -706,10 +603,13 @@ Notes:
 
 - Segments connect **adjacent hexes only**. A long route is a chain of individual segments.
 - **Ctrl + Z** undoes the last segment; **Ctrl + Shift + Z** redoes it.
-- Names, colours, and shortcut keys are all editable in the Route Manager (press **R**). The
-  letters **f**, **r**, **b**, **g** and **d** open windows (Filter, Route, Border, Region and
-  Player Disclosure), so they can't be used as route shortcuts.
+- Names, colors, and shortcut keys are all editable in the Route Manager (press **R**). The
+  letters **f**, **r**, **b**, **g**, **d** and **l** open windows (Filter, Route, Border, Region,
+  Player Disclosure and Map Legend), so they can't be used as route shortcuts.
 - Deleting a populated hex removes every route segment attached to it, across all slots.
+
+For more on route slots, including renaming, hiding and clearing them, see
+[Managing Routes](help_routes.md#4-managing-routes) in the Route Manager Help Manual.
 
 ---
 
@@ -818,7 +718,7 @@ system.
 
 For a zoomed-in view of a patch of the surface rather than the whole globe, see
 [regional surface maps](#14-how-do-i-get-regional-surface-maps). You can also click a world in the
-orrery to see it as a rotating globe (see [Zooming down to a world](#zooming-down-to-a-world)).
+orrery to see it as a rotating globe (see [Zooming down to a world](help_orrery.md#zooming-down-to-a-world)).
 
 ### Changing a world map
 
@@ -837,8 +737,7 @@ the world, so a sheet is always at the same regional scale.
 
 Like the world image, the terrain is derived from the world's UWP and the map seed, so the same
 world always produces the same landscape. Changes you've made to a world map (see
-[question 23](#23-can-i-change-a-world-map)) don't show on regional
-maps yet.
+[question 23](#23-can-i-change-a-world-map)) show on its regional maps too.
 
 ### Opening one
 
@@ -850,7 +749,7 @@ the **System** accordion and its flat map carries the same button.
 
 You can also get there from the orrery: click a rocky world to open its globe, turn the globe to
 the area you want, and click a spot, or one of the world's places. The regional map opens centered
-there (see [Zooming down to a world](#zooming-down-to-a-world)).
+there (see [Zooming down to a world](help_orrery.md#zooming-down-to-a-world)).
 
 ### Moving around
 
@@ -888,7 +787,7 @@ of the framing, so magnifying the window changed almost nothing you could see.
 | **Feature labels** | Names the landforms on the sheet. |
 | **Cartographic frame** | The survey-sheet furniture. Untick it for the bare terrain plate. |
 
-### Why is Rivers & lakes greyed out?
+### Why is Rivers & lakes grayed out?
 
 Because it could not do anything, and the box says which reason applies:
 
@@ -1046,7 +945,7 @@ it. Each row has three buttons:
 ### Custom categories
 
 Click **Custom categories…** (under **Add place**, or the **…** button beside Category when adding
-or editing a place) to create your own categories with a **Name**, **Icon**, and **Colour**. Custom
+or editing a place) to create your own categories with a **Name**, **Icon**, and **Color**. Custom
 categories are shared across every world on the map and saved with it. A category that any place
 still uses cannot be deleted until those places are moved to another category or removed.
 
@@ -1063,7 +962,7 @@ Version: Players**, GM-only places get no survey sheet and are left off every ot
 
 Maps saved before v0.20.0 with pinned survey sites open automatically with each pin turned into a
 **Point of Interest** place at the same latitude and longitude, keeping its name (or `Site 1`,
-`Site 2`, and so on when it had none). You can rename, recategorise, or delete a converted place
+`Site 2`, and so on when it had none). You can rename, recategorize, or delete a converted place
 like any other — a deleted one stays deleted on reload — while the file keeps the original pin data
 untouched for older versions of the app.
 
@@ -1073,7 +972,7 @@ untouched for older versions of the app.
 
 There are two kinds of map overlay, and both work the same way: select hexes, then assign them.
 
-- **Borders** are political boundaries, drawn as a coloured outline around the hexes in them.
+- **Borders** are political boundaries, drawn as a colored outline around the hexes in them.
 - **Regions** are named areas (clusters, reaches, provinces) shaded in behind the hexes.
 
 ### Assigning hexes
@@ -1098,7 +997,7 @@ Every assignment can be undone with **Ctrl + Z**.
 **MANAGERS**). Each row is one slot, showing how many hexes it covers. You can:
 
 - type a new **name**
-- pick a **colour**
+- pick a **color**
 - use the **eye** to show or hide it (**Show All** toggles every slot at once)
 - use **C** to remove every hex from it while keeping the slot
 - use **×** to delete it (you're asked to confirm, and Ctrl + Z brings it back)
@@ -1125,7 +1024,7 @@ A name too small to read at the current zoom isn't drawn, so zoom in to grab it.
 
 ---
 
-## 17. How do I filter and colour the map?
+## 17. How do I filter and color the map?
 
 Press **F** (or right-click → **MANAGERS → Filter Manager**) to open the **Filter Manager**.
 
@@ -1147,8 +1046,8 @@ treats a hidden world as an empty hex.
 
 ### Styling rules
 
-The **Advanced Styling Rules** panel turns a filter into a lasting style: a primary colour, a ring
-colour, an icon shape, the name in italic or underlined, and an optional hex background fill.
+The **Advanced Styling Rules** panel turns a filter into a lasting style: a primary color, a ring
+color, an icon shape, the name in italic or underlined, and an optional hex background fill.
 **Apply as New Rule** adds it to **Active Styling Rules**, which are applied in order. For
 example, you can draw every high-population world in red with a ring. Use **Export** and
 **Import** to save a rule set to a file and reuse it on another map.
@@ -1220,13 +1119,20 @@ hand it out.
 | **Show Region Names** | Labels the regions |
 | **White Background Mode** | Draws the map on a white background instead of the dark one |
 | **Show Sector Names** / **Edit Sector Names** | Labels each sector, and lets you rename them on a grid laid out like the map |
-| **Show Subsector Names** | Writes each named subsector's name across it while the map is zoomed out |
+| **Show Subsector Names** | Writes each named subsector's name across it while the map is zoomed out (see [Naming a subsector](#naming-a-subsector)) |
 | **Ringed Gas Giant icon for Mainworld Gas Giant satellites** | Rings the gas giant symbol when the mainworld is a moon of a gas giant (see below) |
-| **Show Map Legend** | Opens a movable key to the map's symbols and styling rules (see below) |
-| **Default World Color** | The colour of a world dot when no styling rule applies |
+| **Show Map Legend** | Opens a movable key to the map's symbols and styling rules; the **L** key does the same (see below) |
+| **Default World Color** | The color of a world dot when no styling rule applies |
 
 The same section holds the **World Image Generation** settings (see
 [question 13](#13-how-do-i-get-world-images)) and the **System Viewer** default start date.
+
+### Naming a subsector
+
+Right-click any hex in the subsector and choose **ASSIGN → Name Subsector…**, type the name and
+click **Save**. Leave the box blank to remove the name. Tick **Show Subsector Names** to see it on
+the map. Names are saved with the map, but Ctrl + Z doesn't undo a rename. The OTU imports can bring
+in TravellerMap's subsector names for you.
 
 ### What do the gas giant symbols mean?
 
@@ -1243,9 +1149,9 @@ circle everywhere.
 
 ### Is there a map legend?
 
-Tick **Show Map Legend** to open a small window keying every symbol and styling rule in use
+Tick **Show Map Legend**, or press **L**, to open a small window keying every symbol and styling rule in use
 anywhere on the map, not just the part on screen. Drag it by its title bar. It reopens where you
-left it. Close it with its **×** or by unticking the box.
+left it. Close it with its **×**, by pressing **L** again or by unticking the box.
 
 It has two parts:
 
@@ -1287,6 +1193,21 @@ Under the default choice, an imported world marked Sa stays a moon in the system
 it. This only affects the generated system. To get a world's *published* planets and moons, see
 [Wiki-published systems](#wiki-published-systems-planets--moons) in question 4.
 
+### How do I make an Earth-like world?
+
+In **MgT2E**, add the trade code **Ea** to the mainworld in World Details and **Save**, then run
+**EXPAND SYSTEM → MgT2E**. The expand dialog gains an **Earth-like worlds (Ea)** section, which asks
+for a **Life profile**: four digits (0–9, A–F) for biomass, biocomplexity, biodiversity and
+compatibility. The mainworld is then placed at the center of its star's habitable zone and given
+that profile.
+
+- If you expand several Ea worlds at once, they all get the same life profile.
+- If a world's UWP doesn't qualify for Garden (**Ga**), the dialog lists it and lets you choose
+  **Make them Earth-like anyway** or **Expand them normally**. The UWP is never changed.
+- **Ea** is always kept, even with **Recalculate all codes**.
+- It isn't a guarantee of a mild climate: a companion star can keep the world out of the center of
+  the habitable zone, and a large moon orbiting close by can still heat it up.
+
 ---
 
 ## 21. Where can I send feedback?
@@ -1300,7 +1221,7 @@ Bug reports, questions and suggestions are welcome. You can find me on the forum
 
 ## 22. How do I make a jump map?
 
-A jump map is an image of the hexes around one world: how far each neighbour is, and how many
+A jump map is an image of the hexes around one world: how far each neighbor is, and how many
 jumps a ship with a given drive needs to reach it. Select **exactly one** hex (it can be empty)
 and right-click → **JUMP MAP…**. A preview window opens with the map centered on that hex.
 
@@ -1312,7 +1233,7 @@ and right-click → **JUMP MAP…**. A preview window opens with the map centere
 | **Jump (1–12)** | The drive rating used to count jumps (default 2). |
 | **Jump Numbers** | Puts the jump count on each world: the fewest jumps of up to that many parsecs from the center. The center shows **0**, and a world that can't be reached shows **—**. |
 | **World List** | Adds a panel listing each world on the map with its name, hex, UWP and jump count. |
-| **Radiating Highlight** | Shades the hexes in steps outward from the center, **By Jumps** or **By Distance**, in a colour you pick (five presets or any colour), at an **Intensity** from 15 to 100%. **Ring Borders** outlines each step. |
+| **Radiating Highlight** | Shades the hexes in steps outward from the center, **By Jumps** or **By Distance**, in a color you pick (five presets or any color), at an **Intensity** from 15 to 100%. **Ring Borders** outlines each step. |
 
 The preview updates as you change a setting. The app remembers your settings until you close the
 tab, but they aren't saved with the map.
@@ -1327,7 +1248,7 @@ route may leave the map and come back. A world the **Filter** hides counts as an
 ### Looking and saving
 
 **Scroll** to zoom the preview, **drag** to pan, and **double-click** to see it at actual size.
-The header buttons zoom, fit the whole image, show it at 100% or maximise the window.
+The header buttons zoom, fit the whole image, show it at 100% or maximize the window.
 **Download PNG** saves the image, named after the center world, its hex, the jump rating and the
 distance (for example *Kidderminster_18_J_1226_J2_R4_jumpmap.png*). The image follows
 **White Background Mode** (see [question 19](#19-how-do-i-change-how-the-map-looks)). **Esc**
@@ -1370,7 +1291,7 @@ symbol.
 ### Changing hexes
 
 - **Pick a symbol**, then **click** a hex to give it that symbol, or **drag** across several.
-  **1 Hex** changes one hex at a time; **7-Hex Brush** changes a hex and its six neighbours.
+  **1 Hex** changes one hex at a time; **7-Hex Brush** changes a hex and its six neighbors.
 - **Eyedropper**, or **right-click** a hex, picks up that hex's symbol.
 - **Fill All** gives every hex the selected symbol (you're asked first), a quick start for a
   water world or a desert world. **Reset All** puts every hex back the way the app drew it.
@@ -1392,9 +1313,9 @@ and the world images in **Export Wiki**. Other worlds don't change.
 first if there are changes you haven't applied. While the map is open, the main map's keyboard
 shortcuts do nothing.
 
-> **Regional surface maps don't show your changes yet.** A regional map of a changed world (see
-> [question 14](#14-how-do-i-get-regional-surface-maps)) still shows the app's own terrain, and
-> says so in a note above the sheet.
+> **Regional surface maps show your changes too.** A regional map of a changed world (see
+> [question 14](#14-how-do-i-get-regional-surface-maps)) follows the terrain you chose, on screen
+> and in HTML and Obsidian exports. Some of its named features may get different names.
 
 ### What happens to your changes later
 
@@ -1432,6 +1353,32 @@ stores the date, what was counted and a running total.
 - If your browser sends a Do Not Track or Global Privacy Control signal, nothing is sent.
 - Any other copy (one you download, serve from your own computer or host elsewhere) never sends
   anything.
+
+---
+
+## Keyboard shortcuts
+
+These work on the main map. The same list is in the app: click the **?** button to open
+**Help & Shortcuts**.
+
+| Shortcut | What it does |
+|---|---|
+| **Drag** / **Scroll** | Pan / zoom the map |
+| **Shift + Click** / **Shift + Drag** | Select or deselect a hex / paint a selection |
+| **Ctrl + B** / **Ctrl + S** | Select the subsector / sector under the cursor |
+| **Esc** | Close the open window, or clear the selection |
+| **Ctrl + Click** | Open World Details |
+| **Right-click** | Open the menu |
+| **Ctrl + Z** / **Ctrl + Shift + Z** | Undo / redo |
+| **Ctrl + Alt + M** / **C** / **5** / **R** | Generate full MgT2E / CT / T5 / RTT systems in the selected hexes |
+| **Ctrl + Delete** | Clear Canvas (asks first; can't be undone) |
+| **F** / **Shift + F** | Open the Filter Manager / hide or restore the filter |
+| **R**, **B**, **G** | Open the Route, Border or Region Manager |
+| **D** | Open Player Disclosure (in the orrery, show or hide **Distances**) |
+| **L** | Show or hide the map legend |
+| **Alt + Drag** | Move a border or region name |
+| **1**–**9** + drag | Draw or erase a route segment (see [question 11](#11-how-do-i-draw-routes-manually)) |
+| **Right-drag** (in the orrery) | Tilt and spin the view |
 
 ---
 

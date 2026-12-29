@@ -1559,7 +1559,7 @@ const ExportCore = (() => {
         if (!canRenderSheet() || !canRenderImage(worldData)) return null;
         if (typeof PlanetRenderer === 'undefined') return null;
         try {
-            const rd = _rendererData(worldData);
+            const rd = _rendererData(worldData, hexId);   // hexId brings the T5 painting
             const name = _sheetOwner(hexId, bodyName);
             const seed = PlanetRenderer.imageSeed(hexId, worldData, seedFallback);
             const ms = (typeof masterSeed !== 'undefined') ? masterSeed : 'default';

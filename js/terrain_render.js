@@ -780,6 +780,51 @@ const TerrainRender = (() => {
         return t * t * (3 - 2 * t);
     }
 
+    // ── Painted ground (T5 World Hex Editor Phase 2) ─────────────────────────
+    //
+    // Surfaces a world's own material table may not have, appended to it only
+    // for a sheet with painting on it. The water is the standard world's, for
+    // a sea painted on a world with none of its own.
+    const PAINT_WATER = ['abyssal', 'deep', 'shelf', 'shallow'];
+    const PAINT_MATERIALS = MATERIALS.standard.filter(m => PAINT_WATER.includes(m.id)).concat([
+        { id: 'p_woods',   label: 'Woodland',         c: [ 72, 102,  54] },
+        { id: 'p_desert',  label: 'Desert',           c: [176, 152, 108] },
+        { id: 'p_ice',     label: 'Ice Cap',          c: [222, 231, 242] },
+        { id: 'p_volcano', label: 'Volcanic Ground',  c: [ 52,  43,  41] },
+        { id: 'p_lava',    label: 'Molten Lava',      c: [240, 116,  26] },
+    ]);
+    const PAINT_WOODS_RAMP = [
+        { t: 0.00, c: [128, 136,  92] }, { t: 0.10, c: [ 86, 114,  62] },
+        { t: 0.35, c: [ 64,  96,  47] }, { t: 0.70, c: [ 80, 104,  60] },
+        { t: 1.00, c: [ 99,  97,  86] },
+    ];
+
+    // Lay the painted surfaces over one land pixel's own colour. `k` indexes
+    // paint.frac (see TerrainField.buildRegional). Returns the colour and the
+    // material that now dominates (null = still the ground's own).
+    function paintLand(paint, k, base, e, steep) {
+        const F = paint.frac;
+        const mix = (c, a) => { base = [base[0] + (c[0] - base[0]) * a, base[1] + (c[1] - base[1]) * a,
+                                        base[2] + (c[2] - base[2]) * a]; };
+        const hold = 1 - smoothstep(0.80, 1.25, steep);     // cliffs stay bare rock
+        let id = null;
+        // Clear and high ground on a world with no water of its own is drawn
+        // as plain land, as on the world image, not as its ice, dust or lava.
+        if (!paint.native) {
+            const a = Math.min(1, (F[k + 4] + F[k + 5]) * 0.85);
+            if (a > 0) mix(colorFromStops(e, RAMP.standard), a);
+        }
+        const woods = F[k + 1] * hold, desert = F[k + 2] * hold, ice = F[k + 3] * (0.35 + 0.65 * hold);
+        if (woods  > 0) { mix(colorFromStops(e, PAINT_WOODS_RAMP), woods); if (woods > 0.5) id = 'p_woods'; }
+        if (desert > 0) { mix(colorFromStops(e, RAMP.desert), desert); if (desert > 0.5) id = 'p_desert'; }
+        if (ice    > 0) { mix([222, 231, 242], ice); if (ice > 0.5) id = 'p_ice'; }
+        const vol = F[k + 9], lava = F[k + 10];
+        if (vol  > 0) { mix([52, 43, 41], Math.min(0.88, vol * 1.4)); if (vol > 0.35) id = 'p_volcano'; }
+        if (lava > 0) { mix([240, 116, 26], Math.min(1, lava)); if (lava > 0.5) id = 'p_lava'; }
+        if (F[k + 8] !== 0) { const s = 1 + F[k + 8]; base = [base[0] * s, base[1] * s, base[2] * s]; }
+        return { base, id };
+    }
+
     // ── Main shade pass ──────────────────────────────────────────────────────
     //
     // opts: { worldData, seaLevelM, lightAzDeg, lightAltDeg,
@@ -789,7 +834,10 @@ const TerrainRender = (() => {
         const type = opts.worldType || worldTypeOf(opts.worldData || {});
         const atmCode = parseStat((opts.worldData || {}).atmosphere);
         const oceanRng = ctx ? ctx.oceanRng : 0;
-        const list = materialsFor(type, atmCode, oceanRng);
+        const paint = f.paint || null;
+        const ownList = materialsFor(type, atmCode, oceanRng);
+        const list = paint ? ownList.concat(PAINT_MATERIALS) : ownList;
+        const paintIdx = id => ownList.length + PAINT_MATERIALS.findIndex(m => m.id === id);
         const typeRamp = rampFor(type, atmCode, oceanRng, opts.worldData || {});
         const seaLevelM = opts.seaLevelM;
 
@@ -839,13 +887,13 @@ const TerrainRender = (() => {
                                 type === 'exotic_wet');
         const lakeLv = f.lakeLevel || null;
         let water = null, surfF = f;
-        if (hasWaterBranch) {
+        if (hasWaterBranch || paint) {
             const mask = new Uint8Array(W * H);
             const surf = elev.slice();
             let wet = 0;
             for (let i = 0; i < W * H; i++) {
                 const lv = (lakeLv && lakeLv[i] > 0) ? lakeLv[i] : seaLevelM;
-                if (elev[i] < lv) { mask[i] = 1; surf[i] = lv; wet++; }
+                if (elev[i] < lv && (hasWaterBranch || paint.wet[i])) { mask[i] = 1; surf[i] = lv; wet++; }
             }
             if (wet > 0) { water = mask; surfF = Object.assign({}, f, { elev: surf }); }
         }
@@ -942,9 +990,16 @@ const TerrainRender = (() => {
                 // apart by aboveSeaM, which is an absolute fact about the
                 // world; `e` only ever chooses a band within one of them.
                 const baseElevM = (f.planetReliefM || 12000) * (f.baseH ? f.baseH[i] : 0);
-                const e = aboveSeaM < 0
+                let e = aboveSeaM < 0
                     ? aboveSeaM / reliefRefM
                     : Math.max(0, (elev[i] - baseElevM) / reliefRefM);
+                // Painted ground: k indexes its record, -1 where there is none.
+                const pk = (paint && paint.frac[i * paint.stride] > 0) ? i * paint.stride : -1;
+                const pWet = pk >= 0 && paint.wet[i] === 1;
+                // Painted Rough and Mountain read as high ground in the bands.
+                if (pk >= 0 && e >= 0 && !pWet) {
+                    e = Math.min(1, e + 0.15 * paint.frac[pk + 5] + 0.30 * paint.frac[pk + 6]);
+                }
                 const slopeT = nrm.slope[i];
 
                 // n1 — mid-frequency perturbation so material boundaries are
@@ -967,7 +1022,7 @@ const TerrainRender = (() => {
                 // than tracing lines.
                 const n3 = vnoise3(x * 0.007, y * 0.007, 29.4, microSeed ^ 0x51e9);
 
-                const mi = classify(type, list, e, slopeT, latAbs, n1, n2, aboveSeaM, snowLineM, n3);
+                let mi = classify(type, ownList, e, slopeT, latAbs, n1, n2, aboveSeaM, snowLineM, n3);
 
                 // Continuous ramp for the generic-ground bands; discrete albedo
                 // for surfaces that really are a different material.
@@ -977,7 +1032,19 @@ const TerrainRender = (() => {
                     : list[mi].c;
 
                 // Latitude cap, blended over the underlying surface.
-                const pb = polarBlend(polar, latAbs);
+                let pb = polarBlend(polar, latAbs);
+                if (pk >= 0) {
+                    if (pWet) {
+                        const d = -e;
+                        mi = paintIdx(d > 0.55 ? 'abyssal' : (d > 0.28 ? 'deep' : (d > 0.09 ? 'shelf' : 'shallow')));
+                        base = list[mi].c;
+                    } else if (aboveSeaM >= 0) {
+                        const p = paintLand(paint, pk, base, e > 1 ? 1 : e, slopeT);
+                        base = p.base;
+                        if (p.id) mi = paintIdx(p.id);
+                    }
+                    pb *= 1 - paint.frac[pk + 7];     // as the world image: no cap over painted ground
+                }
                 if (pb > 0) {
                     base = [base[0] + (POLAR_COLOR[0] - base[0]) * pb,
                             base[1] + (POLAR_COLOR[1] - base[1]) * pb,

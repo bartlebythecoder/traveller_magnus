@@ -501,6 +501,23 @@ const TerrainPanel = (() => {
         // worldData is deliberately NOT passed to previewColor. This canvas is
         // what TerrainFrame.compose() bakes into the sheet as the globe inset,
         // so giving it the vegetated ramp would change every exported sheet.
+        // A painted point on the inset or locator, coloured as the world image
+        // colours it but over the preview's own tones. Null where unpainted.
+        function paintedPreview(p, i, row, pType, polar, latAbs) {
+            const lat = Math.PI / 2 - ((row + 0.5) / p.H) * Math.PI;
+            const lon = (((i % p.W) + 0.5) / p.W) * 2 * Math.PI - Math.PI;
+            const wx = Math.cos(lat) * Math.cos(lon), wy = Math.sin(lat), wz = Math.cos(lat) * Math.sin(lon);
+            const h0 = TerrainField.remapHeight(TerrainField.baseHeight(ctx, wx, wy, wz), ctx.cdf);
+            const tone = (h, _lat, _pal, _x, _z, noCap) => {
+                const a = TerrainRender.previewColor(pType, h, seaLevel, atmCode, ctx.oceanRng, null, latAbs);
+                const b = TerrainRender.previewColor(pType, h, seaLevel, atmCode, ctx.oceanRng, polar, latAbs);
+                return [0, 1, 2].map(k => b[k] + (a[k] - b[k]) * noCap);
+            };
+            const e = TerrainEdits.evaluateAt(ctx.edits, wx, wy, wz, h0, lat, null,
+                                              TerrainField.fbm3D, ctx.grid, tone);
+            return e ? e.rgb : null;
+        }
+
         function previewCanvas(p) {
             if (p._canvas) return p._canvas;
             const cv = document.createElement('canvas');
@@ -521,9 +538,10 @@ const TerrainPanel = (() => {
                     pType = TerrainRender.worldTypeAtPoint(worldData,
                         Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon));
                 }
-                const c = TerrainRender.previewColor(pType, p.height[i],
-                                                     seaLevel, atmCode, ctx.oceanRng,
-                                                     polar, latAbs);
+                let c = TerrainRender.previewColor(pType, p.height[i],
+                                                   seaLevel, atmCode, ctx.oceanRng,
+                                                   polar, latAbs);
+                if (ctx.edits) c = paintedPreview(p, i, row, pType, polar, latAbs) || c;
                 const q = i * 4;
                 img.data[q] = c[0]; img.data[q + 1] = c[1]; img.data[q + 2] = c[2];
                 img.data[q + 3] = 255;
@@ -560,7 +578,7 @@ const TerrainPanel = (() => {
 
         function drawGlobe(latDeg, lonDeg, widthKm) {
             const GW = 420, GH = 210;
-            if (!globePreview) globePreview = TerrainField.buildGlobalPreview(ctx, GW, GH);
+            if (!globePreview) globePreview = TerrainField.buildGlobalPreview(ctx, GW, GH, seaLevel);
             globe.width = GW; globe.height = GH;
             const g = globe.getContext('2d');
             // The preview is built at exactly GW x GH, so this 1:1 blit is the
@@ -950,7 +968,7 @@ const TerrainPanel = (() => {
                 setTimeout(() => {
                     if (!sheet.isConnected) return;
                     locatorPreview = TerrainField.buildGlobalPreview(
-                        ctx, LOCATOR_PREVIEW_W, LOCATOR_PREVIEW_W / 2);
+                        ctx, LOCATOR_PREVIEW_W, LOCATOR_PREVIEW_W / 2, seaLevel);
                     if (!sheet.isConnected) return;
                     note.textContent = '';
                     buildBase(); paint();
@@ -1618,14 +1636,6 @@ const TerrainPanel = (() => {
         // map was opened from a globe (2026-12-04).
         if (opts && opts.crumbs) left.append(opts.crumbs);
         left.append(title);
-        if (window.TerrainEdits && hexLabel && TerrainEdits.hasEdits(hexLabel, bodyName)) {
-            const editNote = el('div', {
-                fontSize: '10.5px', color: '#f2c97d', background: '#261e10',
-                border: '1px solid #6b5324', padding: '4px 8px', borderRadius: '2px',
-            }, 'Note: World-level T5 terrain edits are not yet applied to regional surface maps.');
-            editNote.id = 'regional-world-edits-notice';
-            left.append(editNote);
-        }
         left.append(canvas, status);
         panel.append(left, side);
         overlay.appendChild(panel);

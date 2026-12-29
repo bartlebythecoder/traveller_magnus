@@ -1,6 +1,6 @@
 # WORLD HEX EDITOR — Feature Spec (T5-Style World Image Editing)
 
-**Status:** PHASE 1 COMPLETE (WH1–WH6 built & verified 2026-12-14). Phase 2 (regional maps) and Phase 3 (Navigator C# port) future.
+**Status:** PHASE 1 COMPLETE (WH1–WH6 built & verified 2026-12-14). PHASE 2 (regional maps) BUILT 2026-12-28, see §7.1. Phase 3 (Navigator C# port) future.
 **Scope (Phase 1):** World-view editing only (realistic world image → T5 icosahedral hex grid → edit symbols → updated world image across all world-scale surfaces & exports). Regional map integration is Phase 2 (after Phase 1 proves itself); standalone `T5 Hex` map projection/export is a follow-up; Navigator C# port is a separate Navigator session.
 **Related:** `directives/project_manifest.md` §0.0.D (Open Items 10 & 11), `directives/terrain_spec.md` (§3 field version contract, §6 shared pipeline, §7 fog of war, §8 storage), `directives/world_places_spec.md`, `js/planet_renderer.js`, `js/terrain_tectonics.js`, `js/hex_editor.js`, `js/export_core.js`, `js/approach_viewer.js`, `js/system_sheet.js`.
 
@@ -207,8 +207,37 @@ Each milestone is independently testable in a real browser / Playwright (`--disa
 ## 7. Future Phases (Out of Scope for Phase 1)
 
 * **Follow-up 1B+ (Standalone T5 Hex Projection):** Add `T5 Hex` as a 5th selectable/exportable projection in the Flat Map modal & exporters, reusing `world_hex_grid.js` + the vector T5 icon renderer.
-* **Phase 2 (Regional Map Integration):** Apply `state.terrainEdits[bodyName]` inside `TerrainField.buildRegional` before erosion and hydrology so regional relief, coastlines, lakes, and rivers follow the edited world map (and optionally add regional-scale editing).
+* **Phase 2 (Regional Map Integration):** full version chosen by Sean, 2026-12-28. Plan in §7.1. Regional-scale editing is not part of it.
 * **Phase 3 (Navigator Session):** Port `world_hex_grid.js` and `terrain_edits.js` guidance math to C# in `ss6_navigator` so 3D globes display edited worlds identically (D2).
+
+### 7.1 Phase 2 plan: regional maps follow the painting (BUILT 2026-12-28)
+
+**Ruling (Sean, 2026-12-28): the full version.** Heights, water, surfaces, local ruggedness, names, the globe inset, the locator map and the HTML/Obsidian sheets all follow the painting. Rejected: leaving it, a warning in exports only, and heights only.
+
+**Constraints:** a world with no painting must stay byte-identical on World Looks v1-v4, so every new branch is skipped when there is no edit context. No new field version and no new saved field (as D9). On v2, unpainted regional ground already differs from the world image; that is the known v2 fault and is not fixed here.
+
+| Step | Work | Done when |
+|---|---|---|
+| **R0** | [x] Fix painted land on Hydrographics A (below), world image first, because regional maps would copy it. | Each land symbol draws its own surface on Hydrographics A and is not counted as water. |
+| **R1** | [x] Get the painting to every caller: `TerrainPanel.open` (hex editor, globe) and `ExportCore.renderRegionalSheet`, which calls `_rendererData(worldData)` without the hex ID and so never loads it. Build one edit context in `TerrainFrame.sheetSetup`. | Panel and export hold the same painting for one world. |
+| **R2** | [x] Heights: apply the painted height to `baseH` in `buildRegional`, before erosion and hydrology. Split the height part out of `TerrainEdits.evaluateAt`; do not copy it. | Painted regional `baseH` equals the world image's height, point by point. |
+| **R3** | [x] Water on dry worlds, decided per point. The world image uses a sea level of at least 0.42 there and the regional map 0.05; raising it for the whole sheet would flood unpainted lowland. Desert, rock and similar types also have no water materials. | A painted sea on Hydrographics 0 is water; unpainted ground beside it is unchanged. |
+| **R4** | [x] Surfaces and ruggedness: woods, desert, icecap, crater and volcano in `TerrainRender.shade` and its legend; local relief follows Mountain / Rough / Clear, since a default sheet (about 125 km at Size 8) fits inside one hex (about 1,000 km). | Every symbol can be told apart on a sheet inside one painted hex. |
+| **R5** | [x] `buildGlobalPreview` (inset, locator) and `TerrainNames.findFeatures` read the painted heights. Names come from each feature's position, so some change on painted worlds. | Inset, locator and labels agree with the sheet. |
+| **R6** | [x] Remove `#regional-world-edits-notice` and update `world_hex_editor_check.js`, which expects it. New check script, proved able to fail; old saves loaded; changelog. | All pass. Ask Sean before `regional_baseline` (about 4 minutes). |
+
+**The Hydrographics A fault, measured 2026-12-28** (Size 8, atmosphere 6, 290 K, v4, whole world painted one symbol). Sea level is 1.0, but `evaluateAt` caps painted height at 0.999, so painted land is always below the sea. Clear, woods, desert, rough and mountain all draw the same beach tan (191,170,113) and are counted as water at every hex; volcano is counted as water too. Icecap and ocean are right. On Hydrographics 7 every land symbol is right; on 9, a few hexes dip below the sea (up to about 13% for clear, estimated with stand-in noise).
+
+**Ruling (Sean, 2026-12-28): no rivers or lakes on a Hydrographics 0 world**, even with a painted ocean. Only the painted sea is water.
+
+**As built:**
+* **One height definition.** `TerrainEdits.guideAt()` holds the painted height and surface shares; `evaluateAt()` colours the world image from it and `TerrainField.paintedAt()` / `surfaceHeight()` build the regional map, inset, locator and names from it. `ctx.edits` (set only by `TerrainFrame.sheetSetup`, only on a painted body) switches it on.
+* **Hydrographics A (R0).** Where sea level is above 0.95, painted land gets 0.10 of headroom above 1.0 with its detail halved, and its colours come from the same world's Hydrographics 9 palette. This changes the world image of any Hydrographics A world already painted with land. No other painted world image changes.
+* **Dry worlds (R3).** The painted sea is held as a lake at the world image's sea level (0.42), decided per point, with the ground beside it banked up to the waterline. So regional heights at a dry world's shore differ from the world image on purpose.
+* **Ruggedness (R4).** `rugged` on each symbol scales local relief: Mountain 1.7, Rough 1.25, Volcano 1.2, Crater 0.9, Woods 0.6, Desert 0.55, Icecap 0.5, Clear 0.45. Art choices, not rules.
+* **Low coasts.** Ground painted as land is kept from being drowned by the regional detail layer; what is lost at the waterline is ordinary erosion, less than on natural coasts.
+* **Check:** `node utilities/regional_edits_check.js` (34 checks, about 45 s; with `ctx.edits` off, 21 fail). `world_hex_editor_check.js` now expects the notice to be gone.
+* **`regional_baseline.js`, run 2026-12-28:** nothing changed on unpainted worlds (field version 2); its saved hashes were out of date for earlier, deliberate reasons and were re-recorded (manifest §0.0.D, "The baseline map"). A quicker before/after comparison was also run: 12 world types on v1-v4, regional sheets, inset and world images, all byte-identical except painted Hydrographics A.
 
 ---
 

@@ -11,7 +11,8 @@
 //   4. D1 & D7 proof: Hydro-0 desert world with painted ocean renders blue water
 //      while untouched regions stay pixel-identical
 //   5. Propagation: ExportCore (flat & globe), ApproachViewer disc, SystemSheet
-//      rendererData, and TerrainPanel Phase 1 notice
+//      rendererData; the Phase 1 regional notice is gone (Phase 2:
+//      utilities/regional_edits_check.js covers the regional maps)
 //   6. JSON round-trip determinism & HEX_VIEW_STATE_KEYS safety
 //   7. Clear edits reverts all surfaces bit-for-bit identically
 //
@@ -196,7 +197,7 @@ function startServer() {
             hexStates.set(targetHex, clonedState);
             const reloadedFlatHash = hashBytes(await ExportCore.renderWorldImage(mw, targetHex, 'mercator'));
 
-            // Regional map notice when edits exist
+            // Regional maps follow the edits since Phase 2, so no notice
             const seed = PlanetRenderer.imageSeed(targetHex, mw);
             const wd = ExportCore.rendererData(mw, targetHex);
             wd.name = mw.name;
@@ -204,7 +205,7 @@ function startServer() {
             const noticeWithEdits = !!document.getElementById('regional-world-edits-notice');
             window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-            // Clear edits -> verify flat, globe, disc revert cleanly and notice disappears
+            // Clear edits -> verify flat, globe, disc revert cleanly
             TerrainEdits.clear(targetHex, mw);
             const cleanFlatHash = hashBytes(await ExportCore.renderWorldImage(mw, targetHex, 'mercator'));
             const cleanDiscHash = hashCanvas(ApproachViewer.renderOpeningDisc(mw, targetHex, 'w0', 60).canvas);
@@ -254,7 +255,7 @@ function startServer() {
         check('JSON save/reload round-trip produces pixel-identical edited export', deep.roundTripDeterministic);
         check('ExportCore.renderWorldImage differs when edited vs cleared', deep.editedDiffersFromClean);
         check('ApproachViewer.renderOpeningDisc reflects edits and reverts cleanly', deep.discChanged && deep.discReverted);
-        check('Regional map shows Phase 1 notice when world has edits', deep.noticeWithEdits);
+        check('Regional map no longer shows the Phase 1 notice', !deep.noticeWithEdits);
         check('D1 & D7: Hydro-0 desert world renders painted blue ocean while keeping >90% untouched',
             deep.dryBluePixels > 500 && deep.dryUntouchedPct > 90,
             `bluePx=${deep.dryBluePixels}, untouched=${deep.dryUntouchedPct}%`);
